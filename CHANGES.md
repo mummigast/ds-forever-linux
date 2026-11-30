@@ -3,6 +3,16 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Unreleased (beta): DS Forever 1.0.43, add-on set 467 (NOT tested yet)
+
+- **Upstream DS Forever 1.0.42 + 1.0.43 merged:** single screen mode, a rebuilt hold to cast, Edit Home's top-screen preview,
+  a Render size setting (720p by default), a frame limit with frame generation and a 30 fps choice, and the heartbeat in stages
+  (smaller hitches every 15 s). Plus their bug fixes (AH buttons, a Druid's per-form fight sets, chat cleared on a character switch).
+- **Hold to cast over the stream:** now upstream's version, which runs inside the game. The fork's own stream gate (the Guide
+  button marker) is gone. A hold casts when you let go after the hold time. The early cast as the ring fills only works in the local game.
+- **The Controller room's open and its switches by keys** moved to other key codes (upstream needed the old ones). Same behaviour.
+- **Known:** the hold ring on the Thor's screen does not show while streaming (upstream turns it off for PC games).
+
 ## 2026-11-27 (afternoon): linux-v1.0.41.2, add-on set 466 (tested)
 
 On top of linux-v1.0.41.1. Tested on the Thor 2026-11-27: the Spellbook and Macros rooms by keys, creating and deleting macros,
