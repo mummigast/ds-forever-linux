@@ -154,6 +154,11 @@ end
 -- (no collecting in a fight, core2's rule): WC.heartOwed, and the owed heartbeat goes out at PLAYER_REGEN_ENABLED. A second call
 -- while a chain runs is dropped; an error in a stage ends the chain (WC.hbErr keeps its first 200 characters for /dump).
 local hbBusy = false
+-- Linux Streaming Edition: the beat as before the 1.0.43 merge (spread2): the snapshot on a frame of its own, its riders after it
+function WC.heartbeatSpread()
+    if type(WC.spread) == "function" then WC.spread("heartbeat", function() WC.snapshot("heartbeat") end)
+    else WC.snapshot("heartbeat") end
+end
 function WC.heartbeatStaged()
     if hbBusy then return end
     hbBusy = true
@@ -311,7 +316,11 @@ local function start()
             return
         end
         WC.heartOwed = false
-        WC.heartbeatStaged()                                         -- core3: in stages, one per frame (see WC.heartbeatStaged)
+        -- Linux Streaming Edition (1.0.43 merge fix, 2026-11-30): the beat stays WC.snapshot("heartbeat") on a frame of its own (spread2),
+        -- NOT core3's WC.heartbeatStaged: that one never calls WC.snapshot, so the ~18 add-ons' heartbeat riders (WC.onSnapshot /
+        -- hooksecurefunc on WC.snapshot: Social, Quests' pins + areas, Character, Dialogs, Interact, ActionBar state...) never ran.
+        -- Our snapshot is already cheap (eq1 equipment cache, B1a bags document): ~45-50 ms measured, riders one per frame after it
+        WC.heartbeatSpread()
     end)
 
     -- Chat: buffered, not per-message. The General channel alone can produce several lines a
@@ -348,7 +357,7 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a1
         pcall(WC.onLoadingScreen, event == "LOADING_SCREEN_ENABLED")             -- core1: never a snapshot (see the top)
     elseif started then
         -- core2: the heartbeat a fight held back goes out as the fight ends
-        if event == "PLAYER_REGEN_ENABLED" and WC.heartOwed then WC.heartOwed = false; WC.heartbeatStaged(); return end
+        if event == "PLAYER_REGEN_ENABLED" and WC.heartOwed then WC.heartOwed = false; WC.heartbeatSpread(); return end
         WC.snapshotEvent(event)                                      -- fork: an event's snapshot on a frame of its own (WC.spread)
     end
 end)

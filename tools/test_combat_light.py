@@ -49,6 +49,7 @@ REAL_SNAP = WowCompanion.snapshot
 WowCompanion.snapshot = function(r) SNAPS2[#SNAPS2 + 1] = r; return false end
 REAL_HB = WowCompanion.heartbeatStaged
 WowCompanion.heartbeatStaged = function() SNAPS2[#SNAPS2 + 1] = "heartbeat" end
+WowCompanion.heartbeatSpread = function() SNAPS2[#SNAPS2 + 1] = "heartbeat" end   -- fork: the beat the timer / the fight's end call
 ''')
 
 sink = open(os.path.join(ADDON, 'Sink.lua'), encoding='utf-8').read()
