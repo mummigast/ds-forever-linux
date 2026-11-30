@@ -145,7 +145,7 @@ class HoldReleaseTest {
             "app/src/main/java/com/jrees/wowcompanion/HoldCast.kt").readText()
         val g = src.substringAfter("var gates: () -> Boolean = {").substringBefore("\n    }")
         assertTrue("the real gates: STREAM, party / box / loading, our pop-ups and wheels",
-            g.contains("PlayModes.current != PlayMode.STREAM") && g.contains("mapWhy != \"party\"") && g.contains("mapWhy != \"box\"")
+            g.contains("!pcOnly()") /* Linux Streaming Edition: STREAM unless our stream road is on */ && g.contains("mapWhy != \"party\"") && g.contains("mapWhy != \"box\"")
                 && g.contains("mapWhy != \"loading\"") && g.contains("SetupBridge.holdsGamePad()"))
         assertFalse("no room's answer among them (8b)", g.contains("room", ignoreCase = true))
     }

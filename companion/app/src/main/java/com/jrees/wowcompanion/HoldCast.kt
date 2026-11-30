@@ -514,7 +514,8 @@ object HoldCast {
     /** CompanionHost: a CURRENT `holdmap` (main thread) */
     fun onMap(msg: JSONObject) {
         val m = parseMap(msg) ?: return
-        watch.map = if (PlayModes.current == PlayMode.STREAM) emptySet() else m      // a PC game's presses: not this pad's
+        mapRaw = m
+        watch.map = if (pcOnly()) emptySet() else m      // a PC game's presses: not this pad's (Linux Streaming Edition: unless our stream road is on)
         watch.box = msg.optString("why") == "box"
         mapWhy = msg.optString("why")
         // m199: the clock's own looks and the game's frame (absent: an add-on before m199 - never an early fire)
@@ -595,7 +596,7 @@ object HoldCast {
      *  (it never keeps in room mode or under a capture) and its release casts the hold wherever a room is, so a room's gate could only
      *  move the cast from the ring's fill to the release (HoldReleaseTest.noRoomClosesTheRealGates) */
     var gates: () -> Boolean = {
-        PlayModes.current != PlayMode.STREAM && mapWhy != "party" && mapWhy != "box" && mapWhy != "loading" &&
+        !pcOnly() && mapWhy != "party" && mapWhy != "box" && mapWhy != "loading" &&
             !runCatching { SetupBridge.holdsGamePad() }.getOrDefault(false)
     }
     /** the fire's timer (main looper, uptime) - [HoldRelease.NEVER] = none; tests set their own */
@@ -640,7 +641,7 @@ object HoldCast {
     /** WinHandler (main thread, player 1): the triggers' analog values about to be written */
     @JvmStatic fun trigIn(l: Float, r: Float) { trigL = l; trigR = r }
     /** WinHandler.holdOut: the code for the free triggers now (0 none; [HoldRelease.markCode]); one call per write */
-    @JvmStatic fun markCode(): Int = if (PlayModes.current == PlayMode.STREAM) 0 else release.markCode(clock())
+    @JvmStatic fun markCode(): Int = if (pcOnly()) 0 else release.markCode(clock())
     /** the analog value WinHandler writes for code [code] on a free trigger (0 = none): (code + 0.5) / 255, so the byte is the code */
     @JvmStatic fun markValue(code: Int): Float = if (code <= 0) 0f else (code + 0.5f) / 255f
     /**
@@ -731,6 +732,74 @@ object HoldCast {
         if (all) { release.reset(); lastButtons = 0; java.util.Arrays.fill(lastDpad, false); srcOf.fill(0L) }
         else if (release.cancelPending()) runCatching { resend?.run() }                // a KEPT press: its up for the game now
         schedule(HoldRelease.NEVER)
+    }
+
+    // ---------------------------------------------------------------- Linux Streaming Edition: THE STREAM'S ROAD (2026-11-30)
+    /**
+     * The user on the 1.0.43 merge: over the stream the hold cast only on the release. Upstream turns the fire off in STREAM ("a PC
+     * game's presses: not this pad's") - here the Thor's pad IS the PC game's pad (StreamTop sends it through Moonlight), so while a
+     * stream runs StreamTop feeds the same fire as WinHandler does: [streamPad] is padIn + PadOut.holdOut for Moonlight's flags (the
+     * kept press let go at its fill, the fire's mark on the free triggers). No extra press, key or click: only player 1's own state.
+     */
+    @Volatile var streamRoad = false
+        private set
+    /** the add-on's last map as it came (shown to [watch] only off STREAM, or with the road on) */
+    @Volatile private var mapRaw: Set<Int> = emptySet()
+    private fun pcOnly(): Boolean = PlayModes.current == PlayMode.STREAM && !streamRoad
+
+    /** StreamTop: a stream runs (main thread); [resendNow] sends the stream's controller state again (the fire's own moments) */
+    @JvmStatic @Synchronized fun streamStart(resendNow: Runnable) {
+        padReset(true)
+        streamRoad = true
+        setResend(resendNow)
+        watch.map = mapRaw
+    }
+    /** StreamTop: the stream ended (main thread): nothing pending, the map is the PC's again (not this pad's) */
+    @JvmStatic @Synchronized fun streamEnd() {
+        if (!streamRoad) return
+        streamRoad = false
+        setResend(null)
+        padReset(true)
+        watch.map = if (pcOnly()) emptySet() else mapRaw
+        onChange?.invoke()
+    }
+
+    /** Moonlight's flags (StreamPad's) for A / X / Y and the D-pad, as [HoldRelease.bitOf]'s mask bits */
+    private const val M_A = 0x1000; private const val M_X = 0x4000; private const val M_Y = 0x8000
+    private const val M_UP = 0x0001; private const val M_DOWN = 0x0002; private const val M_LEFT = 0x0004; private const val M_RIGHT = 0x0008
+    /** a HoldRelease mask (bits 0 / 2 / 3 A / X / Y, 4..7 up / right / down / left) -> Moonlight's flags */
+    fun moonOf(mask: Int): Int {
+        var f = 0
+        if (mask and 1 != 0) f = f or M_A
+        if (mask and (1 shl 2) != 0) f = f or M_X
+        if (mask and (1 shl 3) != 0) f = f or M_Y
+        if (mask and (1 shl 4) != 0) f = f or M_UP
+        if (mask and (1 shl 5) != 0) f = f or M_RIGHT
+        if (mask and (1 shl 6) != 0) f = f or M_DOWN
+        if (mask and (1 shl 7) != 0) f = f or M_LEFT
+        return f
+    }
+    /** a trigger byte as the PC gets it: [code] on a free one (under [TRIG_FREE], the byte = the code), a pulled one as it is */
+    fun trigByte(v: Int, code: Int): Int {
+        val o = trigOut(v / 255f, false, code)
+        return if (o == v / 255f) v else (o * 255f).toInt().coerceIn(0, 255)
+    }
+
+    /**
+     * StreamTop.sendPad, every controller send while a stream runs: Moonlight's [flags] and triggers ([lt] / [rt] 0..255) onto the fire
+     * (padIn), then the state as the PC gets it: an IntArray of flags, lt, rt. The road off = unchanged.
+     */
+    @JvmStatic @Synchronized fun streamPad(flags: Int, lt: Int, rt: Int, now: Long): IntArray {
+        if (!streamRoad) return intArrayOf(flags, lt, rt)
+        var b = 0
+        if (flags and M_A != 0) b = b or 1
+        if (flags and M_X != 0) b = b or (1 shl 2)
+        if (flags and M_Y != 0) b = b or (1 shl 3)
+        trigIn(lt / 255f, rt / 255f)
+        padIn(b, flags and M_UP != 0, flags and M_RIGHT != 0, flags and M_DOWN != 0, flags and M_LEFT != 0, now)   // as WinHandler.holdFeed
+        val m = forcedMask(); val k = keptMask(); val mk = markCode()
+        val out = (flags or moonOf(k)) and moonOf(m).inv()
+        return intArrayOf(out, trigByte(lt, mk), trigByte(rt, mk))
     }
 
     /** the fires due now: the output changed -> the launcher sends player 1's state again; then the next one's timer */

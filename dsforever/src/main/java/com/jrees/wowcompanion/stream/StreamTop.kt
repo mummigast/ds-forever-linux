@@ -675,6 +675,7 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
         if (streamFps >= 100) StreamRate.request(activity, surface.holder.surface, streamFps)
         smoothStart()
         padSent = 0
+        runCatching { com.jrees.wowcompanion.HoldCast.streamStart(Runnable { main.post { if (screen == Screen.STREAMING) runCatching { sendPad() } } }) }   // hold to cast: the stream's road
         show(Screen.STREAMING)
         val k = StreamKeys(MoonBridge.INPUT, w, h).also { keys = it }
         DsForeverScreen.current?.attachStream(k)
@@ -883,6 +884,7 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
 
     private fun teardown() {
         seen = false
+        runCatching { com.jrees.wowcompanion.HoldCast.streamEnd() }       // hold to cast: the road off, nothing pending
         ThorRumble.stop()                                   // Q10b: a rumble running when the stream ends would buzz on forever
         if (streamFps >= 100) StreamRate.release(activity, surface.holder.surface)
         streamFps = 0
@@ -1526,9 +1528,12 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
         if (!MoonBridge.loaded) { if (padSent == 0) { padSent = -1; Log.w(TAG, "pad: not sent (the stream library is not loaded)") }; return }
         if (padSent >= 0 && padSent++ == 0) Log.i(TAG, "pad: first controller input sent to the PC; " + PadNote.driver(padDriver))
         val s = pad.snapshot()
-        // Linux Streaming Edition: hold to cast needs nothing here since the 1.0.43 merge (upstream's m194 rebuild: the add-on keeps the
-        // press and counts the game's looks itself, no Guide marker, no app-side gate); the pad goes as it is
-        MoonBridge.sendMultiControllerInput(0, 1, s.buttons, s.lt.toByte(), s.rt.toByte(), s.lx.toShort(), s.ly.toShort(), s.rx.toShort(), s.ry.toShort())
+        // Linux Streaming Edition (2026-11-30): HOLD TO CAST'S FIRE over the stream - the state goes through upstream's fire as
+        // WinHandler's does (HoldCast.streamPad: a kept press let go for the PC at its ring's fill, the fire's mark on free triggers)
+        var o = intArrayOf(s.buttons, s.lt, s.rt)
+        runCatching { o = com.jrees.wowcompanion.HoldCast.streamPad(s.buttons, s.lt, s.rt, android.os.SystemClock.uptimeMillis()) }
+            .onFailure { Log.w(TAG, "hold: the fire failed, the pad goes as it is: $it") }
+        MoonBridge.sendMultiControllerInput(0, 1, o[0], o[1].toByte(), o[2].toByte(), s.lx.toShort(), s.ly.toShort(), s.rx.toShort(), s.ry.toShort())
     }
 
     // ---------------------------------------------------------------- the network

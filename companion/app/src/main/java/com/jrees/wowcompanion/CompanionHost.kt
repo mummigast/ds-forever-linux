@@ -7024,6 +7024,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
      *  give up for the session. In a fight the add-on steps its own (PadMap m203) */
     private fun holdBumpCheck(m: PadMapModel.Map) {
         if (sendsGone() || parked) return                                  // the int/1534 review: as holdTicksCheck (gone, or parked)
+        // Linux Streaming Edition (2026-11-30, the user: "We dont want to many extra keypresses that can be seen as automation"): no bump
+        // key sequence while streaming - the bump itself is the Thor's (HoldRelease fireAt + bump); the add-on's copy only paces its ring
+        if (PlayModes.current == PlayMode.STREAM) return
         val want = HoldCast.release.bumpSteps
         val now = SystemClock.elapsedRealtime()
         if (HoldCast.bumpTriesAgain(bumpSentWant != want, m.holdLooks, bumpLk, bumpSentAt?.let { now - it })) { bumpSentAt = null; bumpTries = 0 }
