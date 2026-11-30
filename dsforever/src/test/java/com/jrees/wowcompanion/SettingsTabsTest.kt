@@ -2,6 +2,7 @@ package com.jrees.wowcompanion
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,7 +116,7 @@ class SettingsTabsTest {
             // the top of the list": the button is its own headless group, first; Imported keeps only the list (rows named by the add-ons)
             G.IMPORT to listOf("Import add-ons"),
             G.IMPORTED to emptyList<String>(),
-            G.FRAMES to listOf("Frame limit", "Lossless.dll", "Frame generation", "Multiplier", "Flow scale", "Performance mode", "Restart the game",
+            G.FRAMES to listOf("Frame limit", "Render size", "Lossless.dll", "Frame generation", "Multiplier", "Flow scale", "Performance mode", "Restart the game",
                 "Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out", "Build in the background", "Progress", "Route data",
                 "Stream settings"))
         for (g in G.values()) assertEquals(g.heading, want[g], B.values().filter { it.group == g }.flatMap { it.rows })
@@ -149,7 +150,7 @@ class SettingsTabsTest {
             "Quest tracking", "World map", "Message input") +
             ThirdPartyAddons.SPOKEN.rowWords() + ThirdPartyAddons.POLESTAR.rowWords() + ThirdPartyAddons.QUESTTRAIL.rowWords() +
             ThirdPartyAddons.MANNERS.rowWords() +
-            listOf("Frame limit", "Lossless.dll", "Frame generation", "Multiplier", "Flow scale", "Performance mode", "Restart the game",
+            listOf("Frame limit", "Render size", "Lossless.dll", "Frame generation", "Multiplier", "Flow scale", "Performance mode", "Restart the game",
                 "Build in the background", "Progress", "Route data", "Language", "Reload game UI", "Battle.net login", "Problem report",
                 "Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out", "Stream settings", "Status") +
             // drawn before but in no block's list: GameUiSection's QOL Combat / Party groups, Add-ons > Polestar's top-screen row
@@ -379,14 +380,17 @@ class SettingsTabsTest {
         }
     }
 
-    @Test fun lAndRWrap() {
-        assertEquals(T.PERFORMANCE, SettingsTabs.step(T.GENERAL, -1))
-        assertEquals(T.GENERAL, SettingsTabs.step(T.PERFORMANCE, 1))
+    /** the user's pick 2026-11-25 ("Stop everywhere"): L / R and the row's Left / Right stop at the ends, as every other room's tabs */
+    @Test fun lAndRStopAtTheEnds() {
+        assertNull("L on the first tab: nothing", SettingsTabs.step(T.GENERAL, -1))
+        assertNull("R on the last tab: nothing", SettingsTabs.step(T.PERFORMANCE, 1))
         assertEquals(T.BOTTOM, SettingsTabs.step(T.GENERAL, 1))
         assertEquals(T.CONTROLLER, SettingsTabs.step(T.TOP, 1))
-        var t = T.GENERAL
-        repeat(SettingsTabs.visible.size) { t = SettingsTabs.step(t, 1) }
-        assertEquals(T.GENERAL, t)
+        assertEquals(T.ADDONS, SettingsTabs.step(T.PERFORMANCE, -1))
+        var t: SettingsTabs.Tab? = T.GENERAL
+        val seen = ArrayList<SettingsTabs.Tab>()
+        while (t != null) { seen += t; t = SettingsTabs.step(t, 1) }
+        assertEquals("R walks every visible tab once, then stops", SettingsTabs.visible, seen)
     }
 }
 

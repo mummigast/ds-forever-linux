@@ -12,7 +12,7 @@ import android.content.SharedPreferences
  */
 object Settings {
     private var prefs: SharedPreferences? = null
-    private val listeners = ArrayList<() -> Unit>()
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     /** the values the indoor / outdoor steppers move through, yards across the map */
     val ZOOM_STEPS_YD = intArrayOf(20, 30, 40, 60, 80, 120, 160, 250, 400, 600, 1000, 1600)
@@ -327,6 +327,18 @@ object Settings {
         get() = GraphicsDriver.sanitize(prefs?.getString(GraphicsDriver.KEY, null))
         set(v) { if (v != graphicsDriver) { prefs?.edit()?.putString(GraphicsDriver.KEY, v.id)?.apply(); changed() } }
 
+    /**
+     * RENDER SIZE (the user's rulings 2026-11-27 on PR 615, based on a pull request by RenaeTheRaven): the lines the game draws at, from
+     * the next game start ([RenderSize]: 1080 / 900 / 720). 720 on every device until the player picks; a pick is kept and always wins.
+     * Reset settings takes it back to the default (ResetPlan). The launcher reads it at each start (WoWForeverScreen.withRenderSize).
+     */
+    var renderSize: Int
+        get() = RenderSize.chosen(prefs?.takeIf { it.contains(RenderSize.KEY) }?.getInt(RenderSize.KEY, RenderSize.DEFAULT))
+        set(v) { if (v in RenderSize.CHOICES && (v != renderSize || !renderSizePicked)) { prefs?.edit()?.putInt(RenderSize.KEY, v)?.apply(); changed() } }
+
+    /** the player picked a render size (else the default applies) */
+    val renderSizePicked: Boolean get() = prefs?.contains(RenderSize.KEY) == true
+
     /** the last game start's driver line (the launcher's watch writes it; the report reads it when no game started in this run) */
     var graphicsDriverRan: String?
         get() = prefs?.getString(GraphicsDriver.KEY_RAN, null)
@@ -355,7 +367,8 @@ object Settings {
         return ZOOM_STEPS_YD[i]
     }
 
-    fun onChange(l: () -> Unit) { listeners.add(l) }
+    /** returns the listener's removal (HostEnds: a host takes its own off at its end) */
+    fun onChange(l: () -> Unit): () -> Unit { listeners.add(l); return { listeners.remove(l) } }
     private fun changed() { for (l in listeners) l() }
     /** Reset settings (ResetRun) removed saved values: every room reads them again */
     fun resetDone() = changed()

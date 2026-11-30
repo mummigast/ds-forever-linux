@@ -114,7 +114,12 @@ function CreateFrame(kind, name, parent, tpl)
     return f
 end
 function Frame:GetName() return self._name end
-function Frame:SetAttribute(k, v) if self._secure then blocked("SetAttribute " .. tostring(self._name) .. " " .. tostring(k)) end; self.a[k] = v end
+function Frame:SetAttribute(k, v)
+    if self._secure then blocked("SetAttribute " .. tostring(self._name) .. " " .. tostring(k)) end
+    self.a[k] = v
+    -- the game runs OnAttributeChanged (the script, then its hooks) on every change (PadMap m199's insecure hook on our router buttons)
+    for _, fn in ipairs(self.hooks and self.hooks.OnAttributeChanged or {}) do local ok, err = pcall(fn, self, k, v); if not ok then ERRS[#ERRS + 1] = "OnAttributeChanged: " .. tostring(err) end end
+end
 function Frame:GetAttribute(k) return self.a[k] end
 function Frame:GetFrameRef(k) return self.refs[k] end
 function Frame:RegisterEvent(e) EVT[e] = EVT[e] or {}; table.insert(EVT[e], self); return true end
@@ -253,11 +258,10 @@ end
 local function secureAct(f, button, down)
     local t = modAttr(f, "type", button)
     local hold = f.a["pressAndHoldAction"]
-    -- the frame's own useOnKeyDown attribute wins over the setting (SecureActionButton_ShouldUseOnKeyDown)
-    local uok = f.a["useOnKeyDown"]
-    local onDown
-    if uok ~= nil then onDown = uok and true or false else onDown = ACT_ON_DOWN end
-    onDown = onDown or hold
+    -- the button's own "useOnKeyDown" (true / false) over the game's ActionButtonUseKeyDown; none = the game's (PadMap m194's release)
+    local uk = f.a["useOnKeyDown"]
+    local onDown = ACT_ON_DOWN or hold
+    if uk ~= nil then onDown = (uk and true or false) or hold end
     local act
     if (down and onDown) or ((not down) and not onDown) then act = t
     elseif (not down) and hold and f.a["typerelease"] then act = f.a["typerelease"] end
@@ -284,23 +288,29 @@ function doClick(f, button, down, programmatic)
     -- the game runs PreClick (the script, then its hooks) before the click's own handlers (q65: Quests' quest-item cell)
     if f.scripts.PreClick then f.scripts.PreClick(f, button, down) end
     for _, fn in ipairs(f.hooks.PreClick or {}) do fn(f, button, down) end
+    -- a wrap's pre-body returning false stops the button's own OnClick (the wrapped handler) only: the click's OnClick hooks and its
+    -- PostClick still run, as the game's Button:Click does around the wrapper (PadMap m199's keep word is said there)
+    local go = true
     for _, w in ipairs(f.wraps.OnClick or {}) do
-        -- Wrapped_Click: the pre-body runs with `owner` = its header; false = no click, a string = the click's new button
+        -- Wrapped_Click: the pre-body runs with `owner` = its header; false = no click (the wrapped handler only), a string = the click's new button
         local was = SNIP_OWNER; SNIP_OWNER = w.header
         local H = rawget(_G, "handle")
         local r = runSecure(w.pre, H and H(f) or f, button, down)
         SNIP_OWNER = was
-        if r == false then return end
+        if r == false then go = false break end
         if type(r) == "string" then button = r end
     end
-    if f._tpl:find("SecureHandlerClickTemplate") and f.a["_onclick"] then
-        runSecure(compileSnippet(f.a["_onclick"], "self, button, down"), f, button, down)
+    if go then
+        if f._tpl:find("SecureHandlerClickTemplate") and f.a["_onclick"] then
+            runSecure(compileSnippet(f.a["_onclick"], "self, button, down"), f, button, down)
+        end
+        if f.scripts.OnClick then f.scripts.OnClick(f, button, down) end
+        if f._tpl:find("SecureActionButtonTemplate") then secureAct(f, button, down) end
     end
-    if f.scripts.OnClick then f.scripts.OnClick(f, button, down) end
-    if f._tpl:find("SecureActionButtonTemplate") then secureAct(f, button, down) end
     -- HookScript's hooks get the click's ORIGINAL button (a wrap's new button reaches the inner handler only)
-    for _, fn in ipairs(f.hooks.OnClick or {}) do fn(f, origButton, down) end
-    for _, fn in ipairs(f.hooks.PostClick or {}) do fn(f, origButton, down) end
+    local hk = f.hooks or {}
+    for _, fn in ipairs(hk.OnClick or {}) do fn(f, origButton, down) end
+    for _, fn in ipairs(hk.PostClick or {}) do fn(f, origButton, down) end
 end
 
 -- ---------------------------------------------------------------- bindings (override only; a spy table)
@@ -478,10 +488,10 @@ local function unwrap(v) if type(v) == "table" and rawget(v, "__frame") then ret
 function Frame:SetAttribute(k, v)
     if isProtected(self) then blocked("SetAttribute " .. tostring(self._name) .. " " .. tostring(k)) end
     self.a[k] = unwrap(v)
-    -- as the game: OnAttributeChanged (script and hooks) after every SetAttribute (pad31's target mirror listens)
-    local fn = self.scripts and self.scripts.OnAttributeChanged
-    if fn then pcall(fn, self, k, self.a[k]) end
-    for _, h in ipairs(self.hooks and self.hooks.OnAttributeChanged or {}) do pcall(h, self, k, self.a[k]) end
+    -- as the game: OnAttributeChanged (script and hooks) after every SetAttribute (pad31's target mirror; PadMap m199's insecure hook)
+    local fn0 = self.scripts and self.scripts.OnAttributeChanged
+    if fn0 then pcall(fn0, self, k, self.a[k]) end
+    for _, fn in ipairs(self.hooks and self.hooks.OnAttributeChanged or {}) do local ok, err = pcall(fn, self, k, self.a[k]); if not ok then ERRS[#ERRS + 1] = "OnAttributeChanged: " .. tostring(err) end end
 end
 local rawShow, rawHide = Frame.Show, Frame.Hide
 local function fireHooks(f, ev)

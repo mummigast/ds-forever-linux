@@ -183,7 +183,7 @@ object SettingsTabs {
         // the imported list and the replacements waiting (ImportedAddons; SettingsView.drawImported): rows named by the add-ons themselves
         IMPORTED(Group.IMPORTED, "Imported", emptyList()),
         // ---- Performance
-        FRAMES(Group.FRAMES, "Frame limit and generation", listOf("Frame limit", "Lossless.dll", "Frame generation", "Multiplier",
+        FRAMES(Group.FRAMES, "Frame limit and generation", listOf("Frame limit", "Render size", "Lossless.dll", "Frame generation", "Multiplier",
             "Flow scale", "Performance mode", "Restart the game"), Drawer.TILES),
         // 1.0.17 (the user's pick "A setting, off by default"): the lighter behaviour on any Thor
         LIGHTER(Group.FRAMES, "Lighter mode", listOf("Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out"), Drawer.TILES),
@@ -245,11 +245,14 @@ object SettingsTabs {
     }
     fun viewBlocks(tab: Tab): List<Block> = blocks(tab).filter { it in VIEW_BLOCKS }
 
-    /** the tab [dir] (-1 / +1) steps from [tab] among the VISIBLE tabs, wrapping (L on the first goes to the last) */
-    fun step(tab: Tab, dir: Int): Tab {
+    /**
+     * the tab [dir] (-1 / +1) steps from [tab] among the VISIBLE tabs; null past an end. NO WRAP (the user's pick, 2026-11-25: "Stop
+     * everywhere": every room's L / R and its tab row stop at the ends, as the Controller room's and the tabs moved on top: RoomTabRow.step)
+     */
+    fun step(tab: Tab, dir: Int): Tab? {
         val all = visible
         val i = all.indexOf(tab).let { if (it < 0) 0 else it }
-        return all[Math.floorMod(i + dir, all.size)]
+        return RoomTabRow.step(i, all.size, dir)?.let { all[it] }
     }
 
     /**

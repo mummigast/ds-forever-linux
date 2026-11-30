@@ -816,12 +816,12 @@ class MapView(context: Context) : View(context) {
     // fourteen of them at once. Counting entries says "8" and means 47 MB, and this device's
     // lowmemorykiller has already taken the game once.
     private var planBytes = 0L
-    init { MemWatch.source("plans") { planBytes } }
+    init { context.atHostEnd(MemWatch.source("plans") { planBytes }) }
     private val PLAN_BUDGET = 24L * 1024 * 1024
     // memory work #56 (D2, the user's yes 2026-11-19): the plans were never trimmed (0 - 24 MB in the reports). Android's pressure and
     // the reliefs keep at most the two newest while the map is on screen (the storey and its ghost) and none while it is not; a plan
     // drawn again is decoded again (off the UI thread, as before). Never recycled here: a draw may still hold one this frame
-    init { MemWatch.onTrim("plans") { level -> trimPlans(level) } }
+    init { context.atHostEnd(MemWatch.onTrim("plans") { level -> trimPlans(level) }) }
     private fun trimPlans(level: Int): Long {
         val keep = LowMemCuts.plansKept(level, isShown) ?: return 0L
         var b = 0L
@@ -1282,7 +1282,7 @@ class MapView(context: Context) : View(context) {
     private val ZOOM_EASE_TAU = 0.18f              // seconds
 
     init {
-        Settings.onChange(weakly(this) { v -> v.applySettings() })      // weakly: a map made again never keeps this one ([weakly])
+        context.atHostEnd(Settings.onChange(weakly(this) { v -> v.applySettings() }))      // weakly: a map made again never keeps this one ([weakly])
     }
 
     /** Settings changed (from the Settings room): take them on now. */
@@ -2079,7 +2079,8 @@ class MapView(context: Context) : View(context) {
     private val kindKeys = ArrayList<String>()
     private val kindNames = ArrayList<String>()        // "mm_" + key, built once per key
     private val kindIdx = HashMap<String, Int>()
-    private val kindMemo = java.util.IdentityHashMap<PoiStore.Poi, Int>()  // regex once per NPC
+    // regex once per KIND of NPC (issue 612: kept under the Poi object it grew with every position update; PoiKindMemo)
+    private val kindMemo = PoiKindMemo { flags, title -> kindOf(NpcIcons.icon(NpcKind.key(flags, title), flags)) }
     private fun kindOf(key: String): Int {
         kindIdx[key]?.let { return it }
         if (kindKeys.size >= KIND_MAX) return kindOf("generic").coerceAtMost(KIND_MAX - 1)
@@ -2088,12 +2089,7 @@ class MapView(context: Context) : View(context) {
         kindIdx[key] = i
         return i
     }
-    private fun kindOfPoi(p: PoiStore.Poi): Int {
-        kindMemo[p]?.let { return it }
-        val k = kindOf(NpcIcons.icon(NpcKind.key(p.flags, p.title), p.flags))
-        kindMemo[p] = k
-        return k
-    }
+    private fun kindOfPoi(p: PoiStore.Poi): Int = kindMemo.of(p)
 
     /** the old strip's cell for a key (NpcIcons'): what a pin looks like until the NPC icons are harvested */
     private fun pinFallback(key: String): Int = when {
@@ -5238,7 +5234,7 @@ class MapView(context: Context) : View(context) {
         val px = m.optDouble("x", Double.NaN); val py = m.optDouble("y", Double.NaN)
         if (px.isNaN() || py.isNaN() || mapId == 0) return null
         ShippedNets.init(context)
-        if (!shipListen) { shipListen = true; ShippedNets.files.onLoaded { invalidate() } }   // a zone's network read: plan on it
+        if (!shipListen) { shipListen = true; context.atHostEnd(ShippedNets.files.onLoaded { invalidate() }) }   // a zone's network read: plan on it
         val mine = TransportRoutes.factionOf(m.optString("fac", null))
         val got = ShippedNets.section(mapId, mine)
             ?: return if (ShippedNets.none(mapId)) shipOff(q, "no shipped network for map $mapId") else Shipped(null)   // loading: straight meanwhile

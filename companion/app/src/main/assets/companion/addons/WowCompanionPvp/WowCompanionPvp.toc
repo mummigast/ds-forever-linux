@@ -5,7 +5,7 @@
 ## Group: WowCompanion
 ## Notes: Feeds the PvP rank tab and the battleground queue status on the Thor's bottom screen (read-only)
 ## Author: DS Forever
-## Version: Set 466
+## Version: Set 467
 ## DefaultState: enabled
 ## Dependencies: WowCompanion
 Pvp.lua
