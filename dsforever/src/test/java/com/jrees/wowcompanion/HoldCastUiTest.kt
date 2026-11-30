@@ -183,7 +183,7 @@ class HoldCastUiTest {
         assertTrue("the room shows each tab's own Hold row", room.contains("val hr = sl?.holdOf(fightTab)"))
         assertTrue(kt("SpellsOverlay.kt").contains("holdHint(c, box.left + 80f, HINT_Y)"))
         val host = kt("CompanionHost.kt")
-        assertTrue(host.contains("\"holdmap\" -> if (current) HoldCast.onMap(msg)") && !host.contains("holdprobe") && host.contains("HoldCast.onFacecast(msg)")
+        assertTrue(host.contains("\"holdmap\" -> if (current || PlayModes.current == PlayMode.STREAM) HoldCast.onMap(msg)") /* fork: the replay counts while streaming */ && !host.contains("holdprobe") && host.contains("HoldCast.onFacecast(msg)")
             && host.contains("\"holdcd\" -> if (current) PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }")
             && host.contains("\"holdcast\" -> if (current) HoldCast.onHoldCast(msg)"))
         assertTrue("the press log knows the hold way", PressLog.PATHS.contains("slothold"))

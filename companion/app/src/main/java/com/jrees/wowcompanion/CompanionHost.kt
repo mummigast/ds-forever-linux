@@ -5197,7 +5197,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "facecast" -> if (current) PressLog.press(msg, System.currentTimeMillis())?.let { l -> Log.i("WCPAD", l); DiagLog.event("pad", l) }
                 .also { HoldCast.onFacecast(msg) }
             // HOLD TO CAST (PadMap m190 / m194): the places whose press the router keeps for a hold now (the gold arc's; display only)
-            "holdmap" -> if (current) HoldCast.onMap(msg)
+            // Linux Streaming Edition (2026-11-30, the user: hold to cast worked only after a /reload): a Thor that (re)joins a running game
+            // gets the last holdmap only REPLAYED - while streaming the replay counts too (replays run oldest first: the newest wins)
+            "holdmap" -> if (current || PlayModes.current == PlayMode.STREAM) HoldCast.onMap(msg)
             "holdcast" -> if (current) HoldCast.onHoldCast(msg)             // m195: the fired hold's own cast (the takeover's end)
             "holdcd" -> if (current) PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }
             "faceswap" -> if (current) PressLog.swap(msg)?.let { l -> Log.i("WCPAD", l); DiagLog.event("pad", l) }
