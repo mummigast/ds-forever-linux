@@ -161,6 +161,10 @@ WC.collectBags = function() ORDER[#ORDER + 1] = "bags"; return { n = 1 } end
 EMITS = {}
 REAL_EMIT = WC.emit
 WC.emit = function(d) EMITS[#EMITS + 1] = d end
+-- Linux Streaming Edition: the fork's WC.snapshot sends its full document pre-encoded through WC.send (jobj, the cheap path):
+-- recorded too, as { type, reason, raw }
+REAL_SEND = WC.send
+WC.send = function(s) if type(s) == 'string' and s:find('"type":"full"', 1, true) then EMITS[#EMITS + 1] = { type = 'full', reason = s:match('"reason":"([^"]*)"'), raw = s } else return REAL_SEND(s) end end
 -- one frame: the earliest timer that is due now, and only that one
 function oneFrame()
     local best, bi = nil, nil
@@ -188,7 +192,7 @@ check(L.eval('orderText()') == 'bar,equipped,player,map,bags' and int(L.eval('#E
 # fix (a): an event's snapshot mid-chain (a newer bar): the last stage sends nothing, and the dedup key stays the NEWER bar
 L.execute('EMITS = {}; ORDER = {}; BARN = 1; REAL_HB(); oneFrame(); oneFrame()')     # stage 1 collected the OLD bar (slot 1)
 L.execute('BARN = 2; REAL_SNAP("ACTIONBAR_SLOT_CHANGED")')                          # the newer bar goes out now
-check(int(L.eval('#EMITS')) == 1 and L.eval('EMITS[1].reason') == 'ACTIONBAR_SLOT_CHANGED' and L.eval('EMITS[1].actionbar[1].slot') == 2,
+check(int(L.eval('#EMITS')) == 1 and L.eval('EMITS[1].reason') == 'ACTIONBAR_SLOT_CHANGED' and '"slot":2' in L.eval('EMITS[1].raw'),
       'race: the event snapshot mid-chain sends the newer bar', int(L.eval('#EMITS')))
 L.execute('for i = 1, 4 do oneFrame() end')
 check(int(L.eval('#EMITS')) == 1, 'race: the chain\'s last stage sends NOTHING after it (no older bar after the newer one)', int(L.eval('#EMITS')))

@@ -57,7 +57,7 @@ class GameUiSingleTest {
         assertTrue(g.contains("private val policy = GameUiPolicy({ tracking }) { id -> if (id == HudSplit.CONTROLLER_ID) hudBitMode() else effMode(id) }"))
         assertTrue(g.contains("private fun partModes(): Map<String, UiMode> = HudSplit.PARTS.associateWith { effMode(it) }"))
         assertTrue(g.contains("if (part == SW_NBAR) return nbarWanted(effMode(\"hud\"))"))
-        assertTrue(g.contains("castBar.step(castBarHidden, castBarHideNow(), visible"))
+        assertTrue(g.contains("castBar.step(castBarHidden, castBarHideNow(), eff"))   // Linux Streaming Edition: eff = visible && !normalUi()
     }
 
     @Test fun holdTapsSendsNothingUntilItsEnd() {

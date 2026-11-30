@@ -6591,7 +6591,7 @@ OV.FIRE_IDS = { 1283391, 7353, 7358 }
 -- the name only stands in for an id the client keeps hidden
 -- m198 (Linux Streaming Edition, 2026-11-27, the user: Smart Y's fire row "does not trigger, but it is the "Violet Flames" buff i am
 -- getting from this campfire"): WoW Forever's campfire gives its own aura; matched by its NAME (its id is not in the 3.3.5 data above),
--- whatever its id: the aura's own id is kept for the row's picture (none readable: the Basic Campfire's)
+-- whatever its id: the aura's own id is kept for the row's picture (none readable: OV.FIRE_IDS[1], Campfire Nearby since 1.0.43)
 OV.FIRE_NAMES = { ["Violet Flames"] = true }
 OV.fireAura = function(auras, names)
     local ids = {}

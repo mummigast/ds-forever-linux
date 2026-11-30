@@ -63,7 +63,7 @@ class HoldCastTest {
         assertFalse("no probe, no stored answer", h.contains("class Probe") || h.contains("getSharedPreferences") || h.contains("fun filter("))
         val host = src("companion/app/src/main/java/com/jrees/wowcompanion/CompanionHost.kt")
         assertFalse("the probe's document is not read", host.contains("\"holdprobe\""))
-        assertTrue("the key channel stays parked", src("companion/app/src/main/java/com/jrees/wowcompanion/TapBridge.kt").contains("private const val KEYS_ON = false"))
+        assertTrue("Linux Streaming Edition: the key channel is ON (the Keyboard link; upstream keeps it parked)", src("companion/app/src/main/java/com/jrees/wowcompanion/TapBridge.kt").contains("private const val KEYS_ON = true"))
     }
 
     // ---------------------------------------------------------------- (2) the picture
