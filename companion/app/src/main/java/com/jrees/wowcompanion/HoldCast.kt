@@ -525,6 +525,18 @@ object HoldCast {
         release.looksSaid = (msg.optString("v").removePrefix("m").toIntOrNull() ?: 0) >= 206
     }
 
+    /** Linux Streaming Edition: a REPLAYED `holdmap` (the PC's backlog when the Thor joins, before the stream starts): kept for the stream's
+     *  road only (mapRaw + the clock's words); the local game's map is never a replay's */
+    fun onMapReplay(msg: JSONObject) {
+        val m = parseMap(msg) ?: return
+        mapRaw = m
+        release.ft = msg.optInt("ft", 0).takeIf { it > 0 }
+        release.cn = msg.optInt("cn", 0).takeIf { it in 2..4 }
+        release.looksSaid = (msg.optString("v").removePrefix("m").toIntOrNull() ?: 0) >= 206
+        mapWhy = msg.optString("why")
+        if (streamRoad) { watch.map = m; watch.box = mapWhy == "box" }
+    }
+
     /** CompanionHost: a CURRENT `facecast` (main thread): m199 a kept key-down's keep word ("hk" keep), any other word for its position
      *  (closing it), a kept press's release ("hk" rel: path slothold = its hold ran, else its tap) */
     fun onFacecast(msg: JSONObject) {

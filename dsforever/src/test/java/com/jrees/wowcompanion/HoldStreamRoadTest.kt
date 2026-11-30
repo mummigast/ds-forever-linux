@@ -90,6 +90,18 @@ class HoldStreamRoadTest {
         assertTrue(HoldCast.watch.map.isEmpty())
     }
 
+    @Test fun aReplayedMapBeforeTheStreamIsUsedOnceItStarts() {
+        PlayModes.current = PlayMode.LOCAL                                       // the app just started: not streaming yet
+        HoldCast.onMapReplay(holdmap("lt:6"))
+        assertTrue("not the local game's", HoldCast.watch.map.isEmpty())
+        PlayModes.current = PlayMode.STREAM
+        HoldCast.streamStart(Runnable { })
+        assertEquals(setOf(HoldCast.key(1, 6)), HoldCast.watch.map)
+        assertEquals(3, HoldCast.release.cn)
+        HoldCast.onMapReplay(holdmap("bare:5"))                                  // a later replay with the road on: at once
+        assertEquals(setOf(HoldCast.key(0, 5)), HoldCast.watch.map)
+    }
+
     @Test fun streamTopFeedsTheRoad() {
         val root = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.first { java.io.File(it, "dsforever").isDirectory }
         val t = java.io.File(root, "dsforever/src/main/java/com/jrees/wowcompanion/stream/StreamTop.kt").readText()
