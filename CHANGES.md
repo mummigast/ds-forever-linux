@@ -3,6 +3,13 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Unreleased (beta): DS Forever 1.0.44, add-on set 470
+
+- **Upstream DS Forever 1.0.44 merged:** a breath / fatigue / feign-death bar under the cast bars (red edges under 25 %), the tap-to-cast
+  bar shows cooldowns in a fight, casting, low mana and range, cooldowns on the ZL / ZR layers, a "Quest log full" screen (hold A
+  1 s to abandon), a druid form's own In-combat spells on Home and the top bar, Home's small map shows every turn-in, the hold
+  charge ring is back, optional Forever Loot Sparkles add-on, sturdier add-on installs with update notices.
+
 ## 2026-11-30: linux-v1.0.43.1-beta.1 (pre-release), DS Forever 1.0.43, add-on set 469
 
 On top of linux-v1.0.41.2. Played on the Thor 2026-11-30: hold to cast over the stream, the DS toolbar switch, buying on the auction
