@@ -27,6 +27,7 @@ if ENV_FILE.exists():
 import websockets
 import paircode, wow_linux
 import addons, pc_addons
+from backlog import Backlog
 from websockets.asyncio.server import serve
 
 PROTO = 1
@@ -163,6 +164,9 @@ class Tailer:
     def __init__(self, path):
         self.path, self.asm = path, Assembler()
         self.offset, self.ino, self.head, self.carry = None, None, b"", b""
+    def ident(self):
+        """the log's identity (inode + its first 64 bytes), None before the first look"""
+        return None if self.ino is None or len(self.head) < 64 else [self.ino, self.head.hex()]
     def unchanged(self):
         """True when the log is exactly as last read (same file, same size): the 25 ms loop's check, cheap enough to run inline."""
         if self.offset is None:
@@ -213,7 +217,8 @@ class Tailer:
 # ---------------------------------------------------------------- sessions
 sessions = {}          # device_id -> websocket
 feed_lock = asyncio.Lock()   # a joining Thor gets welcome + backlog before any live document
-backlog = []           # messages since the current log began
+# messages since the current log began (the newest MAX_BACKLOG_*), plus the newest copy per type of what fell out of it (backlog.py)
+backlog = Backlog(MAX_BACKLOG_BYTES, MAX_BACKLOG_DOCS, STATE.parent / "sticky-docs.json")
 pairing = {"code": None, "wrong": 0, "locked_at": 0.0, "pin": None}
 LOCK_S = 300        # a Thor (IP address) with 5 wrong codes waits this long
 PER_IP, TOTAL = 5, 30   # wrong codes allowed per address / in total per code (then everyone waits and a new code comes up)
@@ -753,12 +758,13 @@ async def start_session(ws, device):
     welcome = await asyncio.to_thread(_info)         # fresh, not the 2 s cache
     async with feed_lock:
         sessions[device] = ws
-        log(f"Session for {device[:8]}…, backlog {len(backlog)}")
+        replay = backlog.replay()
+        log(f"Session for {device[:8]}…, backlog {len(backlog)} + {len(replay) - len(backlog)} kept")
         welcome["pc_ms"] = int(time.time() * 1000)   # Q1b: stamped at the send (not before the lock), the Thor compares clocks
-        await send(ws, {"t": "welcome", **welcome, "device_id": device, "backlog": len(backlog)})
-        for msg in list(backlog):
+        await send(ws, {"t": "welcome", **welcome, "device_id": device, "backlog": len(replay)})
+        for msg in replay:
             await send(ws, msg)
-        await send(ws, {"t": "backlog_end", "count": len(backlog)})
+        await send(ws, {"t": "backlog_end", "count": len(replay)})
 
 
 # ---------------------------------------------------------------- loops
@@ -766,7 +772,7 @@ POLL_S = float(os.environ.get("DSF_POLL_S", "0.025"))
 
 async def tail_loop():
     tail = Tailer(LOG)
-    size = 0
+    loaded, saved_at = False, 0.0
     while True:
         try:
             msgs = [] if tail.unchanged() else await asyncio.to_thread(tail.poll)   # beta: no thread hop while nothing changed
@@ -776,13 +782,20 @@ async def tail_loop():
           async with feed_lock:                 # backlog and live feed change together: no doubles for a joining Thor
             for m in msgs:
                 if m["t"] == "log":
-                    backlog.clear(); size = 0
+                    backlog.clear()
                 elif m["t"] == "doc":
                     wow.doc_seen()
-                    backlog.append(m); size += len(m["doc"])
-                    while backlog and (size > MAX_BACKLOG_BYTES or len(backlog) > MAX_BACKLOG_DOCS):
-                        size -= len(backlog.pop(0).get("doc", ""))
+                    backlog.add(m)
             await broadcast(msgs)
+        ident = tail.ident()
+        if not loaded and ident is not None:          # the first look at the log: this game session's kept copies, if saved
+            loaded = True
+            n = backlog.load(ident)
+            if n: log(f"backlog: {n} kept documents of this game session loaded")
+        if backlog.dirty and time.time() - saved_at > 10:
+            saved_at = time.time()
+            try: await asyncio.to_thread(backlog.save, ident)
+            except OSError as e: log("backlog: not saved:", e)
         # beta (2026-11-20, the latency review): was 0.05 s while docs flowed and 0.2 s when idle, so the FIRST document after a quiet
         # spell (a vendor's answer, a fight's start) waited ~100 ms on average for the next look. A steady 25 ms: an unchanged log costs
         # one stat (Tailer.poll's fast path)

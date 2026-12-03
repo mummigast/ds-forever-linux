@@ -32,7 +32,8 @@ import kotlin.math.min
  */
 class DialogView(context: Context) : View(context) {
 
-    private class Btn(val k: Int, val label: String, val on: Boolean, val key: String?, val cell: Int)
+    /** [stay] (Dialogs d40, the role switch): the pop-up stays up after this press, so the box is not folded away */
+    private class Btn(val k: Int, val label: String, val on: Boolean, val key: String?, val cell: Int, val stay: Boolean = false)
     private class Dlg(
         val i: Int, val which: String, val text: String, val sub: String?, val buttons: List<Btn>,
         val extra: String?, val extraKey: String?, val extraCell: Int, val x: Boolean, val xCell: Int,
@@ -326,7 +327,7 @@ class DialogView(context: Context) : View(context) {
                 if (k !in 1..4) continue
                 val label = str(b, "label") ?: ""
                 bs.add(Btn(k, if (qs != null) QuestStartPrompt.label(k, label) else label, b.optBoolean("on", true), str(b, "key"),
-                           cells?.optInt("b$k", -1) ?: -1))
+                           cells?.optInt("b$k", -1) ?: -1, b.optBoolean("stay")))
             }
             out.add(Dlg(d.optInt("i", 0), str(d, "which") ?: "",
                         if (qs != null) Tr.t(QuestStartPrompt.QUESTION) else str(d, "text") ?: "",
@@ -657,7 +658,7 @@ class DialogView(context: Context) : View(context) {
                     android.util.Log.i("WCDLG", "press '${b.label}' of ${d.which}: the game has it ${if (!b.on) "greyed out" else "waiting ${secondsOf(d.delay)} s"}")
                     return
                 }
-                if (send(b.label, b.cell)) chose(hit, d)
+                if (send(b.label, b.cell)) { if (b.stay) postInvalidateOnAnimation() else chose(hit, d) }
             }
         }
     }

@@ -38,7 +38,7 @@ local S = WC.S
 
 -- d30 (int/1429): combat-nav d27-d28 (the idlg leave cells 33-39, WC.dialogs.mirrored) + starter-prompt d27-d29 (the quest starter
 -- prompt, its Start / Not now now on the charter's Sign / Offer cells 28 / 29: the row stays 40 columns)
-local DV = "d39"         -- bump on every change; d39: the PvP match results (Leave Battle / Requeue) mirrored too; d38 (the user 2026-11-24: "Same issue with popup for Arathi Basin, suspecting same for all PVP popups"): d36 GENERALISED - every StaticPopupSpecial accept / decline pop-up of the table D.SPECIAL (battleground entry PVPReadyDialog, PvP / dungeon role checks, dungeon finder ready, ready checks, premade group invite, role poll, wargame, pet battle) is mirrored like the role invite; d37: TOO_MANY_LUA_ERRORS guarded (A / B = Ignore, never Disable AddOns); d36 (the user 2026-11-24: "i cannot accept party invites"): THE ROLE INVITE - an invite from a group with roles is not the StaticPopup PARTY_INVITE but LFGInvitePopup (StaticPopupSpecial_Show, GameEvent.HandlePartyInviteRequest when tank/healer/damage), which was never mirrored, and its Accept stays greyed until a role is ticked (none is when the player can take several); mirrored now as dialog LFG_I on the guild invite's two cells (Accept / Decline, A / B), and when no role is ticked the add-on ticks the role of the current spec (a plain SetChecked on the game's own check box: no input to the game); d35 (fix/stream-cursor, the user 2026-11-19 streaming: "the cursor keeps randomly showing on the game"; the taps.log: the app's sign of life, a posted click every 5 s under "Resurrect now?", each one a cursor on the stream): THE STAY CELL - on a stream the app taps `stay` (doc.life.stay, an iact cell of Interact's) ONCE per newly drawn set instead of `alive` every LIFE_EVERY s; every dialog shown at that tap stays invisible on the top screen (and shielded) until it goes, until another dialog takes its frame, or until a REAL mouse moves (TapPad pad25's WC.pad.humanAt: a cursor move no pad press explains - the PC's own user, a touch on the stream) - then it is back on the top screen as before; `alive` and LIFE are unchanged (Local, an older app); d34 (loot-pop, the user 2026-11-16: "I have also noticed that the loot roll window is delayed and buggy, sometimes making me press the button twice to move on or even just taking like 2 second after accepting an input to move on"): A ROLL ANSWERED LEAVES THE DOCUMENT IN THAT VERY FRAME - the game's own RollOnLoot / ConfirmLootRoll are watched with secure post-hooks (whoever made the call: our cell, the game's own roll frame, its confirm's Okay) and the roll is held out (D.rolled) until the game drops it (CANCEL_LOOT_ROLL / it leaves GetActiveLootRollIDs) or D.ROLL_KEEP s pass with the game still offering it; the GAME'S BIND CONFIRM rides its roll (CONFIRM_LOOT_ROLL / CONFIRM_DISENCHANT_ROLL: r.ask = the roll asked for, r.askI = its pop-up's slot, the pop-up says roll = the roll id) so the app draws it on the roll with the dialog's own cells; Cancel gives the roll back; the game's selection on an answered roll is read as the one its frame takes next; the game's roll frame stays dimmed while an answered roll waits; a roll confirm is not counted in mirrored() (the rolls never claim A / B from a holding room); review: the bind confirm of a roll the game has just taken (ConfirmLootRoll from its Okay, whose pop-up hides only after the hook's document) is never listed, so that document never shows it as a box; d33 (issue #278, the user's pick "Yes, protect", 2026-11-13): the game's "<a DS Forever add-on> has been blocked from an action" pop-up (ADDON_ACTION_FORBIDDEN / ADDON_ACTION_BLOCKED, button 1 = Disable: C_AddOns.DisableAddOn + ReloadUI in the game's own code) is GUARDED for our own add-ons: A and B press Ignore (button 2), Disable is never pressed by DS Forever (not A, not our copy, not a finger on our copy; the AddOns list stays the player's); d32 (issue camp-exit, build 1462, the user: "when exiting the game and the timer pops up it doesnt have the 'exit now' option that it normally should"): the QUIT countdown's "Exit Now" (the game's button 1, its OnAccept = ForceQuit in the game's own code) is mirrored again with its touch cell, a secure click on the game's own button; A stays bound to nothing on it (d22's guard: never pressed by the controller, the app's fallback or the safe close); CAMP has no button 1, so it still shows Cancel alone; d31 (issue #69, 1.0.18: "tried to sign a guild chart didnt work"; the offline harness signs by touch and by A, the report's log has no trace of the charter): DIAGNOSTICS ONLY, nothing pressed or written - the charter's Sign is followed for 4 s and one "cap" document says what came of it (petSign: by touch / A, signatures before / after, the window closed, the game's UI error id, which petition system message by its place in D.PETMSG, a pop-up shown), numbers only; d30 int/1429: the quest starter's Start / Not now SHARE the charter's Sign / Offer cells (idlg 28 / 29: the prompt never shows with the charter open, PETITION_SHOW disarms it and gives the cells back), so the row keeps combat-nav's seven leave cells (33-39) at 40 columns; d29 (starter-prompt): the quest starter prompt ONLY when a starter is NEWLY LOOTED this session (the user, 2026-11-11, asked how long "Not now" lasts: "Only when newly looted"): a baseline of the bags' item counts at login / reload, a prompt only for a count rising above it (never for what was already there, a /reload or a move between bags), Not now = that one prompt; d28 (starter-prompt): the quest starter's Start is DISARMED on the very event a vendor / bank / mail / trade / NPC window opens (a bag item used at a vendor is sold) and aimed by item id, not bag and slot; a Start on a disarmed button is no answer; d27 (starter-prompt): A QUEST STARTER IN THE BAGS ASKS "Start quest?" (the user, 2026-11-11: "If I pick up a quest item like that we should make a prompt asking if we want to start that quest"; [Ripped Missive]): a dialog of ours, QUEST_START, A = a secure use of the item, B = Not now (see D.QS below); d28 (combat-nav): WC.dialogs.mirrored() - the pop-ups the app shows as its box (Interact's fight sink leaves A / B to the app while one shows: the review of combat_nav, the user's decision 1, 2026-11-11); d27 (combat-nav): the idlg row's last seven columns (33-39, the row grows to 40: no new row) are the capture's per-window leave cells (combat_nav_design Step 5c, the user 2026-11-11), aimed by Interact (WC.dialogs.leaveCell); d26: while the trade window is open EVERY dialog with an inserted frame is mirrored (the user: trading a green gave an "are you sure" on the top screen)
+local DV = "d40"         -- bump on every change; d40 (the user 2026-12-03, Linux Streaming Edition: "i got party invite, didnt get to pick a role", "cant accept the invite"): THE ROLE PICK FROM THE APP - a role pop-up (LFG_INVITE, LFD / PvP role check) gets a third button "Switch to <role>" (cell idlg 30, the charter's Rename cell, aimed while the pop-up shows at the NEXT open role's own check box: a secure click, the game's own OnClick ticks it); its spPicked flag is cleared on every showing (OnShow / StaticPopupSpecial_Show), so the spec role is ticked again for a new invite; a pop-up with role boxes but no role ticked and none to tick stays VISIBLE on the top screen (it was dimmed while the app said "pick a role on the top screen"); d.rs = each role box's shown / enabled / checked (diagnostics); d39: the PvP match results (Leave Battle / Requeue) mirrored too; d38 (the user 2026-11-24: "Same issue with popup for Arathi Basin, suspecting same for all PVP popups"): d36 GENERALISED - every StaticPopupSpecial accept / decline pop-up of the table D.SPECIAL (battleground entry PVPReadyDialog, PvP / dungeon role checks, dungeon finder ready, ready checks, premade group invite, role poll, wargame, pet battle) is mirrored like the role invite; d37: TOO_MANY_LUA_ERRORS guarded (A / B = Ignore, never Disable AddOns); d36 (the user 2026-11-24: "i cannot accept party invites"): THE ROLE INVITE - an invite from a group with roles is not the StaticPopup PARTY_INVITE but LFGInvitePopup (StaticPopupSpecial_Show, GameEvent.HandlePartyInviteRequest when tank/healer/damage), which was never mirrored, and its Accept stays greyed until a role is ticked (none is when the player can take several); mirrored now as dialog LFG_I on the guild invite's two cells (Accept / Decline, A / B), and when no role is ticked the add-on ticks the role of the current spec (a plain SetChecked on the game's own check box: no input to the game); d35 (fix/stream-cursor, the user 2026-11-19 streaming: "the cursor keeps randomly showing on the game"; the taps.log: the app's sign of life, a posted click every 5 s under "Resurrect now?", each one a cursor on the stream): THE STAY CELL - on a stream the app taps `stay` (doc.life.stay, an iact cell of Interact's) ONCE per newly drawn set instead of `alive` every LIFE_EVERY s; every dialog shown at that tap stays invisible on the top screen (and shielded) until it goes, until another dialog takes its frame, or until a REAL mouse moves (TapPad pad25's WC.pad.humanAt: a cursor move no pad press explains - the PC's own user, a touch on the stream) - then it is back on the top screen as before; `alive` and LIFE are unchanged (Local, an older app); d34 (loot-pop, the user 2026-11-16: "I have also noticed that the loot roll window is delayed and buggy, sometimes making me press the button twice to move on or even just taking like 2 second after accepting an input to move on"): A ROLL ANSWERED LEAVES THE DOCUMENT IN THAT VERY FRAME - the game's own RollOnLoot / ConfirmLootRoll are watched with secure post-hooks (whoever made the call: our cell, the game's own roll frame, its confirm's Okay) and the roll is held out (D.rolled) until the game drops it (CANCEL_LOOT_ROLL / it leaves GetActiveLootRollIDs) or D.ROLL_KEEP s pass with the game still offering it; the GAME'S BIND CONFIRM rides its roll (CONFIRM_LOOT_ROLL / CONFIRM_DISENCHANT_ROLL: r.ask = the roll asked for, r.askI = its pop-up's slot, the pop-up says roll = the roll id) so the app draws it on the roll with the dialog's own cells; Cancel gives the roll back; the game's selection on an answered roll is read as the one its frame takes next; the game's roll frame stays dimmed while an answered roll waits; a roll confirm is not counted in mirrored() (the rolls never claim A / B from a holding room); review: the bind confirm of a roll the game has just taken (ConfirmLootRoll from its Okay, whose pop-up hides only after the hook's document) is never listed, so that document never shows it as a box; d33 (issue #278, the user's pick "Yes, protect", 2026-11-13): the game's "<a DS Forever add-on> has been blocked from an action" pop-up (ADDON_ACTION_FORBIDDEN / ADDON_ACTION_BLOCKED, button 1 = Disable: C_AddOns.DisableAddOn + ReloadUI in the game's own code) is GUARDED for our own add-ons: A and B press Ignore (button 2), Disable is never pressed by DS Forever (not A, not our copy, not a finger on our copy; the AddOns list stays the player's); d32 (issue camp-exit, build 1462, the user: "when exiting the game and the timer pops up it doesnt have the 'exit now' option that it normally should"): the QUIT countdown's "Exit Now" (the game's button 1, its OnAccept = ForceQuit in the game's own code) is mirrored again with its touch cell, a secure click on the game's own button; A stays bound to nothing on it (d22's guard: never pressed by the controller, the app's fallback or the safe close); CAMP has no button 1, so it still shows Cancel alone; d31 (issue #69, 1.0.18: "tried to sign a guild chart didnt work"; the offline harness signs by touch and by A, the report's log has no trace of the charter): DIAGNOSTICS ONLY, nothing pressed or written - the charter's Sign is followed for 4 s and one "cap" document says what came of it (petSign: by touch / A, signatures before / after, the window closed, the game's UI error id, which petition system message by its place in D.PETMSG, a pop-up shown), numbers only; d30 int/1429: the quest starter's Start / Not now SHARE the charter's Sign / Offer cells (idlg 28 / 29: the prompt never shows with the charter open, PETITION_SHOW disarms it and gives the cells back), so the row keeps combat-nav's seven leave cells (33-39) at 40 columns; d29 (starter-prompt): the quest starter prompt ONLY when a starter is NEWLY LOOTED this session (the user, 2026-11-11, asked how long "Not now" lasts: "Only when newly looted"): a baseline of the bags' item counts at login / reload, a prompt only for a count rising above it (never for what was already there, a /reload or a move between bags), Not now = that one prompt; d28 (starter-prompt): the quest starter's Start is DISARMED on the very event a vendor / bank / mail / trade / NPC window opens (a bag item used at a vendor is sold) and aimed by item id, not bag and slot; a Start on a disarmed button is no answer; d27 (starter-prompt): A QUEST STARTER IN THE BAGS ASKS "Start quest?" (the user, 2026-11-11: "If I pick up a quest item like that we should make a prompt asking if we want to start that quest"; [Ripped Missive]): a dialog of ours, QUEST_START, A = a secure use of the item, B = Not now (see D.QS below); d28 (combat-nav): WC.dialogs.mirrored() - the pop-ups the app shows as its box (Interact's fight sink leaves A / B to the app while one shows: the review of combat_nav, the user's decision 1, 2026-11-11); d27 (combat-nav): the idlg row's last seven columns (33-39, the row grows to 40: no new row) are the capture's per-window leave cells (combat_nav_design Step 5c, the user 2026-11-11), aimed by Interact (WC.dialogs.leaveCell); d26: while the trade window is open EVERY dialog with an inserted frame is mirrored (the user: trading a green gave an "are you sure" on the top screen)
 local POOL = 4          -- StaticPopup1 .. StaticPopup4
 local CELLS = 6         -- per dialog: buttons 1-4, the extra button, the close X
 local ROW = "idlg"
@@ -498,7 +498,45 @@ D.SPECIAL = {
 }
 D.LFG_ROLES = { { key = "TANK", sfx = "Tank", word = "Tank" }, { key = "HEALER", sfx = "Healer", word = "Healer" },
                 { key = "DAMAGER", sfx = "DPS", word = "Damage" } }
-D.spPicked = {}         -- spec.which -> true: its role ticked for this showing (cleared when it hides)
+D.spPicked = {}         -- spec.which -> true: its role ticked for this showing (cleared when it hides and on every showing, d40)
+D.ROLE_COL = PET_COL + 2    -- d40: the role switch's cell (the charter's Rename; never both: aimed back by petAim / D.aimInvite)
+-- d40: the role boxes of a pop-up: { {r, cb, open, on} } for every box that shows
+function D.roleBoxes(sp)
+    local out = {}
+    if not (sp and sp.roles) then return out end
+    for _, r in ipairs(D.LFG_ROLES) do
+        local rb = _G[sp.roles .. r.sfx]
+        local cb = type(rb) == "table" and rb.checkButton
+        if type(cb) == "table" and shown(rb) then
+            out[#out + 1] = { r = r, cb = cb, open = TB(function() return cb:IsEnabled() end) ~= false,
+                              on = TB(function() return cb:GetChecked() end) == true }
+        end
+    end
+    return out
+end
+-- d40: the next open, unticked role after the ticked one (the first open one when none is ticked); nil = nothing to switch to
+function D.roleNext(sp)
+    local boxes, at = D.roleBoxes(sp), 0
+    for i, b in ipairs(boxes) do if b.on then at = i; break end end
+    for n = 1, #boxes do
+        local b = boxes[((at + n - 1) % #boxes) + 1]
+        if b.open and not b.on then return b end
+    end
+end
+-- d40: diagnostics, e.g. "T:s1e0c0 H:s1e0c0 D:s1e1c0" (s = shown, e = enabled, c = checked; a box missing = "-")
+function D.roleDiag(sp)
+    local parts = {}
+    for _, r in ipairs(D.LFG_ROLES) do
+        local rb = _G[sp.roles .. r.sfx]
+        local cb = type(rb) == "table" and rb.checkButton
+        if type(cb) ~= "table" then parts[#parts + 1] = r.sfx:sub(1, 1) .. ":-"
+        else
+            parts[#parts + 1] = r.sfx:sub(1, 1) .. ":s" .. (shown(rb) and 1 or 0) .. "e" .. (TB(function() return cb:IsEnabled() end) ~= false and 1 or 0)
+                                .. "c" .. (TB(function() return cb:GetChecked() end) == true and 1 or 0)
+        end
+    end
+    return table.concat(parts, " ")
+end
 function D.spRef(f, ref)
     if type(ref) ~= "string" then return nil end
     local v
@@ -564,8 +602,12 @@ function D.spRead(sp, f)
     local on = D.spRoles(sp, f)
     local words = {}
     for _, r in ipairs(on) do words[#words + 1] = r.word end
+    local nx = sp.roles and D.roleNext(sp) or nil
     if sp.roles then
-        d.sub = (#words > 0) and ("Role: " .. table.concat(words, ", ") .. " (pick another on the top screen)") or "Pick a role on the top screen"
+        d.rs = D.roleDiag(sp)
+        if #words > 0 then d.sub = "Role: " .. table.concat(words, ", ")
+        elseif nx then d.sub = "Pick a role"
+        else d.sub = "The game offers no role to pick here: answer on the top screen"; d.noRole = true end
     end
     if shown(f.QueueWarningText) then
         local w = TS(function() return f.QueueWarningText:GetText() end)
@@ -580,6 +622,11 @@ function D.spRead(sp, f)
             d.buttons[#d.buttons + 1] = { k = k, label = label, on = TB(function() return b:IsEnabled() end) ~= false }
         end
     end
+    if nx and D.pCell and D.pCell[3] then       -- d40: the role switch (stay = the pop-up stays up after it: the app does not fold it)
+        local multi = TB(function() return f.allowMultipleRoles end) == true
+        d.buttons[#d.buttons + 1] = { k = 3, label = ((#words == 0) and "Pick " or (multi and "Also " or "Switch to ")) .. nx.r.word,
+                                      on = true, stay = true }
+    end
     local left = sp.time and TN(function() return f[sp.time] end)
     if left and left > 0 then d.left = math.ceil(left) end
     return d
@@ -589,6 +636,17 @@ function D.aimInvite()
     if not D.gCell or TB(function() return InCombatLockdown() end) == true then return end
     local gf = guildFrame()
     local sp, f = D.spShown()
+    -- d40: the role switch cell at the next role's own box while a role pop-up shows; the charter's Rename again once it is gone
+    local rc = D.pCell and D.pCell[3]
+    if rc then
+        local nx = sp and sp.roles and not (gf and shown(gf)) and D.roleNext(sp) or nil
+        local t = nx and nx.cb or _G[PET[3].target]
+        D.roleAimed = nx and true or nil
+        if type(t) ~= "table" then t = nil end     -- the charter's window not loaded yet: no target (petAim aims it on PETITION_SHOW)
+        if S(function() return rc:GetAttribute("clickbutton") end) ~= t then
+            pcall(function() rc:SetAttribute("clickbutton", t) end)
+        end
+    end
     for k = 1, 2 do
         local t
         if gf and shown(gf) then t = guildButton(k) elseif sp then t = D.spButton(sp, f, k) else t = guildButton(k) end
@@ -925,7 +983,7 @@ local function collect()
     end
     if sp and not (gf and shown(gf)) then
         local d = D.spRead(sp, sf)
-        if D.mode and shownByApp(sf, d.which) then d.hid = dim(sf) or nil else undim(sf) end
+        if D.mode and shownByApp(sf, d.which) and not d.noRole then d.hid = dim(sf) or nil else undim(sf) end
         list[#list + 1] = d
     elseif sf then
         undim(sf)
@@ -1049,7 +1107,8 @@ local function build()
                 for _, d in ipairs(list) do
                     d.cells = {}
                     for _, b in ipairs(d.buttons) do
-                        d.cells["b" .. b.k] = (d.i == GUILD_I or d.i == LFG_I) and (GUILD_COL + b.k - 1)
+                        d.cells["b" .. b.k] = (d.i == LFG_I and b.k == 3) and D.ROLE_COL
+                                              or (d.i == GUILD_I or d.i == LFG_I) and (GUILD_COL + b.k - 1)
                                               or (d.i == D.QS.i) and (D.QS.col + b.k - 1) or cellOf(d.i, b.k)
                     end
                     if d.extra then d.cells.extra = cellOf(d.i, 5) end
@@ -1283,6 +1342,14 @@ local function offerTouch()
             if col == TRADE_COL and type(WC.tradeProbe) == "function" then pcall(WC.tradeProbe) end       -- d24
             return
         end
+        if col == D.ROLE_COL and D.roleAimed then       -- d40: a role was ticked by the game's own box: aim at the next one, send at once
+            local sp = D.spShown()
+            local fn = sp and sp.upd and _G[sp.upd]
+            if type(fn) == "function" then pcall(fn) end
+            look()
+            if type(C_Timer) == "table" then C_Timer.After(0, look) end
+            return
+        end
         if col >= PET_COL and col <= PET_COL + 2 then
             if type(WC.interactPoke) == "function" then pcall(WC.interactPoke) end      -- the charter's window looks again
             return
@@ -1478,12 +1545,16 @@ function D.spHook()
         local f = D.spFrame(sp)
         if f and not sp.hooked then
             sp.hooked = true
-            pcall(function() f:HookScript("OnShow", look); f:HookScript("OnHide", look) end)
+            local which = sp.which
+            pcall(function() f:HookScript("OnShow", function() D.spPicked[which] = nil; look() end); f:HookScript("OnHide", look) end)
         end
     end
 end
 do
-    local function seen()
+    local function seen(frame)
+        if type(frame) == "table" then          -- d40: StaticPopupSpecial_Show(frame): a new showing, its role is ticked again
+            for _, sp in ipairs(D.SPECIAL) do if D.spFrame(sp) == frame then D.spPicked[sp.which] = nil end end
+        end
         pcall(D.spHook)
         look()
         if type(C_Timer) == "table" then C_Timer.After(0, look) end

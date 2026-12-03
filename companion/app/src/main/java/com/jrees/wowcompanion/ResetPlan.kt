@@ -19,7 +19,7 @@ package com.jrees.wowcompanion
  *                                 ctcb (PadMap m187: "Cast bar in fights: Top screen"; a reset = Bottom screen)
  *                                 ctsw (PadMap m190: the swing with our top cast bar; a reset = on)
  *                        NEVER   formSlotsBy, smartModel, cdLearn, petSpellBy, petDeadBy (learned / remembered game facts); dpadZL,
- *                                 srGone, srBy, srMacros, genUse, fix181, keyProbe, aclOurs, aclReset1, holdGuide (one-time clean-ups / probes: a
+ *                                 srGone, srBy, srMacros, genUse, fix181, keyProbe, aclOurs, aclReset1, holdGuide, holdN (one-time clean-ups / probes / the app's copies: a
  *                                 reset would run them again); faceSwap, faceCd, combatFace (crash recovery / learned, never synced);
  *                                 macroRoom (the Macros room's last tab); attack (legacy shared record); padLayout, startOver, castBarTab,
  *                                 castBarShow (cb14: the add-on's copy of castBarCombat, home LAYOUTS), castBarPShow (cb15: the add-on's
@@ -37,7 +37,7 @@ package com.jrees.wowcompanion
  * APP PREFERENCES (SharedPreferences files)
  *  settings     SETTINGS lighterMode, lowMemGraphics, vramCap (#56), pageOut, homeMapFull, homeMapTerrain, indoorBuild, swapScreens, voiceTyping,
  *                        voiceLanguage (#477), minimapYd, minimapIndoorYd, worldMapFog, avoidDanger, chatDefaultInput, theme,
- *                        graphicsDriver (an opt-in test driver: back to Recommended)
+ *                        graphicsDriver (an opt-in test driver: back to Recommended), renderSize (back to the default 720p)
  *               NEVER    browserLogin, windowsId (+ windowsIdRan*), graphicsDriverRan, gameAccountAsk, gameAccountPick, gameAccountHandover (the sign-in), polestarGuide, polestarOffBoot,
  *                        questTracking* (Polestar), theme_custom (the player's own made theme: Classic comes back, the made one stays),
  *                        swapScreensFails, settingsTab, the migration marks
@@ -76,8 +76,8 @@ package com.jrees.wowcompanion
  * else in the game is written (the leave-no-trace rule): the low-memory textures and the start's forced keys have no recorded original.
  *
  * THE GAME SETTINGS DS FOREVER CHANGES (Config.wtf, GameConfigWtf.ensure, at Play only, never while the game runs):
- *  - every start: gxApi, ResampleQuality, GamePadEnable, InputDeviceInterfaceStyle, gxMaximize, gxWindowedResolution (#305), the portal /
- *    agentUID when wrong; the defaults only where missing (CONFIG_DEFAULTS, RenderScale #489); the old defaults once per folder (#293)
+ *  - every start: gxApi, GamePadEnable, InputDeviceInterfaceStyle, gxMaximize, gxWindowedResolution (#305), the portal /
+ *    agentUID when wrong; the defaults only where missing (CONFIG_DEFAULTS, RenderScale #489, ResampleQuality since PR 615); the old defaults once per folder (#293)
  *  - Low-memory graphics: the textures (LOW_MEMORY_GRAPHICS) and, on 8 / 12 GB Thors, LOW_MEMORY_8GB (recorded: Reset gives them back)
  *  - Game account (#47): "Ask each time" removes a marked accountList; "Remembered" writes nothing (the "!" write went 2026-11-20;
  *    Browser login hands the account to the game in the Wine registry instead, never Config.wtf: GameAccountHandover, 2026-11-23)
@@ -116,7 +116,8 @@ object ResetPlan {
     val SV_NEVER: Map<String, Set<String>> = mapOf(
         SPELLS to setOf("formSlotsBy", "smartModel", "cdLearn", "petSpellBy", "petDeadBy", "dpadZL", "srGone", "srBy", "srMacros", "genUse",
             "fix181", "keyProbe", "aclOurs", "aclReset1", "faceSwap", "faceCd", "combatFace", "macroRoom", "attack", "padLayout", "startOver",
-            "castBarTab", "castBarShow", "castBarPShow", "holdGuide"),       // m190: hold to cast's probe answer (a game fact)
+            "castBarTab", "castBarShow", "castBarPShow", "holdGuide",       // m190: hold to cast's probe answer (m194: dropped at load)
+            "holdN"),                                                       // m194: the add-on's copy of Settings' Hold time (the app re-sends it)
         DB to setOf("pqol", "pskip", "npEnemies", "npFriends", "npFriendsOff", "npFriendsSet", "routeWp", "chatTop", "compassCal",
             "compassCam", "layV", "prdYv", "prdCurve", "camProbe", "calProbe", "qtDefaults", "chatStyleSet2", "cursorSoftSet",
             "realmOf", "realmFixBak", "who",     // Safety k6: the realms each name was seen with, and the orphan keys' fold backups;
@@ -179,7 +180,9 @@ object ResetPlan {
         exact("settings", Kind.SETTINGS, "lighterMode", "lowMemGraphics", "vramCap", "pageOut", "homeMapFull", "homeMapTerrain", "indoorBuild", "swapScreens",
             "voiceTyping", "voiceLanguage", "minimapYd", "minimapIndoorYd", "worldMapFog", "avoidDanger", "chatDefaultInput", "theme",
             // 2026-11-23: an opt-in test graphics driver goes back to Recommended with the other settings
-            GraphicsDriver.KEY),
+            GraphicsDriver.KEY,
+            // 2026-11-27: the render size goes back to its default (720p) with the other settings
+            RenderSize.KEY),
         exact("settings", null, "browserLogin", "windowsId", "windowsIdRan", "windowsIdRanAt", "windowsIdRanOk", GraphicsDriver.KEY_RAN,
             "gameAccountAsk", "gameAccountPick",
             "gameAccountHandover", "polestarGuide", "polestarOffBoot", "questTracking", "questTrackingSafePath", "questTrackingPolestar1112", "questTrailRetire1112",

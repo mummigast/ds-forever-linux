@@ -170,12 +170,14 @@ object SettingsTabs {
         // Import (a .zip through Android's picker): ONE full-width button first on the tab (so first in this enum's Add-ons part), its status line and confirm card under it
         // (the user, 2026-11-16: "Import addons should be a single button at the top of the list"; SettingsView.drawImport)
         IMPORT(Group.IMPORT, "Import add-ons", listOf("Import add-ons")),
-        // the cards (2026-11-17): Polestar, Spoken, Manners, then QuestTrail (only while a copy is there: last, so it never leaves a hole);
+        // the cards (2026-11-17): Polestar, Spoken, Manners, Loot Sparkles (2026-11-30), then QuestTrail (only while a copy is there: last, so it never leaves a hole);
         // Quest tracking is Polestar's card's guide line (the same PolestarGuide choice)
         ADDON_POLESTAR(Group.CARDS, "Polestar", ThirdPartyAddons.POLESTAR.rowWords(), Drawer.ADDONS),
         QUEST_TRACKING(Group.CARDS, "Quest tracking", listOf("Quest tracking"), Drawer.ADDONS),
         ADDON_SPOKEN(Group.CARDS, "Spoken", ThirdPartyAddons.SPOKEN.rowWords(), Drawer.ADDONS),
         ADDON_MANNERS(Group.CARDS, "Manners", ThirdPartyAddons.MANNERS.rowWords(), Drawer.ADDONS),
+        // Forever Loot Sparkles (the user, 2026-11-30: "Add it, optional and off"): after Manners, so QuestTrail's stays last
+        ADDON_SPARKLES(Group.CARDS, "Loot Sparkles", ThirdPartyAddons.SPARKLES.rowWords(), Drawer.ADDONS),
         ADDON_QUESTTRAIL(Group.CARDS, "QuestTrail", ThirdPartyAddons.QUESTTRAIL.rowWords(), Drawer.ADDONS),
         // offline voice (VoiceModels): English, and every other language in one file, each small and full ("Voice: English · 60 MB");
         // shown only in a build with libdsfwhisper.so
@@ -183,7 +185,7 @@ object SettingsTabs {
         // the imported list and the replacements waiting (ImportedAddons; SettingsView.drawImported): rows named by the add-ons themselves
         IMPORTED(Group.IMPORTED, "Imported", emptyList()),
         // ---- Performance
-        FRAMES(Group.FRAMES, "Frame limit and generation", listOf("Frame limit", "Lossless.dll", "Frame generation", "Multiplier",
+        FRAMES(Group.FRAMES, "Frame limit and generation", listOf("Frame limit", "Render size", "Lossless.dll", "Frame generation", "Multiplier",
             "Flow scale", "Performance mode", "Restart the game"), Drawer.TILES),
         // 1.0.17 (the user's pick "A setting, off by default"): the lighter behaviour on any Thor
         LIGHTER(Group.FRAMES, "Lighter mode", listOf("Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out"), Drawer.TILES),
@@ -199,7 +201,8 @@ object SettingsTabs {
     /** the third-party add-on a block draws (Settings > Add-ons), or null */
     fun addonOf(b: Block): ThirdPartyAddons.Addon? = when (b) {
         Block.ADDON_SPOKEN -> ThirdPartyAddons.SPOKEN; Block.ADDON_POLESTAR -> ThirdPartyAddons.POLESTAR
-        Block.ADDON_QUESTTRAIL -> ThirdPartyAddons.QUESTTRAIL; Block.ADDON_MANNERS -> ThirdPartyAddons.MANNERS; else -> null }
+        Block.ADDON_QUESTTRAIL -> ThirdPartyAddons.QUESTTRAIL; Block.ADDON_MANNERS -> ThirdPartyAddons.MANNERS
+        Block.ADDON_SPARKLES -> ThirdPartyAddons.SPARKLES; else -> null }
 
     fun blocks(tab: Tab): List<Block> = Block.values().filter { it.tab == tab && shown(it) }
     fun blocks(g: Group): List<Block> = Block.values().filter { it.group == g && shown(it) }
@@ -245,11 +248,14 @@ object SettingsTabs {
     }
     fun viewBlocks(tab: Tab): List<Block> = blocks(tab).filter { it in VIEW_BLOCKS }
 
-    /** the tab [dir] (-1 / +1) steps from [tab] among the VISIBLE tabs, wrapping (L on the first goes to the last) */
-    fun step(tab: Tab, dir: Int): Tab {
+    /**
+     * the tab [dir] (-1 / +1) steps from [tab] among the VISIBLE tabs; null past an end. NO WRAP (the user's pick, 2026-11-25: "Stop
+     * everywhere": every room's L / R and its tab row stop at the ends, as the Controller room's and the tabs moved on top: RoomTabRow.step)
+     */
+    fun step(tab: Tab, dir: Int): Tab? {
         val all = visible
         val i = all.indexOf(tab).let { if (it < 0) 0 else it }
-        return all[Math.floorMod(i + dir, all.size)]
+        return RoomTabRow.step(i, all.size, dir)?.let { all[it] }
     }
 
     /**

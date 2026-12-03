@@ -675,7 +675,7 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
         if (streamFps >= 100) StreamRate.request(activity, surface.holder.surface, streamFps)
         smoothStart()
         padSent = 0
-        com.jrees.wowcompanion.HoldCast.streamStart(Runnable { main.post(holdTick) })     // hold to cast: the stream's road
+        runCatching { com.jrees.wowcompanion.HoldCast.streamStart(Runnable { main.post { if (screen == Screen.STREAMING) runCatching { sendPad() } } }) }   // hold to cast: the stream's road
         show(Screen.STREAMING)
         val k = StreamKeys(MoonBridge.INPUT, w, h).also { keys = it }
         DsForeverScreen.current?.attachStream(k)
@@ -884,7 +884,7 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
 
     private fun teardown() {
         seen = false
-        main.removeCallbacks(holdTick); com.jrees.wowcompanion.HoldCast.streamEnd()
+        runCatching { com.jrees.wowcompanion.HoldCast.streamEnd() }       // hold to cast: the road off, nothing pending
         ThorRumble.stop()                                   // Q10b: a rumble running when the stream ends would buzz on forever
         if (streamFps >= 100) StreamRate.release(activity, surface.holder.surface)
         streamFps = 0
@@ -1424,7 +1424,9 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
         }
         if (gamepad && StreamPad.isPadKey(e.keyCode)) {
             // one of our pop-ups asks (the sign-in's, the report notice): A, B and the D-pad do nothing for the game
-            if (PopupHold.holdsKey(SetupBridge.holdsGamePad(), e.keyCode, down, SetupBridge.wheelHolds())) return true
+            // a tabbed room owns L / R (its tab row, the user 2026-11-25): the bumper press never reaches the PC's game either
+            if (PopupHold.holdsKey(SetupBridge.holdsGamePad(), e.keyCode, down, SetupBridge.wheelHolds(),
+                    SetupBridge.roomShoulderPress(e.keyCode, down, e.repeatCount), trigger = SetupBridge.roomTriggers)) return true
             if (e.repeatCount > 0) return true
             if (pad.key(e.keyCode, down)) sendPad()
             return true
@@ -1526,22 +1528,13 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
         if (!MoonBridge.loaded) { if (padSent == 0) { padSent = -1; Log.w(TAG, "pad: not sent (the stream library is not loaded)") }; return }
         if (padSent >= 0 && padSent++ == 0) Log.i(TAG, "pad: first controller input sent to the PC; " + PadNote.driver(padDriver))
         val s = pad.snapshot()
-        // Linux Streaming Edition (2026-11-25): HOLD TO CAST over the stream - the state goes through DS Forever's gate (a press of a place
-        // with a hold spell is held back: a tap goes on release, a hold at the hold time with the Guide marker); off = unchanged
-        val now = SystemClock.uptimeMillis()
-        var buttons = s.buttons; var lt = s.lt; var rt = s.rt
-        runCatching {
-            buttons = com.jrees.wowcompanion.HoldCast.streamFilter(s.buttons, s.lt, s.rt, now)
-            lt = com.jrees.wowcompanion.HoldCast.streamLt(s.lt); rt = com.jrees.wowcompanion.HoldCast.streamRt(s.rt)
-        }.onFailure { Log.w(TAG, "hold: the gate failed, the pad goes as it is: $it") }
-        MoonBridge.sendMultiControllerInput(0, 1, buttons, lt.toByte(), rt.toByte(), s.lx.toShort(), s.ly.toShort(), s.rx.toShort(), s.ry.toShort())
-        main.removeCallbacks(holdTick)
-        val next = com.jrees.wowcompanion.HoldCast.nextAt()
-        if (next != Long.MAX_VALUE) main.postAtTime(holdTick, maxOf(next, now + 1))
+        // Linux Streaming Edition (2026-11-30): HOLD TO CAST'S FIRE over the stream - the state goes through upstream's fire as
+        // WinHandler's does (HoldCast.streamPad: a kept press let go for the PC at its ring's fill, the fire's mark on free triggers)
+        var o = intArrayOf(s.buttons, s.lt, s.rt)
+        runCatching { o = com.jrees.wowcompanion.HoldCast.streamPad(s.buttons, s.lt, s.rt, android.os.SystemClock.uptimeMillis()) }
+            .onFailure { Log.w(TAG, "hold: the fire failed, the pad goes as it is: $it") }
+        MoonBridge.sendMultiControllerInput(0, 1, o[0], o[1].toByte(), o[2].toByte(), s.lx.toShort(), s.ly.toShort(), s.rx.toShort(), s.ry.toShort())
     }
-
-    /** the gate's next moment (a tap's release, a hold's marker): the controller state sent again */
-    private val holdTick = Runnable { if (screen == Screen.STREAMING) runCatching { sendPad() } }
 
     // ---------------------------------------------------------------- the network
     private fun watchNetwork() {

@@ -61,10 +61,10 @@ class WorldMapRoomView(context: Context) : View(context) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val inFlight = HashSet<String>()
-    init { MemWatch.source("worldroom") { bmps.size().toLong() } }
+    init { context.atHostEnd(MemWatch.source("worldroom") { bmps.size().toLong() }) }
     // 1.0.28 (the low-memory kill #173: 70 - 72 MB of this room's pictures held in the killed run's last 5 minutes, the game at
     // 3.6 GB): Android's running-low warning lets them go while the room is not on screen (they are read again when it opens)
-    init { MemWatch.onTrim("worldroom") { level -> trimmed(level) } }
+    init { context.atHostEnd(MemWatch.onTrim("worldroom") { level -> trimmed(level) }) }
     /**
      * The trim's let-go (MemWatch.onTrim's "worldroom"): what it freed, bytes. 2026-11-17: while Home's map is zoomed out on these
      * pictures the warning also stops it asking for them ([backdropPaused]: Home's map falls back to its zone, today's map) until its
@@ -778,6 +778,11 @@ class WorldMapRoomView(context: Context) : View(context) {
     private var playerMap = 0
     private var px = Float.NaN; private var py = Float.NaN; private var facing = Float.NaN
     private val questLog = ArrayList<JSONObject>()
+    // THE LOG, AT ONCE (the user on test 1545: an accepted quest "still shows on the minimap for like 30 seconds"): the log document
+    // comes 0.25 s after an accept / turn-in / abandon, the map document's quests only with its next full snapshot. So the player's
+    // map drops a quest the log no longer lists and shows one just taken at the log's own spot (MapView.deriveMarkers does the same)
+    private val logSeen = HashSet<Int>()            // every quest a log document listed this session
+    private var logMap = Int.MIN_VALUE              // the map the log document's spots are on
     private var docFocus = 0                       // the game's focus, as its quests document says
     /** the focus as SHOWN: the room's own pending focus at once, until the game's document says so or the wait runs out */
     private val focusQid: Int get() = focusPending?.takeIf { System.currentTimeMillis() - it.second < OPTIMISTIC_MS }?.first ?: docFocus
@@ -899,6 +904,8 @@ class WorldMapRoomView(context: Context) : View(context) {
         if (focusPending?.first == docFocus) focusPending = null      // the game says what the room showed: done
         questLog.clear()
         q.optJSONArray("list")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { questLog.add(it) } }
+        logMap = q.optInt("mapID", Int.MIN_VALUE)
+        for (e in questLog) e.optInt("id", 0).takeIf { it != 0 }?.let { logSeen.add(it) }
         // a pending track / untrack the game's document now shows is done
         trackPending.entries.removeAll { (id, p) -> logEntry(id)?.let { docTracked(it) == p.tracked } ?: true }
         if (region == MapRoomKeys.Region.LIST && selQuest != 0) {
@@ -1598,6 +1605,15 @@ class WorldMapRoomView(context: Context) : View(context) {
                 var y = q.optDouble(if (done && q.has("ty")) "ty" else "y", Double.NaN).toFloat()
                 if (x.isNaN() || y.isNaN()) { x = q.optDouble("x", Double.NaN).toFloat(); y = q.optDouble("y", Double.NaN).toFloat() }
                 if (!x.isNaN() && !y.isNaN()) out.add(Mark(q.optInt("questID", 0), x, y, done, q.optString("title", "").ifEmpty { null }))
+            }
+            if (questLog.isNotEmpty() || logSeen.isNotEmpty()) {
+                out.removeAll { it.id in logSeen && logEntry(it.id) == null }     // handed in / abandoned since the snapshot
+                if (logMap == id) for (e in questLog) {                            // taken since the snapshot
+                    val qid = e.optInt("id", 0)
+                    if (qid == 0 || e.optBoolean("done") || e.optBoolean("ready") || out.any { it.id == qid }) continue
+                    val x = e.optDouble("x", Double.NaN).toFloat(); val y = e.optDouble("y", Double.NaN).toFloat()
+                    if (!x.isNaN() && !y.isNaN()) out.add(Mark(qid, x, y, false, e.optString("title", "").ifEmpty { null }))
+                }
             }
             return out.filter { it.id != 0 }
         }

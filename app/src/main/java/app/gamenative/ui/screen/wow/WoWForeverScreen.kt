@@ -155,6 +155,19 @@ fun WoWForeverScreen(
     var dependencies by remember { mutableStateOf<String?>(null) }
     /** #556: the background dependency step is running (its steps' lines may update [dependencies] until its result lands) */
     var depsRunning by remember { mutableStateOf(false) }
+    /**
+     * 1545 (the user: "Why does the screen show addons complete while downloading addons? It should show a progress bar there"): a
+     * third-party add-on still on its way (ThirdPartyAddons.getting: the worker's real bytes), for the Add-ons row; null = all in.
+     * Read off the main thread at each change the worker says (every 8 MB of a download), and after each step of ours that moves one
+     */
+    var addonsGet by remember { mutableStateOf<com.jrees.wowcompanion.SetupFlow.AddonsGet?>(null) }
+    DisposableEffect(Unit) {
+        val off = com.jrees.wowcompanion.ThirdPartyAddons.onChange {
+            val g = runCatching { com.jrees.wowcompanion.ThirdPartyAddons.getting() }.getOrNull()
+            scope.launch(Dispatchers.Main) { addonsGet = g }
+        }
+        onDispose { off() }
+    }
     var versionStatus by remember { mutableStateOf<WowClientDownloader.VersionCheckResult?>(null) }
     var isCheckingVersion by remember { mutableStateOf(false) }
     var isUpdating by remember { mutableStateOf(false) }
@@ -692,6 +705,11 @@ fun WoWForeverScreen(
         }
     }
 
+    // 1545: the Add-ons row again after the background step (its init starts the downloads; a package it moved in is in) and a launch
+    LaunchedEffect(dependencies, depsRunning, isLaunching) {
+        addonsGet = withContext(Dispatchers.IO) { runCatching { com.jrees.wowcompanion.ThirdPartyAddons.getting() }.getOrNull() }
+    }
+
     /** the setup's own log line (WCSETUP), also to the report's log when it is attached */
     fun setupLog(msg: String) {
         android.util.Log.i("WCSETUP", msg)
@@ -1026,6 +1044,7 @@ fun WoWForeverScreen(
         addonsInstalled = addonsInstalled,
         addonsProblem = addonsProblem,
         dependencies = dependencies,
+        addonsGet = addonsGet,
         indoor = interiors.label.substringAfter(": "),
         indoorDone = interiors.done,
         client = versionStatus?.let { if (it.isOutdated) "${it.localVersion} (${it.remoteVersion} needed)" else "${it.localVersion} (up to date)" },
@@ -1309,7 +1328,8 @@ private data class GpuProfile(val driver: String, val tuDebug: String, val scree
     }
 }
 
-private fun prepareLaunch(context: Context, gameRoot: File, profile: GpuProfile, onStatus: (String) -> Unit): String {
+private fun prepareLaunch(context: Context, gameRoot: File, detected: GpuProfile, onStatus: (String) -> Unit): String {
+    val profile = withRenderSize(context, detected)
     installBundledComponents(context, onStatus)
     // 2026-11-23: Settings > General > Graphics driver (Recommended = the profile's own driver, exactly as before; a test driver only
     // on the profiles that take one), logged as REQUESTED; the watch below logs what the game's processes really LOADED
@@ -1430,6 +1450,24 @@ private fun prepareLaunch(context: Context, gameRoot: File, profile: GpuProfile,
     com.jrees.wowcompanion.GraphicsDriver.watch(driverLaunch, context.filesDir, keep = { com.jrees.wowcompanion.Settings.graphicsDriverRan = it },
         forMs = 300_000L)
     return CONTAINER_ID
+}
+
+/**
+ * RENDER SIZE (Settings > Performance; the user's rulings 2026-11-27 on PR 615, based on a pull request by RenaeTheRaven): this start's
+ * container screen size is the setting's ([com.jrees.wowcompanion.RenderSize]: 720p by default on every device, a player's own pick
+ * kept), still fitted to the panel's shape ([PanelFit.renderScreen]). Read at every Play, so a pick applies from the next game start.
+ * Nothing of the game's is written for it (Config.wtf's keys are the ones written before: gxMaximize 1, gxWindowedResolution = the
+ * panel's size); the X surface follows the screen size (XServerView.fitSurfaceToScreen).
+ */
+private fun withRenderSize(context: Context, p: GpuProfile): GpuProfile {
+    com.jrees.wowcompanion.Settings.init(context)
+    val lines = com.jrees.wowcompanion.Settings.renderSize
+    val panel = runCatching { PluviaApp.getDefaultScreenSize() }.getOrNull()
+    val screen = PanelFit.renderScreen(lines, panel)
+    com.jrees.wowcompanion.RenderSize.launched = lines
+    Timber.i("Render size %s (%s): container screen %s (profile %s)", com.jrees.wowcompanion.RenderSize.label(lines),
+        if (com.jrees.wowcompanion.Settings.renderSizePicked) "the player's pick" else "the default", screen, p.screenSize)
+    return p.copy(screenSize = screen)
 }
 
 /**

@@ -3,6 +3,34 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-03: linux-v1.0.44.1, DS Forever 1.0.44, add-on set 470 (tested)
+
+On top of linux-v1.0.41.2 (the two betas 1.0.43.1-beta.1 and 1.0.44.1-beta.1 together). Played on the Thor 2026-11-30 and
+2026-12-03: hold to cast over the stream, the DS toolbar switch, buying on the auction house, the tap-to-cast bar after an app
+restart, a group invite with a role picked on the Thor.
+
+- **Upstream DS Forever 1.0.44:** a breath / fatigue / feign-death bar under the cast bars (red edges under 25 %), the tap-to-cast
+  bar shows cooldowns in a fight, casting, low mana and range, cooldowns on the ZL / ZR layers, a "Quest log full" screen (hold A
+  1 s to abandon), a druid form's own In-combat spells on Home and the top bar, Home's small map shows every turn-in, the hold
+  charge ring is back, optional Forever Loot Sparkles add-on, sturdier add-on installs with update notices.
+- **Group invites with roles:** the invite on the Thor has a "Switch to <role>" button (it ticks the game's own role box), the
+  role of your spec is ticked again for every new invite, and when the game offers no role at all its own invite stays visible on
+  the top screen (before, Accept stayed greyed out with no way to pick a role).
+- **Upstream DS Forever 1.0.42 and 1.0.43:** a rebuilt hold to cast, single screen mode, Edit Home's top-screen preview, a
+  Render size setting (720p by default), a frame limit with frame generation and a 30 fps choice. Plus their bug fixes (AH buttons,
+  a Druid's per-form fight sets, chat cleared on a character switch).
+- **Hold to cast while streaming, upstream's new way:** tap = the normal spell (on release); hold = nothing until the ring fills,
+  then the hold spell casts at once while you still hold. The ring and the hold icon growing into the big button show on the Thor.
+  The fork's old Guide-button signal is gone; the Thor only shapes your own controller's state (no extra presses), and the
+  self-correcting timing sends no keys while streaming.
+- **Auction house:** buying a commodity works again (after Buy Now the game put its cursor in the quantity box, so the confirm was
+  typed into it as text).
+- **After an app restart or a reconnect,** the Thor gets the tap-to-cast bar and the hold buttons at once (the PC helper keeps the
+  newest copy of every document type for a joining Thor, also over a helper restart).
+- **The 15 s refresh:** the merge's staged heartbeat skipped the add-ons' own refreshes (friends / guild, quest pins, Character...);
+  this edition keeps its own heartbeat (already measured at ~45-50 ms), so those keep refreshing.
+- **The Controller room's open and its switches by keys** moved to other key codes (upstream needed the old ones). Same behaviour.
+
 ## 2026-11-27 (afternoon): linux-v1.0.41.2, add-on set 466 (tested)
 
 On top of linux-v1.0.41.1. Tested on the Thor 2026-11-27: the Spellbook and Macros rooms by keys, creating and deleting macros,

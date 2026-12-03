@@ -23,10 +23,11 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.41.2
+## Latest: 1.0.44.1
 
-The Spellbook and Macros rooms now go as keys (no lost taps on the stream), and macros can be deleted from the list. Also in
-1.0.41.x: DS Forever 1.0.41, hold to cast while streaming, buffs pinned for fights, controller rumble.
+DS Forever 1.0.44 (breath bar, cooldowns on the tap-to-cast bar and ZL / ZR, a Quest log full screen) and 1.0.43
+(rebuilt hold to cast, also while streaming). New here: pick your role in a group invite on the Thor, buying commodities on the
+auction house works again, the tap-to-cast bar is back at once after a reconnect.
 [All changes](CHANGES.md)
 
 ## What you need
@@ -56,8 +57,8 @@ More detail, commands and troubleshooting: [the helper's guide](linux-helper/REA
 - Chat commands typed in the app's chat (`/reload`, ...) aren't sent: use the game's own chat for those.
 - A few actions still go as clicks: opening your bags, moving items between bags, picking a spell from the spellbook.
 - *In fights: Top screen* can put the moved buttons in the wrong layout.
-- Live typing works in the auction house only, and types letters, digits and spaces (no å, ä or ö yet).
-- No dungeon map inside the Stockades (being looked at).
+- Live typing works in the auction house only; typed chat and that typing have no å, ä or ö yet (they arrive as a, a, o).
+- No position on the map inside dungeons: the game hides it from add-ons (a dungeon map with boss markers is planned).
 - The full list: [CHANGES.md](CHANGES.md#known-issues-main--the-stable-branch-bigger-changes-are-tested-on-the-beta-branch-first).
 
 ## FAQ

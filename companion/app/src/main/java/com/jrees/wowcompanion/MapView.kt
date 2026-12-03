@@ -816,12 +816,12 @@ class MapView(context: Context) : View(context) {
     // fourteen of them at once. Counting entries says "8" and means 47 MB, and this device's
     // lowmemorykiller has already taken the game once.
     private var planBytes = 0L
-    init { MemWatch.source("plans") { planBytes } }
+    init { context.atHostEnd(MemWatch.source("plans") { planBytes }) }
     private val PLAN_BUDGET = 24L * 1024 * 1024
     // memory work #56 (D2, the user's yes 2026-11-19): the plans were never trimmed (0 - 24 MB in the reports). Android's pressure and
     // the reliefs keep at most the two newest while the map is on screen (the storey and its ghost) and none while it is not; a plan
     // drawn again is decoded again (off the UI thread, as before). Never recycled here: a draw may still hold one this frame
-    init { MemWatch.onTrim("plans") { level -> trimPlans(level) } }
+    init { context.atHostEnd(MemWatch.onTrim("plans") { level -> trimPlans(level) }) }
     private fun trimPlans(level: Int): Long {
         val keep = LowMemCuts.plansKept(level, isShown) ?: return 0L
         var b = 0L
@@ -1282,7 +1282,7 @@ class MapView(context: Context) : View(context) {
     private val ZOOM_EASE_TAU = 0.18f              // seconds
 
     init {
-        Settings.onChange(weakly(this) { v -> v.applySettings() })      // weakly: a map made again never keeps this one ([weakly])
+        context.atHostEnd(Settings.onChange(weakly(this) { v -> v.applySettings() }))      // weakly: a map made again never keeps this one ([weakly])
     }
 
     /** Settings changed (from the Settings room): take them on now. */
@@ -2079,7 +2079,8 @@ class MapView(context: Context) : View(context) {
     private val kindKeys = ArrayList<String>()
     private val kindNames = ArrayList<String>()        // "mm_" + key, built once per key
     private val kindIdx = HashMap<String, Int>()
-    private val kindMemo = java.util.IdentityHashMap<PoiStore.Poi, Int>()  // regex once per NPC
+    // regex once per KIND of NPC (issue 612: kept under the Poi object it grew with every position update; PoiKindMemo)
+    private val kindMemo = PoiKindMemo { flags, title -> kindOf(NpcIcons.icon(NpcKind.key(flags, title), flags)) }
     private fun kindOf(key: String): Int {
         kindIdx[key]?.let { return it }
         if (kindKeys.size >= KIND_MAX) return kindOf("generic").coerceAtMost(KIND_MAX - 1)
@@ -2088,12 +2089,7 @@ class MapView(context: Context) : View(context) {
         kindIdx[key] = i
         return i
     }
-    private fun kindOfPoi(p: PoiStore.Poi): Int {
-        kindMemo[p]?.let { return it }
-        val k = kindOf(NpcIcons.icon(NpcKind.key(p.flags, p.title), p.flags))
-        kindMemo[p] = k
-        return k
-    }
+    private fun kindOfPoi(p: PoiStore.Poi): Int = kindMemo.of(p)
 
     /** the old strip's cell for a key (NpcIcons'): what a pin looks like until the NPC icons are harvested */
     private fun pinFallback(key: String): Int = when {
@@ -5238,7 +5234,7 @@ class MapView(context: Context) : View(context) {
         val px = m.optDouble("x", Double.NaN); val py = m.optDouble("y", Double.NaN)
         if (px.isNaN() || py.isNaN() || mapId == 0) return null
         ShippedNets.init(context)
-        if (!shipListen) { shipListen = true; ShippedNets.files.onLoaded { invalidate() } }   // a zone's network read: plan on it
+        if (!shipListen) { shipListen = true; context.atHostEnd(ShippedNets.files.onLoaded { invalidate() }) }   // a zone's network read: plan on it
         val mine = TransportRoutes.factionOf(m.optString("fac", null))
         val got = ShippedNets.section(mapId, mine)
             ?: return if (ShippedNets.none(mapId)) shipOff(q, "no shipped network for map $mapId") else Shipped(null)   // loading: straight meanwhile
@@ -6667,6 +6663,7 @@ class MapView(context: Context) : View(context) {
                 if (id != 0) trackedNo[id] = tracked.size
             } else if (e.optInt("id", 0) != 0) untrackedLog.add(e)
         }
+        noteLog()
         // "none" too when the map document does not say (an older add-on left superTracked out for none: test24's stuck Unfocus)
         focusQid = MapCursor.focusFromQuests(docFocus, map?.has("superTracked") == true, focusQid)
         qtPick(force = true)                    // the log changed: QuestTrail's step by its title again (b-qtrail-focus)
@@ -7194,6 +7191,28 @@ class MapView(context: Context) : View(context) {
     // the addon last sent it. Without a known level nothing is drawn: a "!" on every giver in
     // the zone would be worse than none.
     private var me: QuestStore.Me? = null
+    // THE LOG, AT ONCE (the user on test 1545: "the quests on the minimap take forever to update if it gets accepted it still shows on
+    // the minimap for like 30 seconds"): the Quests add-on's log document comes 0.25 s after an accept / turn-in / abandon, map.me and
+    // map.quests only with the map's next full snapshot (the 15 s heartbeat, later after a fight). So the "!" of a recorded giver, the
+    // "?" of a quest just handed in and a just-taken quest's objective follow the log document (QuestStore.live)
+    private val logSeen = HashSet<Int>()           // every quest a log document listed this session
+    private var logIds: Set<Int> = emptySet()       // the last log document's quests
+    private var logReady: Set<Int> = emptySet()     // ... those of them ready to hand in
+    private val logTurnedIn = HashSet<Int>()        // left the log while ready: handed in, until map.me.done says so
+    private val logGone = HashSet<Int>()            // left the log (handed in or abandoned), until it is listed again
+
+    /** the log document just applied (questById): what came, what went, what went while ready */
+    private fun noteLog() {
+        val now = HashSet(questById.keys)
+        for (id in logIds) if (id !in now) { logGone.add(id); if (id in logReady) logTurnedIn.add(id) }
+        logGone.removeAll(now); logTurnedIn.removeAll(now)
+        logSeen.addAll(now)
+        logIds = now
+        logReady = questById.filterValues { it.optBoolean("ready") || it.optBoolean("done") }.keys.toHashSet()
+    }
+
+    /** who is asking, with the log document's word on what the player is on (QuestStore.live) */
+    private fun liveMe(who: QuestStore.Me): QuestStore.Me = QuestStore.live(who, if (trackedKnown) logIds else null, logSeen, logTurnedIn)
     private var meSeen: JSONObject? = null         // the map.me object already absorbed
     private var meDone: Set<Int> = emptySet()
     private var meDoneLoaded = false
@@ -7218,6 +7237,7 @@ class MapView(context: Context) : View(context) {
             for (i in 0 until a.length()) set.add(a.optInt(i))
             if (set != meDone) {
                 meDone = set
+                logTurnedIn.clear()                 // the game's own list now (a turn-in ships it at once: Map.lua doneDirty)
                 try { mePrefs.edit().putString("done", set.joinToString(",")).putString("who", whoOf(o)).apply() } catch (t: Throwable) {}
             }
         }
@@ -7248,7 +7268,7 @@ class MapView(context: Context) : View(context) {
 
     /** "!" from QuestieDB (Quests' qdbavail) and from the harvester's recorded givers (map.qg), into mkMid */
     private fun deriveDbQuests(m: JSONObject) {
-        val who = me ?: return
+        val who = liveMe(me ?: return)
         val r = rect ?: return
         if (!r.valid) return
         // RECORDED givers first: the game itself listed their quests, so they replace QuestieDB's
@@ -7307,6 +7327,7 @@ class MapView(context: Context) : View(context) {
                 for (i in 0 until a.length()) {
                     val q = a.optJSONObject(i) ?: continue
                     val id = q.optInt("questID", 0)
+                    if (id != 0 && id in logGone) continue      // handed in / abandoned since this snapshot (the log document says)
                     if (questXY(q, qxy) == 0) continue
                     placed.add(id)
                     val tracked = shownQuest(id)
@@ -7317,6 +7338,17 @@ class MapView(context: Context) : View(context) {
                         done -> if (on(QuestLayers.Layer.TURN_INS)) mkTurnIn.add(Marker(qxy[0], qxy[1], SH_TURNIN, id))
                         else -> if (on(QuestLayers.Layer.OTHER)) mkMid.add(Marker(qxy[0], qxy[1], SH_OBJ_OTHER, id))
                     }
+                }
+            }
+            // a TRACKED quest taken since this snapshot: the log document's own spot for it (Quests.lua reads the same
+            // C_QuestLog.GetQuestsOnMap), so its objective shows at once, not with the next snapshot
+            if (trackedKnown && on(QuestLayers.Layer.TRACKED) && trackedMap == m.optInt("mapID", Int.MIN_VALUE)) {
+                for ((id, e) in questById) {
+                    if (id in placed || !shownQuest(id) || e.optBoolean("done") || e.optBoolean("ready")) continue
+                    val x = e.optDouble("x", Double.NaN); val y = e.optDouble("y", Double.NaN)
+                    if (x.isNaN() || y.isNaN()) continue
+                    placed.add(id)
+                    mkMid.add(Marker(x, y, SH_OBJECTIVE, id))
                 }
             }
             // an untracked quest the game places nothing for on this map: QuestieDB's spots (its unfinished objectives', a few
@@ -8346,7 +8378,10 @@ class MapView(context: Context) : View(context) {
             val cxp = turnInPx[2 * i]; val cyp = turnInPx[2 * i + 1]
             if (cxp.isNaN()) continue                  // off the field
             val qid = mkTurnIn[i].qid
-            if (compact && qid != 0 && !trackedNo.containsKey(qid)) continue     // the small map: an untracked quest's "?" not there
+            // an untracked quest's "?" on Home's small map too (QuestLayers.smallMapShows; the user on test 1545: "Completed quests are
+            // not showing on my minimap in the home area unless I click into it"); its switch (Turn-ins) still decides, in deriveMarkers
+            if (qid != 0 && !trackedNo.containsKey(qid) &&
+                !QuestLayers.smallMapShows(compact, small, QuestLayers.Kind.OTHER_TURN_IN, 0.0)) continue
             if (qid != 0 && trackedNo.containsKey(qid)) {      // both maps
                 // A TRACKED quest ready to turn in keeps its BUBBLE, at the turn-in, with the game's "?" in place of its number
                 // (the user, 2026-09-30: "On completed quests it should still show the bubbles and instead of a number it

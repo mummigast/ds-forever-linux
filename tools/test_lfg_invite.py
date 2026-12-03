@@ -73,6 +73,39 @@ DOC()
 chk("no spec role: Damage ticked", d.checkButton.checked and not t.checkButton.checked and not h.checkButton.checked)
 p.shown = false
 DOC()
+-- d40 (the user 2026-12-03: "didnt get to pick a role", "cant accept the invite"): THE ROLE SWITCH FROM THE APP
+SPEC_ROLE = "HEALER"
+t.checkButton.checked, h.checkButton.checked, d.checkButton.checked = false, false, false
+p.shown = true
+FIRE("PARTY_INVITE_REQUEST", "Third", true, true, true)
+doc = DOC(); x = doc and FIND(doc, "LFG_INVITE")
+local sw = x and BTN(x, 3)
+chk("d40: a third button switches to the next role (Healer ticked -> Damage), it stays, on cell 30",
+    h.checkButton.checked and sw ~= nil and sw.label == "Switch to Damage" and sw.stay == true and x.cells.b3 == 30)
+local rcell = ROW.cells[30]
+chk("d40: the role cell is aimed at the Damage box", rcell.attr.clickbutton == d.checkButton)
+chk("d40: role diagnostics ride along", x ~= nil and x.rs == "T:s1e1c0 H:s1e1c1 D:s1e1c0")
+-- the secure click: the game's own OnClick ticks the box (radio: the others off) and updates Accept
+local function gameClick(cb) for _, rb in ipairs({ t, h, d }) do rb.checkButton.checked = (rb.checkButton == cb) end; LFGInvitePopup_UpdateAcceptButton() end
+gameClick(rcell.attr.clickbutton); TAP(30)
+doc = DOC(); x = doc and FIND(doc, "LFG_INVITE")
+chk("d40: after the switch Accept says Damage, the next switch is Tank, aimed at the Tank box",
+    x ~= nil and BTN(x, 1).label == "Accept as Damage" and BTN(x, 3).label == "Switch to Tank" and rcell.attr.clickbutton == t.checkButton)
+p.shown = false
+DOC()
+chk("d40: popup gone: the role cell is no longer aimed at a role box", rcell.attr.clickbutton ~= t.checkButton
+    and rcell.attr.clickbutton ~= d.checkButton and rcell.attr.clickbutton ~= h.checkButton)
+-- every role box greyed by the game: nothing to tick -> the game's own pop-up stays visible, the app says so
+t.checkButton.checked, h.checkButton.checked, d.checkButton.checked = false, false, false
+for _, rb in ipairs({ t, h, d }) do rb.checkButton.IsEnabled = function() return false end end
+p.shown = true
+FIRE("PARTY_INVITE_REQUEST", "Fourth", true, true, true)
+doc = DOC(); x = doc and FIND(doc, "LFG_INVITE")
+chk("d40: no role to tick: no switch button, not hidden, the words say answer on the top screen",
+    x ~= nil and BTN(x, 3) == nil and not x.hid and x.sub ~= nil and x.sub:find("top screen", 1, true) ~= nil)
+p.shown = false
+DOC()
+for _, rb in ipairs({ t, h, d }) do rb.checkButton.IsEnabled = nil end
 -- d38: THE BATTLEGROUND ENTRY (PVPReadyDialog: Enter Battle / Leave Queue, no roles)
 local pv = CreateFrame("Frame", "PVPReadyDialog"); pv.shown = false
 pv.label = { GetText = function() return "Your battle is ready!" end, IsShown = function() return true end }
