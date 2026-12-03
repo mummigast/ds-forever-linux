@@ -9,6 +9,9 @@ Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANG
   bar shows cooldowns in a fight, casting, low mana and range, cooldowns on the ZL / ZR layers, a "Quest log full" screen (hold A
   1 s to abandon), a druid form's own In-combat spells on Home and the top bar, Home's small map shows every turn-in, the hold
   charge ring is back, optional Forever Loot Sparkles add-on, sturdier add-on installs with update notices.
+- **Group invites with roles:** the invite on the Thor has a "Switch to <role>" button (it ticks the game's own role box), the
+  role of your spec is ticked again for every new invite, and when the game offers no role at all its own invite stays visible on
+  the top screen (before, Accept stayed greyed out with no way to pick a role).
 
 ## 2026-11-30: linux-v1.0.43.1-beta.1 (pre-release), DS Forever 1.0.43, add-on set 469
 
