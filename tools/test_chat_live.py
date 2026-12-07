@@ -89,6 +89,7 @@ ok(L.eval('#OPENED') == 1 and L.eval('OPENED[1]') == "", "chlive 0 opened the ga
 d = docs(L, n0, "chatlive")
 ok(d and d[0].get("op") == "open" and d[0].get("ok") is True and d[0].get("on") is True, "answered: open ok, the box on: %r" % d)
 ok(d[0].get("ty") == "SAY" and d[0].get("len") == 0 and "text" not in d[0], "its type and length, never its text")
+ok("tgt" not in d[0] and "ch" not in d[0], "an unset whisper name / channel is left out (no absent marker as a name): %r" % d[0])
 # the app types "/w Kaagi-Bloodbeard hej" -> the game turns it into a whisper with "hej" left
 n1 = len(docs(L))
 L.execute('ChatFrame1EditBox.attrs.chatType = "WHISPER"; ChatFrame1EditBox.attrs.tellTarget = "Kaagi-Bloodbeard"; '

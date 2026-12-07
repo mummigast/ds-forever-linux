@@ -1981,11 +1981,13 @@ end
 function live.liveSend(op, ok, why, force)
     local b = live.liveBox()
     local d = { type = "chatlive", v = CHATV, op = op, on = b ~= nil }
+    -- a readable attribute only: S()'s "absent" / "secret" markers are control characters, never a name
+    local function word(v) v = str(v); if v and v ~= "" and not v:find("%c") then return v end return nil end
     if b then
-        d.ty = str(S(function() return b:GetAttribute("chatType") end))
-        d.tgt = str(S(function() return b:GetAttribute("tellTarget") end))
+        d.ty = word(S(function() return b:GetAttribute("chatType") end))
+        d.tgt = word(S(function() return b:GetAttribute("tellTarget") end))
         local ch = S(function() return b:GetAttribute("channelTarget") end)
-        d.ch = num(ch) or str(ch)
+        d.ch = num(ch) or word(ch)
         d.len = num(S(function() return #b:GetText() end))
     end
     -- the strip's typing line: the box's chat and its text as typed (display only: never in a report)
