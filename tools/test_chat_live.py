@@ -79,62 +79,50 @@ def ok(cond, what):
     passed += 1
 
 
-# ---------------------------------------------------------------- 1. chlive 0: the box opens empty, its state follows
+# ---------------------------------------------------------------- 1. chlive 0: the watch armed, the box reported; the game's Enter opens it
 L = world()
-ok(L.eval('WowCompanion.pad.keyOnly.chlive ~= nil and WowCompanion.pad.keyOnly.chlive.n') == 2 and L.eval('WowCompanion.pad.rows.chlive') is None,
-   "live chat's openers are a key-only row (2 columns, no cell: never a click)")
+ok(L.eval('WowCompanion.pad.keyOnly.chlive ~= nil and WowCompanion.pad.keyOnly.chlive.n') == 1 and L.eval('WowCompanion.pad.rows.chlive') is None,
+   "live chat's opener is a key-only row (no cell: never a click)")
 n0 = len(docs(L))
 opener(L, 0)
-ok(L.eval('#OPENED') == 1 and L.eval('OPENED[1]') == "", "chlive 0 opened the game's chat box empty")
 d = docs(L, n0, "chatlive")
-ok(d and d[0].get("op") == "open" and d[0].get("ok") is True and d[0].get("on") is True, "answered: open ok, the box on: %r" % d)
-ok(d[0].get("ty") == "SAY" and d[0].get("len") == 0 and "text" not in d[0], "its type and length, never its text")
-ok("tgt" not in d[0] and "ch" not in d[0], "an unset whisper name / channel is left out (no absent marker as a name): %r" % d[0])
+ok(d and d[0].get("op") == "open" and d[0].get("ok") is True and d[0].get("on") is False and "pop" not in d[0], "answered: armed, no box, no popup: %r" % d)
+ok(L.eval('#OPENED') == 0 and L.eval('#TELLS') == 0, "chat45b: the add-on opens nothing itself (its gamepad code got blocked as ours)")
+# the app presses the game's own Enter: the game opens its box
+n1 = len(docs(L))
+L.execute('ChatFrame_OpenChat("")')
+L.execute('tick(0.1)')
+s1 = docs(L, n1, "chatlive")
+ok(s1 and s1[-1]["on"] is True and s1[-1]["ty"] == "SAY" and s1[-1]["len"] == 0 and "tgt" not in s1[-1], "the box on, SAY, empty: %r" % s1)
 # the app types "/w Kaagi-Bloodbeard hej" -> the game turns it into a whisper with "hej" left
 n1 = len(docs(L))
 L.execute('ChatFrame1EditBox.attrs.chatType = "WHISPER"; ChatFrame1EditBox.attrs.tellTarget = "Kaagi-Bloodbeard"; '
           'ChatFrame1EditBox.text = "hej"; tick(0.1)')
-s = docs(L, n1, "chatlive")
-ok(len(s) == 1 and s[0]["op"] == "state" and s[0]["ty"] == "WHISPER" and s[0]["tgt"] == "Kaagi-Bloodbeard" and s[0]["len"] == 3,
-   "one state report with the whisper and the length: %r" % s)
+s1 = docs(L, n1, "chatlive")
+ok(len(s1) == 1 and s1[0]["op"] == "state" and s1[0]["ty"] == "WHISPER" and s1[0]["tgt"] == "Kaagi-Bloodbeard" and s1[0]["len"] == 3,
+   "one state report with the whisper and the length: %r" % s1)
 L.execute('tick(0.1); tick(0.1)')
 ok(len(docs(L, n1, "chatlive")) == 1, "no report while nothing changed")
-# the game's Enter sent it: the box lets go
 n2 = len(docs(L))
 L.execute('FOCUS = nil; tick(0.1)')
-s = docs(L, n2, "chatlive")
-ok(len(s) == 1 and s[0]["on"] is False, "the box let go: on false: %r" % s)
+s1 = docs(L, n2, "chatlive")
+ok(len(s1) == 1 and s1[0]["on"] is False, "the box let go: on false: %r" % s1)
 L.execute('NOW = NOW + 1.5; tick(0.1)')
 ok(L.eval('WowCompanion.chatLive.ticker') is None, "the watch stopped a second after the box let go")
 ok(L.eval('#SENTCHAT') == 0, "nothing sent by the add-on (the game's own Enter sends)")
 
-# ---------------------------------------------------------------- 2. chlive 1: a whisper to the target
-L = world()
-opener(L, 1)
-d = docs(L, 0, "chatlive")
-ok(d[-1]["ok"] is False and d[-1]["why"] == "no player targeted" and L.eval('#TELLS') == 0, "no target: refused, nothing opened")
-L.execute('TARGET = "Ëlfie-Bloodbeard"')
-n0 = len(docs(L))
-opener(L, 1)
-d = docs(L, n0, "chatlive")
-ok(L.eval('TELLS[1]') == "Ëlfie-Bloodbeard", "the whisper box opened to the target's full name")
-ok(d[-1]["ok"] is True and d[-1]["ty"] == "WHISPER" and d[-1]["tgt"] == "Ëlfie-Bloodbeard", "answered with the whisper: %r" % d)
-
-# ---------------------------------------------------------------- 3. a client with the chat functions moved (ChatFrameUtil)
-L = world('ChatFrameUtil = { OpenChat = ChatFrame_OpenChat }; ChatFrame_OpenChat = nil')
+# ---------------------------------------------------------------- 2. a game popup up: said, so the app presses no Enter
+L = world('StaticPopup2 = { IsShown = function() return true end }')
 opener(L, 0)
 d = docs(L, 0, "chatlive")
-ok(d[-1]["ok"] is True and L.eval('#OPENED') == 1, "ChatFrameUtil.OpenChat used when ChatFrame_OpenChat is gone")
-L = world('ChatFrame_OpenChat = nil')
-opener(L, 0)
-d = docs(L, 0, "chatlive")
-ok(d[-1]["ok"] is False and "no chat box function" in d[-1]["why"], "no function at all: refused with the reason")
+ok(d[-1].get("pop") is True, "a popup is up: pop (Enter would press its first button)")
 
 # ---------------------------------------------------------------- 4. the top strip mirrors the box (the user: "Typing should be visible on
 # the top chat window that pops up when typing"); the game's own windows stay hidden meanwhile
 L = world()
 tap(L, "chs", 39)                                            # the app shows the top strip (its keyboard is up)
 opener(L, 0)
+L.execute('ChatFrame_OpenChat("")')
 L.execute('ChatFrame1EditBox.attrs.chatType = "WHISPER"; ChatFrame1EditBox.attrs.tellTarget = "Kaagi"; '
           'ChatFrame1EditBox.text = "hej |då"; tick(0.1)')
 line = L.eval('WowCompanion.chatLive.line')

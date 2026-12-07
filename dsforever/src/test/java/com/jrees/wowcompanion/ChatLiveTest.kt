@@ -39,8 +39,8 @@ class ChatLiveTest {
     }
     @After fun tearDown() { InputSink.pcLayout = "" }
 
-    private fun box(on: Boolean, ty: String = "SAY", tgt: String = "", len: Int = 0, op: String = "state", ok: Boolean = true, why: String? = null) =
-        live.heard(op, ok, why, on, ty, tgt, len)
+    private fun box(on: Boolean, ty: String = "SAY", tgt: String = "", len: Int = 0, op: String = "state", ok: Boolean = true, why: String? = null,
+                    pop: Boolean = false) = live.heard(op, ok, why, on, ty, tgt, len, pop)
 
     @Test fun aWhisperFromTheYMenuIsOneKeyThenTheNameAndWordsThenEnter() {
         val d = ChatLive.Dest("WHISPER", "Kaagi-Bloodbeard")
@@ -96,26 +96,38 @@ class ChatLiveTest {
         assertEquals(0 to "hi", io.typed.last())
     }
 
-    @Test fun anAccentedNameUsesTheTargetsWhisperBox() {
-        val d = ChatLive.Dest("WHISPER", "Ëlfie")
-        live.edit("yo", d)
-        assertEquals(listOf(1), io.opens)
-        box(true, "WHISPER", "Ëlfie", op = "open")
-        assertEquals(listOf(0 to "yo"), io.typed)               // no prefix: the box is the whisper already
-        live.send("yo", d)
-        box(true, "WHISPER", "Ëlfie", 2)
-        assertEquals(1, io.enters)
+    @Test fun theGamesOwnEnterOpensTheBoxAfterTheWatchIsArmed() {
+        live.edit("hi", ChatLive.Dest("SAY"))
+        assertEquals(listOf(0), io.opens)                       // one key: the add-on's watch (it opens nothing itself)
+        box(false, op = "open")
+        assertEquals(1, io.enters)                              // the game's own Enter (its OPENCHAT binding)
+        assertTrue(io.typed.isEmpty())
+        box(false, op = "open")
+        assertEquals(1, io.enters)                              // once
+        box(true)
+        assertEquals(listOf(0 to "/s ", 0 to "hi"), io.typed)
     }
 
-    @Test fun aWhisperBoxToSomeoneElseIsNotSent() {
-        val d = ChatLive.Dest("WHISPER", "Ëlfie")
-        live.send("yo", d)
-        box(true, "WHISPER", "Someone", 0, op = "open")
-        box(true, "WHISPER", "Someone", 2)
+    @Test fun neverEnterOverAGamePopup() {
+        live.send("hi", ChatLive.Dest("SAY"))
+        box(false, op = "open", pop = true)                     // Enter would press the popup's first button ("Disable")
         assertEquals(0, io.enters)
-        io.t += ChatLive.CHECK_MS + 1
+        assertEquals("Close the game's popup first", (events.single() as ChatLive.Event.Refused).why)
+    }
+
+    @Test fun enterThatOpensNothingFallsBack() {
+        live.send("hi", ChatLive.Dest("SAY"))
+        box(false, op = "open")
+        io.t += ChatLive.OPEN_MS + 1
         live.tick()
-        assertEquals("The game's chat box whispers Someone", (events.single() as ChatLive.Event.Refused).why)
+        assertTrue(live.broken)
+        assertTrue((events.single() as ChatLive.Event.Refused).why.startsWith("Enter did not open"))
+    }
+
+    @Test fun aNameTheKeysCannotSpellIsRefused() {
+        live.edit("yo", ChatLive.Dest("WHISPER", "Ëlfie"))
+        assertTrue(io.opens.isEmpty())
+        assertEquals("Can't type that name yet", (events.single() as ChatLive.Event.Refused).why)
     }
 
     @Test fun charactersWithNoKeyAreRefusedByName() {
@@ -138,13 +150,6 @@ class ChatLiveTest {
         live.tick()
         assertTrue(live.broken)
         assertEquals("The game's chat box did not open", (events.single() as ChatLive.Event.Refused).why)
-    }
-
-    @Test fun noTargetIsThePlayersToFixNotABrokenBox() {
-        live.send("x", ChatLive.Dest("WHISPER", "Ëlfie"))
-        box(false, op = "open", ok = false, why = "no player targeted")
-        assertFalse(live.broken)
-        assertEquals("no player targeted", (events.single() as ChatLive.Event.Refused).why)
     }
 
     @Test fun leavingTheRoomShutsAnOpenBoxOnlyWhileItHasTheKeyboard() {

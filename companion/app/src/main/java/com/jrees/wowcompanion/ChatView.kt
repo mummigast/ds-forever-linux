@@ -460,6 +460,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         // the main thread's own queue, not the view's: a view's post waits for a window, and an answer must never wait for one
         stream.onEvent = { e -> main.post { onStream(e) } }
         live.onEvent = { e ->
+            android.util.Log.i("WCCHAT", "live chat: $e (layout ${InputSink.pcLayout.ifEmpty { "us?" }})")
             main.post {
                 when (e) {
                     ChatLive.Event.Sent -> onStream(ChatStream.Event.Sent)
@@ -1274,7 +1275,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
                 msg.optInt("len", -1), msg.optInt("h", -1), msg.optInt("tlen", -1), msg.optInt("th", -1), msg.optString("into"),
                 if (msg.has("top")) msg.optBoolean("top") else null, msg.optBoolean("cmd", false)))
             "chatlive" -> live.heard(msg.optString("op"), msg.optBoolean("ok", true), if (msg.has("why")) msg.optString("why") else null,
-                msg.optBoolean("on"), msg.optString("ty", ""), msg.optString("tgt", ""), msg.optInt("len", -1))
+                msg.optBoolean("on"), msg.optString("ty", ""), msg.optString("tgt", ""), msg.optInt("len", -1), msg.optBoolean("pop"))
             "chatlink" -> {
                 val key = msg.optString("key")
                 val tip = msg.optJSONObject("tip") ?: return

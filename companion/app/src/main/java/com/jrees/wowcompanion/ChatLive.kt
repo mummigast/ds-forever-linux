@@ -7,7 +7,8 @@ package com.jrees.wowcompanion
  * buffer left behind by a /reload or a lost key could send text the field no longer showed.
  *
  * Here the GAME'S OWN chat box takes the message, as the auction house's live typing does:
- *  1. ONE key opens the box (Chat.lua chat45: chlive 0 = empty, chlive 1 = a whisper to the target, for a name the keys cannot spell);
+ *  1. ONE key arms the add-on's watch (Chat.lua chat45b: chlive 0) and the game's own Enter opens the box (its OPENCHAT binding: the
+ *     game's code, so nothing of ours runs inside it - opening it from the add-on got SetPreferredGamepadInteractTarget blocked as ours);
  *  2. the type goes in as the game's own prefix, typed ("/p ", "/w Name "): the game turns it into the box's header;
  *  3. every change of the field goes in as real keys (Backspaces, then the new letters) while the add-on says the box has the keyboard;
  *  4. Send = the game's own Enter, only once the add-on reports the box on the right type (and whisper name) with exactly the bytes typed;
@@ -18,7 +19,7 @@ package com.jrees.wowcompanion
  */
 class ChatLive(private val io: Io) {
     interface Io {
-        /** press chlive [col] (0 = open the box, 1 = a whisper box to the target; a key-only row: keys, never a click); false = no such keys (an older add-on) */
+        /** press chlive [col] (0 = arm the add-on's watch: a key-only row, keys, never a click); false = no such keys (an older add-on) */
         fun open(col: Int): Boolean
         /** [back] Backspaces, then [text] as keys (InputSink.chatKeys) */
         fun keys(back: Int, text: String)
@@ -98,24 +99,33 @@ class ChatLive(private val io: Io) {
     fun reset() { if (phase != Phase.IDLE && on) return; broken = false; phase = Phase.IDLE; sent = ""; sentDest = null; sendWanted = false }
 
     /** the add-on's {type "chatlive"} report */
-    fun heard(op: String, ok: Boolean, why: String?, on: Boolean, ty: String, tgt: String, len: Int) {
+    fun heard(op: String, ok: Boolean, why: String?, on: Boolean, ty: String, tgt: String, len: Int, pop: Boolean = false) {
         this.on = on; this.ty = ty; this.tgt = tgt; this.len = len; heardAt = io.now()
+        if (op == "open" && ok && phase == Phase.OPENING && !on) {
+            // the watch is armed and no box is open: the game's own Enter opens it - never over a game popup (Enter = its first button)
+            if (pop) {
+                phase = Phase.IDLE
+                sendWanted = false
+                onEvent(Event.Refused("Close the game's popup first"))
+            } else if (!enterSent) { enterSent = true; phaseAt = io.now(); io.enter() }
+            return
+        }
         if (op == "open" && !ok) {
             if (phase == Phase.OPENING) {
                 phase = Phase.IDLE
                 val had = sendWanted
                 sendWanted = false
                 // a whisper to the target with no target is the player's to fix; any other refusal: the game has no such box for us
-                if (why != "no player targeted") broken = true
-                if (had || why == "no player targeted") onEvent(Event.Refused(why ?: "The game's chat box did not open"))
+                broken = true
+                if (had) onEvent(Event.Refused(why ?: "The game's chat box did not open"))
             }
             return
         }
         when (phase) {
             Phase.OPENING -> if (on) {
                 phase = Phase.OPEN; phaseAt = io.now()
-                // the box opened empty (chlive 0: the header is the game's last type) or as the target's whisper (chlive 1: header set)
-                sent = ""; sentDest = if (openedAsTarget) wantDest else null
+                // the box opened empty (the game's Enter: the header is the game's last type, so the prefix goes first)
+                sent = ""; sentDest = null
                 apply()
                 trySend()
             }
@@ -141,7 +151,8 @@ class ChatLive(private val io: Io) {
             phase == Phase.OPENING && t - phaseAt > OPEN_MS -> {
                 phase = Phase.IDLE
                 broken = true
-                if (sendWanted) { sendWanted = false; onEvent(Event.Refused("The game's chat box did not open")) }
+                val why = if (enterSent) "Enter did not open the game's chat box (its key binding?)" else "The game's chat box did not open"
+                if (sendWanted) { sendWanted = false; onEvent(Event.Refused(why)) } else onEvent(Event.Refused(why))
             }
             phase == Phase.OPEN && sendWanted && t - phaseAt > CHECK_MS && t - heardAt > CHECK_MS -> {
                 sendWanted = false
@@ -155,13 +166,17 @@ class ChatLive(private val io: Io) {
     }
 
     // ---------------------------------------------------------------- inside
-    private var openedAsTarget = false
+    private var enterSent = false
 
     private fun open(dest: Dest) {
         if (broken) { sendWanted = false; return }
-        // a whisper name the keys cannot spell (an accented name): the add-on opens the box to the TARGET (Y menu's Whisper)
-        openedAsTarget = dest.type == "WHISPER" && !prefixOf(dest).all { InputSink.chatTypable(it) }
-        if (!io.open(if (openedAsTarget) 1 else 0)) {
+        if (!prefixOf(dest).all { InputSink.chatTypable(it) }) {
+            sendWanted = false
+            onEvent(Event.Refused("Can't type that name yet"))
+            return
+        }
+        enterSent = false
+        if (!io.open(0)) {
             broken = true
             if (sendWanted) { sendWanted = false; onEvent(Event.Refused("The game is not ready")) }
             return
@@ -173,11 +188,9 @@ class ChatLive(private val io: Io) {
     private fun apply() {
         if (sentDest != wantDest) {
             val pre = prefixOf(wantDest)
-            if (openedAsTarget && sentDest == null && wantDest.type == "WHISPER") {
-                sentDest = wantDest                                        // chlive 1 set the header itself
-            } else if (!pre.all { InputSink.chatTypable(it) }) {
+            if (!pre.all { InputSink.chatTypable(it) }) {
                 sendWanted = false
-                onEvent(Event.Refused("Can't type that name: whisper them from the Y menu"))
+                onEvent(Event.Refused("Can't type that name yet"))
                 return
             } else {
                 io.keys(sent.length, pre)
