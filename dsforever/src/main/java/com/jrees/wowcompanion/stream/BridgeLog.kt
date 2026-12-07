@@ -179,6 +179,7 @@ class BridgeLog(
                 is BridgeMsg.Welcome -> {
                     welcomed = true
                     caps = m.caps
+                    com.jrees.wowcompanion.InputSink.pcLayout = m.kb      // live chat: the keys the PC's layout types each character with
                     pcWow = m.wowState.ifEmpty { if (m.wowRunning) "running" else "stopped" }
                     // feat/desktop-clicks (the user's pick 2026-11-18, "Desktop clicks on the PC"): a Desktop that clicks the pad, down a
                     // pinned wss connection, takes the stream's pad presses (DeskClicks); else (an older Desktop) the touch over the video

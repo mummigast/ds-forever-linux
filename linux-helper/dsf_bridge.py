@@ -490,6 +490,32 @@ def close_prefix(steam_root, appid):
 def wow_running():
     return wow_linux.pid_of(wow_linux.WOW_PROC, "_forever_") is not None
 
+_kb_cache = [0.0, None]
+
+def kb_layout():
+    """Live chat (2026-12-07): the PC's keyboard layout ("se", "us", ...), so the Thor types punctuation and å/ä/ö by the keys THIS
+    layout puts them on (keys travel as positions). KDE's own list first (kxkbrc LayoutList), else localectl's X11 layout; "" = unknown.
+    Read at most once a minute."""
+    if _kb_cache[1] is not None and time.monotonic() - _kb_cache[0] < 60:
+        return _kb_cache[1]
+    lay = ""
+    try:
+        for line in (Path.home() / ".config" / "kxkbrc").read_text(errors="replace").splitlines():
+            if line.startswith("LayoutList="):
+                lay = line.split("=", 1)[1].split(",")[0].strip()
+                break
+    except OSError:
+        pass
+    if not lay:
+        try:
+            out = subprocess.run(["localectl", "status"], capture_output=True, text=True, timeout=3).stdout
+            m = re.search(r"X11 Layout:\s*([A-Za-z_-]+)", out)
+            lay = m.group(1) if m else ""
+        except (OSError, subprocess.SubprocessError):
+            pass
+    _kb_cache[0], _kb_cache[1] = time.monotonic(), lay.lower()
+    return _kb_cache[1]
+
 def lan_addresses():
     """This PC's IPv4 addresses on its networks (the Thor follows the PC when DHCP moves it)."""
     try:
@@ -516,7 +542,7 @@ def info():
 def _info():
     w = wow.snapshot(wow_start["state"], wow_start["why"])
     w["found"] = GAME_DIR.exists()
-    return {"proto": PROTO, "bridge_port": PORT, "host_id": state["host_id"], "pc_name": PC_NAME, "ver": VERSION,
+    return {"proto": PROTO, "bridge_port": PORT, "host_id": state["host_id"], "pc_name": PC_NAME, "ver": VERSION, "kb": kb_layout(),
             "sunshine": {"http_port": SUNSHINE_HTTP, "https_port": SUNSHINE_HTTPS},
             "wow": w,
             "lan": lan_addresses(), "stream": "unknown", "pairing_open": True, **({"tls": True, "fp": FINGERPRINT} if FINGERPRINT else {}),

@@ -1995,6 +1995,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         val motion = motion0 && !(menu != null && single != null)
         if (r != Room.HOME) glanceHub = false                             // single screen mode: a room ends Home's glance (B -> the game)
         if (r != Room.HOME) talkReset("room $r")                          // hold to talk: a room change ends a hold, nothing sent
+        if (room == Room.CHAT && r != Room.CHAT) chatView.leaving()        // live chat: the game's chat box shut (Esc) as the room goes
+        if (r == Room.CHAT && room != Room.CHAT) chatView.retryLive()      // live chat tried again each time the room comes up
         flushBLeave(entering = r)
         // PARTY MODE (1.1, 4.2): Home shown again re-asks the add-on's documents; leaving Home turns Party mode off only by the switch
         if (r == Room.HOME && room != Room.HOME) { partyAsk(PartyModel.Ask.HOME_SHOWN); homeView.partyHomeOpened() }
@@ -4687,6 +4689,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "chat" -> msg.optJSONObject("chat")?.let { chatView.update(it); homeView.onChat(it); PreviewStage.feedChat(it) }
             // the game's world notice (Chat chat21: the shard transfer's countdown) over Home's chat: current only (a replayed one is old)
             "notice" -> if (current) homeView.onNotice(msg)
+            "chatlive" -> if (current) chatView.onDoc(msg)       // chat45 live chat: the game's own chat box (ChatLive)
             "chatt", "chatq", "chatlink" -> {
                 chatView.onDoc(msg)      // Chat's rework: typed / quick chat answers, link tooltips
                 if (current && ::interactView.isInitialized) interactView.onChatAnswer(msg)     // 1.0.8: an NPC window's field (chat22)

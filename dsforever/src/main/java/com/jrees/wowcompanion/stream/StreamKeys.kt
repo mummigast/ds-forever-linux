@@ -154,6 +154,7 @@ object XToVk {
         put(9, VK_ESCAPE); put(36, 0x0D); put(23, 0x09); put(65, 0x20); put(22, 0x08)  // Esc, Enter, Tab, Space, Backspace
         put(20, 0xBD); put(21, 0xBB); put(34, 0xDB); put(35, 0xDD); put(51, 0xDC)       // - = [ ] \
         put(47, 0xBA); put(48, 0xDE); put(59, 0xBC); put(60, 0xBE); put(61, 0xBF); put(49, 0xC0) // ; ' , . / `
+        put(94, 0xE2)                                                               // the ISO key left of Z (< > on a Nordic layout; live chat)
         put(110, 0x24); put(115, 0x23); put(112, 0x21); put(117, 0x22); put(118, 0x2D); put(119, 0x2E) // Home End PgUp PgDn Ins Del
         put(111, 0x26); put(116, 0x28); put(113, 0x25); put(114, 0x27)               // Up Down Left Right
         put(50, VK_LSHIFT); put(62, VK_RSHIFT); put(37, VK_LCONTROL); put(105, VK_RCONTROL)

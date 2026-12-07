@@ -182,6 +182,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         override fun run() {
             sendEnabled = GameInput.live()
             stream.tick()
+            live.tick()
             if (noticeUntil in 1..System.currentTimeMillis()) { noticeUntil = 0; invalidate() }
             if (isAttachedToWindow && !watchPaused) postDelayed(this, 500)
         }
@@ -269,6 +270,17 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val tips = ChatLinks.Tips<JSONObject>(300)
     private val stream = ChatStream({ cells, gap -> tapper(cells, gap) })
+    /** chat45 LIVE CHAT (2026-12-07): the game's own chat box, typed as real keys ([ChatLive]); the typed rows ([stream]) only without it */
+    private val live = ChatLive(object : ChatLive.Io {
+        override fun open(col: Int): Boolean = tapper(listOf("chcmd" to col), 0L)
+        override fun keys(back: Int, text: String) = InputSink.chatKeys(back, text)
+        override fun enter() = InputSink.gameEnter()
+        override fun esc() = InputSink.gameEsc()
+        override fun now(): Long = System.currentTimeMillis()
+    })
+    /** live chat can carry this message: keys reach the game and the add-on's box cells answered (not [ChatLive.broken]) */
+    private fun liveOn(): Boolean = InputSink.sink != null && !live.broken
+    private fun dest() = ChatLive.Dest(type, whisperName)
     private var notice = ""
     private var noticeUntil = 0L
 
@@ -447,6 +459,15 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
 
         // the main thread's own queue, not the view's: a view's post waits for a window, and an answer must never wait for one
         stream.onEvent = { e -> main.post { onStream(e) } }
+        live.onEvent = { e ->
+            main.post {
+                when (e) {
+                    ChatLive.Event.Sent -> onStream(ChatStream.Event.Sent)
+                    is ChatLive.Event.Refused -> onStream(ChatStream.Event.Refused(e.why))
+                    ChatLive.Event.Closed -> say("The game's chat box closed: Send opens it again")
+                }
+            }
+        }
         // the checklist's ticks, per character (the app's prefs; Home's chat pane reads the same)
         val prefs = c.applicationContext.getSharedPreferences("chat_filter", Context.MODE_PRIVATE)
         ChatFilter.init(object : ChatFilter.Store {
@@ -574,6 +595,12 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
 
     /** the game's logout ("bye") or a client restart: the chat clears ([ChatSinceLogin.loggedOut]); the app's own reload never calls it */
     fun loggedOut() { book.loggedOut(); cleared() }
+
+    /** the room goes (another room, Home): live chat's box is shut if it has the keyboard; the bar keeps its text */
+    fun leaving() = live.cancel()
+
+    /** the room comes up: live chat is tried again (an older add-on or a refused box made it fall back) */
+    fun retryLive() = live.reset()
 
     /** a clear: the selection, the unread dots, Reply's person and the whisper target go with the lines */
     private fun cleared() {
@@ -748,6 +775,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
 
     /** the type to the add-on: a whisper spells its person, a channel its number (chq 11), the rest are one tap */
     private fun tellType() {
+        // live chat: the type is the game's own prefix, typed into its box when there is something to write (nothing spelt here)
+        if (liveOn()) { live.edit(typed, dest(), open = false); return }
         when {
             type == "WHISPER" -> { stream.setTarget(ChatNames.forCommand(whisperName)); stream.setType("WHISPER") }
             type.startsWith("CHANNEL:") -> { stream.setTarget(type.substringAfter(":")); stream.setType("CHANNEL") }
@@ -948,7 +977,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private fun setTyped(t: String) {
         typed = stream.clean(t)
         if (quickFill >= 0 && typed != ChatLinks.PRESETS.getOrNull(quickFill)) quickFill = -1     // changed: a message of its own now
-        stream.setBody(typed)
+        if (liveOn()) live.edit(typed, dest(), open = typed.isNotEmpty()) else stream.setBody(typed)
         showTyped()
     }
 
@@ -1042,7 +1071,12 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         if (text.isBlank()) return
         // asked at the moment of sending, not remembered: the text is kept if the game is not there
         if (!GameInput.live()) { sendEnabled = false; say("Waiting for the game"); return }
-        if (stream.sending) return
+        if (stream.sending || live.sending) return
+        if (liveOn()) {
+            sendingTo = type to whisperName
+            if (live.send(text, dest())) say("Sending…", 4000)
+            return
+        }
         tellType()
         sendingTo = type to whisperName                        // hold to talk: the chat this send uses, kept once it went
         // a quick chat phrase as it was picked: the add-on's own preset cell (one tap; the answer is QuickSent)
@@ -1113,7 +1147,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         val body = HoldTalk.body(text)
         if (body.isBlank()) { done(false, HoldTalk.NOT_HEARD); return false }
         if (!GameInput.live()) { done(false, "Waiting for the game"); return false }
-        if (stream.sending || talkDone != null) { done(false, "Sending…"); return false }
+        if (stream.sending || live.sending || talkDone != null) { done(false, "Sending…"); return false }
         // a pre-filled line ([talkPrefill]) already kept the composer's own type and draft
         if (talkKept == null) talkKept = Triple(type, whisperName, typed)
         talkFilled = false
@@ -1123,10 +1157,18 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         if (type == "WHISPER") whisperName = usedW
         talkDone = done
         tellType()
+        if (liveOn()) {
+            // live chat: the words into the game's own box, its Enter sends ([ChatLive]); the answer comes as the stream's would
+            if (!live.send(body, ChatLive.Dest(type, whisperName))) { talkEnd(false, "The game is not ready"); return false }
+            return true
+        }
         stream.setBody(body)
         if (!stream.send()) { talkEnd(false, "The game is not ready"); return false }
         return true
     }
+
+    /** a draft back in the bar (after a hold's send): live chat only remembers it (the box opens at the next letter) */
+    private fun restoreBody(draft: String) { if (liveOn()) live.edit(draft, dest(), open = false) else stream.setBody(draft) }
 
     /** the words of a waiting line are in the add-on's buffer ([talkPrefill]), not sent */
     private var talkFilled = false
@@ -1143,6 +1185,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     fun talkPrefill(text: String, to: Pair<String, String>? = null): Boolean {
         val body = HoldTalk.body(text)
         if (body.isBlank() || !GameInput.live() || stream.sending || talkDone != null) return false
+        if (liveOn()) return false          // live chat types fast enough at A: nothing waits in a buffer (and no box opens early)
         if (talkKept == null) talkKept = Triple(type, whisperName, typed)
         val (usedT, usedW) = to ?: usedNow()
         type = usedT
@@ -1156,7 +1199,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     fun talkUnfill() {
         if (!talkFilled || talkDone != null) return
         talkFilled = false
-        talkKept?.let { (t, w, draft) -> type = t; whisperName = w; tellType(); stream.setBody(draft); head.invalidate(); showTyped() }
+        talkKept?.let { (t, w, draft) -> type = t; whisperName = w; tellType(); restoreBody(draft); head.invalidate(); showTyped() }
         talkKept = null
     }
 
@@ -1169,7 +1212,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         val d = talkDone ?: return
         talkDone = null
         talkTo = null
-        talkKept?.let { (t, w, draft) -> type = t; whisperName = w; tellType(); stream.setBody(draft); head.invalidate(); showTyped() }
+        talkKept?.let { (t, w, draft) -> type = t; whisperName = w; tellType(); restoreBody(draft); head.invalidate(); showTyped() }
         talkKept = null
         d(ok, why)
     }
@@ -1230,6 +1273,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
                 if (msg.has("why")) msg.optString("why") else null, msg.optString("ty", "SAY"),
                 msg.optInt("len", -1), msg.optInt("h", -1), msg.optInt("tlen", -1), msg.optInt("th", -1), msg.optString("into"),
                 if (msg.has("top")) msg.optBoolean("top") else null, msg.optBoolean("cmd", false)))
+            "chatlive" -> live.heard(msg.optString("op"), msg.optBoolean("ok", true), if (msg.has("why")) msg.optString("why") else null,
+                msg.optBoolean("on"), msg.optString("ty", ""), msg.optString("tgt", ""), msg.optInt("len", -1))
             "chatlink" -> {
                 val key = msg.optString("key")
                 val tip = msg.optJSONObject("tip") ?: return

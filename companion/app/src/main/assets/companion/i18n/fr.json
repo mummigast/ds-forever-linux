@@ -1,5 +1,13 @@
 {
 "plain": {
+"The game's chat box closed: Send opens it again": "La zone de chat du jeu s'est fermée : Envoyer la rouvre",
+"The game's chat box closed": "La zone de chat du jeu s'est fermée",
+"The game's chat box did not open": "La zone de chat du jeu ne s'est pas ouverte",
+"The game's chat box did not take the text": "La zone de chat du jeu n'a pas reçu le texte",
+"No answer from the game's chat box": "Pas de réponse de la zone de chat du jeu",
+"The game's chat box is behind": "La zone de chat du jeu est en retard",
+"The game's chat box is not on the right chat yet": "La zone de chat du jeu n'est pas encore sur le bon canal",
+"Can't type that name: whisper them from the Y menu": "Impossible de taper ce nom : chuchotez-lui depuis le menu Y",
 "Buy now": "Acheter maintenant",
 "Cancel auction": "Annuler l'enchère",
 "Price (gold)": "Prix (or)",

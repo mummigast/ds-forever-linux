@@ -44,6 +44,56 @@ object InputSink {
         }
     }
 
+    // ---------------------------------------------------------------- live chat (2026-12-07): the game's own chat box, typed as keys
+    /** the PC's keyboard layout (the helper's welcome "kb": "se", "us"; "" = unknown = US, the launcher's own keyboard). Keys travel
+     *  as POSITIONS, so a character's key is the one THIS layout puts it on (Swedish: "/" is Shift+7, "å" is the US "[" key) */
+    @Volatile var pcLayout: String = ""
+
+    /** Swedish / Finnish: every character the keys reach with at most Shift (no AltGr: @ $ { } [ ] \ | ~ €; no dead keys: ´ ` ^ ¨) */
+    private val NORDIC: Map<Char, Pair<Int, Boolean>> = buildMap {
+        put('!', 10 to true); put('"', 11 to true); put('#', 12 to true); put('%', 14 to true); put('&', 15 to true)
+        put('/', 16 to true); put('(', 17 to true); put(')', 18 to true); put('=', 19 to true)
+        put('+', 20 to false); put('?', 20 to true)
+        put('å', 34 to false); put('Å', 34 to true); put('ö', 47 to false); put('Ö', 47 to true); put('ä', 48 to false); put('Ä', 48 to true)
+        put('\'', 51 to false); put('*', 51 to true)
+        put(',', 59 to false); put(';', 59 to true); put('.', 60 to false); put(':', 60 to true); put('-', 61 to false); put('_', 61 to true)
+        put('<', 94 to false); put('>', 94 to true)
+    }
+    private fun nordic(): Boolean = pcLayout.lowercase().let { it == "se" || it == "fi" }
+
+    /** the key (X keycode, Shift) that types [c] into the game's chat box on the PC's layout; null = none (left out, the app says so).
+     *  Never "|" (the chat's escape character) */
+    fun chatKey(c: Char): Pair<Int, Boolean>? {
+        if (c == '|') return null
+        if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == ' ') return charKey(c)
+        return if (nordic()) NORDIC[c] else if (c.code in 33..126) charKey(c) else null
+    }
+    fun chatTypable(c: Char): Boolean = chatKey(c) != null
+
+    /** live chat: [back] Backspaces, then [text] as keys on the PC's layout (a character with no key is skipped: [chatTypable]) */
+    fun chatKeys(back: Int, text: String) {
+        val s = sink ?: return
+        gameIo.execute {
+            repeat(back.coerceIn(0, 300)) { s.key(GameTyping.X_BACKSPACE, true); s.key(GameTyping.X_BACKSPACE, false); Thread.sleep(CHAR_GAP_MS) }
+            for (c in text) {
+                val (k, shift) = chatKey(c) ?: continue
+                if (shift) {
+                    s.key(SHIFT_L, true); pause(SHIFT_LEAD_MS)
+                    s.key(k, true); pause(KEY_HOLD_MS); s.key(k, false)
+                    pause(SHIFT_LEAD_MS); s.key(SHIFT_L, false)
+                } else { s.key(k, true); s.key(k, false) }
+                pause(CHAR_GAP_MS)
+            }
+        }
+    }
+
+    /** Escape, pressed and let go: ONLY while the game's chat box has the keyboard (it closes the box; anywhere else Esc opens the menu) */
+    fun gameEsc() {
+        val s = sink ?: return
+        gameIo.execute { s.key(X_ESCAPE, true); Thread.sleep(CHAR_GAP_MS); s.key(X_ESCAPE, false) }
+    }
+    private const val X_ESCAPE = 9
+
     /** Streaming's sign-in keyboard: one character, whatever a password may hold, as keys; never logged */
     fun signInChar(c: Char) { if (sink != null) gameIo.execute { typeText(c.toString()) } }
     fun signInBack() = gameKeys(1, "")
