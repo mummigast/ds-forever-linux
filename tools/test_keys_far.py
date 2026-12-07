@@ -415,5 +415,19 @@ for k in ('DOWN', 'DOWN', 'DOWN', cols[1], cols[4]):
     key(k)
 check(L.eval('#MACTAPS') >= 1 and L.eval('MACTAPS[#MACTAPS]') == 4, "57: a Macros room cell by keys runs its handler", L.eval('#MACTAPS'))
 
+# pad41: live chat's key-only row "chlive" is the second bank's selector 2: published, and its column key runs the handler
+L.execute("""
+CHLIVE = {}
+WowCompanion.pad.keyRow("chlive", 2, function(col) CHLIVE[#CHLIVE + 1] = col end)
+WowCompanion.pad.bindKeys()
+""")
+KT = L.eval('WowCompanion.pad.describe().keys')
+rows = dict(KT['rows'].items()) if KT else {}
+check(rows.get('chlive') == 'DOWN DOWN DOWN ' + cols[2], "58: chlive = DOWN DOWN DOWN + selector 2", rows.get('chlive'))
+tick(1)
+for k in ('DOWN', 'DOWN', 'DOWN', cols[2], cols[1]):
+    key(k)
+check(L.eval('#CHLIVE') == 1 and L.eval('CHLIVE[1]') == 1, "59: live chat's opener by keys (column 1 = the target's whisper)", L.eval('#CHLIVE'))
+
 print("%d passed, %d failed" % (passes, fails))
 sys.exit(1 if fails else 0)

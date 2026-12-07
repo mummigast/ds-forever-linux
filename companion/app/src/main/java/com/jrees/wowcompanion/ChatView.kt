@@ -272,7 +272,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private val stream = ChatStream({ cells, gap -> tapper(cells, gap) })
     /** chat45 LIVE CHAT (2026-12-07): the game's own chat box, typed as real keys ([ChatLive]); the typed rows ([stream]) only without it */
     private val live = ChatLive(object : ChatLive.Io {
-        override fun open(col: Int): Boolean = tapper(listOf("chcmd" to col), 0L)
+        override fun open(col: Int): Boolean = tapper(listOf("chlive" to col), 0L)
         override fun keys(back: Int, text: String) = InputSink.chatKeys(back, text)
         override fun enter() = InputSink.gameEnter()
         override fun esc() = InputSink.gameEsc()

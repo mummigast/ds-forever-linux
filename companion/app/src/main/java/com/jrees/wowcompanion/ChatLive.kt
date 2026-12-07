@@ -7,7 +7,7 @@ package com.jrees.wowcompanion
  * buffer left behind by a /reload or a lost key could send text the field no longer showed.
  *
  * Here the GAME'S OWN chat box takes the message, as the auction house's live typing does:
- *  1. ONE key opens the box (Chat.lua chat45: chcmd 4 = empty, chcmd 5 = a whisper to the target, for a name the keys cannot spell);
+ *  1. ONE key opens the box (Chat.lua chat45: chlive 0 = empty, chlive 1 = a whisper to the target, for a name the keys cannot spell);
  *  2. the type goes in as the game's own prefix, typed ("/p ", "/w Name "): the game turns it into the box's header;
  *  3. every change of the field goes in as real keys (Backspaces, then the new letters) while the add-on says the box has the keyboard;
  *  4. Send = the game's own Enter, only once the add-on reports the box on the right type (and whisper name) with exactly the bytes typed;
@@ -18,7 +18,7 @@ package com.jrees.wowcompanion
  */
 class ChatLive(private val io: Io) {
     interface Io {
-        /** press chcmd [col] (4 = open the box, 5 = a whisper box to the target); false = the cell is not there (an older add-on) */
+        /** press chlive [col] (0 = open the box, 1 = a whisper box to the target; a key-only row: keys, never a click); false = no such keys (an older add-on) */
         fun open(col: Int): Boolean
         /** [back] Backspaces, then [text] as keys (InputSink.chatKeys) */
         fun keys(back: Int, text: String)
@@ -54,7 +54,7 @@ class ChatLive(private val io: Io) {
     private var want = ""
     private var wantDest = Dest("SAY")
     private var sendWanted = false
-    /** an older add-on (no chcmd 4) or a game that refused the box: the old typed rows instead, until the next add-on */
+    /** an older add-on (no chlive row) or a game that refused the box: the old typed rows instead, until the next add-on */
     var broken = false
         private set
 
@@ -114,7 +114,7 @@ class ChatLive(private val io: Io) {
         when (phase) {
             Phase.OPENING -> if (on) {
                 phase = Phase.OPEN; phaseAt = io.now()
-                // the box opened empty (chcmd 4: the header is the game's last type) or as the target's whisper (chcmd 5: header set)
+                // the box opened empty (chlive 0: the header is the game's last type) or as the target's whisper (chlive 1: header set)
                 sent = ""; sentDest = if (openedAsTarget) wantDest else null
                 apply()
                 trySend()
@@ -161,7 +161,7 @@ class ChatLive(private val io: Io) {
         if (broken) { sendWanted = false; return }
         // a whisper name the keys cannot spell (an accented name): the add-on opens the box to the TARGET (Y menu's Whisper)
         openedAsTarget = dest.type == "WHISPER" && !prefixOf(dest).all { InputSink.chatTypable(it) }
-        if (!io.open(if (openedAsTarget) 5 else 4)) {
+        if (!io.open(if (openedAsTarget) 1 else 0)) {
             broken = true
             if (sendWanted) { sendWanted = false; onEvent(Event.Refused("The game is not ready")) }
             return
@@ -174,7 +174,7 @@ class ChatLive(private val io: Io) {
         if (sentDest != wantDest) {
             val pre = prefixOf(wantDest)
             if (openedAsTarget && sentDest == null && wantDest.type == "WHISPER") {
-                sentDest = wantDest                                        // chcmd 5 set the header itself
+                sentDest = wantDest                                        // chlive 1 set the header itself
             } else if (!pre.all { InputSink.chatTypable(it) }) {
                 sendWanted = false
                 onEvent(Event.Refused("Can't type that name: whisper them from the Y menu"))

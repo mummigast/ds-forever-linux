@@ -1,6 +1,6 @@
 """chat45 LIVE CHAT (Linux Streaming Edition, 2026-12-07; the user: "We need a better text input then this slow, live typing as we
 have for other things is better"): the REAL Chat.lua (with Safety.lua and TapPad.lua) under tools/wowstub.py, through the real pad cells:
-- chcmd 4 opens the game's chat box empty (ChatFrame_OpenChat(""), or ChatFrameUtil.OpenChat on a client that moved it), chcmd 5 as a
+- chlive 0 opens the game's chat box empty (ChatFrame_OpenChat(""), or ChatFrameUtil.OpenChat on a client that moved it), chlive 1 as a
   whisper to the targeted player (ChatFrame_SendTell with GetUnitName("target", true)); no player targeted = refused, nothing opened;
 - the answer {type "chatlive", op "open"} and then one "state" report at every change of the box (on, chatType, tellTarget, byte length),
   never its text; the watch stops a second after the box let go;
@@ -65,6 +65,11 @@ def tap(L, row, col):
               'NOW = NOW + 0.3' % (row, col))
 
 
+def opener(L, col):
+    # the key-only row's column key, as TapPad's dispatcher calls it
+    L.execute('WowCompanion.pad.keyOnly.chlive.handler(%d); NOW = NOW + 0.3' % col)
+
+
 passed = 0
 
 
@@ -74,12 +79,13 @@ def ok(cond, what):
     passed += 1
 
 
-# ---------------------------------------------------------------- 1. chcmd 4: the box opens empty, its state follows
+# ---------------------------------------------------------------- 1. chlive 0: the box opens empty, its state follows
 L = world()
-ok(L.eval('WowCompanion.pad.rows["chcmd"].n') == 6, "the command row has 6 columns (4 / 5 = live chat)")
+ok(L.eval('WowCompanion.pad.keyOnly.chlive ~= nil and WowCompanion.pad.keyOnly.chlive.n') == 2 and L.eval('WowCompanion.pad.rows.chlive') is None,
+   "live chat's openers are a key-only row (2 columns, no cell: never a click)")
 n0 = len(docs(L))
-tap(L, "chcmd", 4)
-ok(L.eval('#OPENED') == 1 and L.eval('OPENED[1]') == "", "chcmd 4 opened the game's chat box empty")
+opener(L, 0)
+ok(L.eval('#OPENED') == 1 and L.eval('OPENED[1]') == "", "chlive 0 opened the game's chat box empty")
 d = docs(L, n0, "chatlive")
 ok(d and d[0].get("op") == "open" and d[0].get("ok") is True and d[0].get("on") is True, "answered: open ok, the box on: %r" % d)
 ok(d[0].get("ty") == "SAY" and d[0].get("len") == 0 and "text" not in d[0], "its type and length, never its text")
@@ -101,25 +107,25 @@ L.execute('NOW = NOW + 1.5; tick(0.1)')
 ok(L.eval('WowCompanion.chatLive.ticker') is None, "the watch stopped a second after the box let go")
 ok(L.eval('#SENTCHAT') == 0, "nothing sent by the add-on (the game's own Enter sends)")
 
-# ---------------------------------------------------------------- 2. chcmd 5: a whisper to the target
+# ---------------------------------------------------------------- 2. chlive 1: a whisper to the target
 L = world()
-tap(L, "chcmd", 5)
+opener(L, 1)
 d = docs(L, 0, "chatlive")
 ok(d[-1]["ok"] is False and d[-1]["why"] == "no player targeted" and L.eval('#TELLS') == 0, "no target: refused, nothing opened")
 L.execute('TARGET = "Ëlfie-Bloodbeard"')
 n0 = len(docs(L))
-tap(L, "chcmd", 5)
+opener(L, 1)
 d = docs(L, n0, "chatlive")
 ok(L.eval('TELLS[1]') == "Ëlfie-Bloodbeard", "the whisper box opened to the target's full name")
 ok(d[-1]["ok"] is True and d[-1]["ty"] == "WHISPER" and d[-1]["tgt"] == "Ëlfie-Bloodbeard", "answered with the whisper: %r" % d)
 
 # ---------------------------------------------------------------- 3. a client with the chat functions moved (ChatFrameUtil)
 L = world('ChatFrameUtil = { OpenChat = ChatFrame_OpenChat }; ChatFrame_OpenChat = nil')
-tap(L, "chcmd", 4)
+opener(L, 0)
 d = docs(L, 0, "chatlive")
 ok(d[-1]["ok"] is True and L.eval('#OPENED') == 1, "ChatFrameUtil.OpenChat used when ChatFrame_OpenChat is gone")
 L = world('ChatFrame_OpenChat = nil')
-tap(L, "chcmd", 4)
+opener(L, 0)
 d = docs(L, 0, "chatlive")
 ok(d[-1]["ok"] is False and "no chat box function" in d[-1]["why"], "no function at all: refused with the reason")
 
@@ -127,7 +133,7 @@ ok(d[-1]["ok"] is False and "no chat box function" in d[-1]["why"], "no function
 # the top chat window that pops up when typing"); the game's own windows stay hidden meanwhile
 L = world()
 tap(L, "chs", 39)                                            # the app shows the top strip (its keyboard is up)
-tap(L, "chcmd", 4)
+opener(L, 0)
 L.execute('ChatFrame1EditBox.attrs.chatType = "WHISPER"; ChatFrame1EditBox.attrs.tellTarget = "Kaagi"; '
           'ChatFrame1EditBox.text = "hej |då"; tick(0.1)')
 line = L.eval('WowCompanion.chatLive.line')

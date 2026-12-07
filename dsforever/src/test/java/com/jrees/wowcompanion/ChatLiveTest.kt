@@ -45,7 +45,7 @@ class ChatLiveTest {
     @Test fun aWhisperFromTheYMenuIsOneKeyThenTheNameAndWordsThenEnter() {
         val d = ChatLive.Dest("WHISPER", "Kaagi-Bloodbeard")
         live.edit("h", d)
-        assertEquals(listOf(4), io.opens)                       // one key: the game's chat box, empty
+        assertEquals(listOf(0), io.opens)                       // one key: the game's chat box, empty
         assertTrue(io.typed.isEmpty())                          // nothing typed before the box is there
         box(true, op = "open")
         assertEquals(listOf(0 to "/w Kaagi-Bloodbeard ", 0 to "h"), io.typed)
@@ -99,7 +99,7 @@ class ChatLiveTest {
     @Test fun anAccentedNameUsesTheTargetsWhisperBox() {
         val d = ChatLive.Dest("WHISPER", "Ëlfie")
         live.edit("yo", d)
-        assertEquals(listOf(5), io.opens)
+        assertEquals(listOf(1), io.opens)
         box(true, "WHISPER", "Ëlfie", op = "open")
         assertEquals(listOf(0 to "yo"), io.typed)               // no prefix: the box is the whisper already
         live.send("yo", d)

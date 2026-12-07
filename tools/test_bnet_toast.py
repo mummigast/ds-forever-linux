@@ -238,7 +238,7 @@ L.execute('CVARS.toastDuration = "5"')
 
 # ---- 4. the "!" press: chcmd column 1
 cell = 'WowCompanion.pad.rows.chcmd.cells[1]'
-ok(L.eval('WowCompanion.pad.rows.chcmd ~= nil and WowCompanion.pad.rows.chcmd.n') == 6, "chcmd has six cells (no new row; chat43: 2 / 3 the UTF-8 byte prefixes; chat45: 4 / 5 live chat)")
+ok(L.eval('WowCompanion.pad.rows.chcmd ~= nil and WowCompanion.pad.rows.chcmd.n') == 4, "chcmd has four cells (no new row; chat43: 2 / 3 the UTF-8 byte prefixes)")
 ok(L.eval('%s ~= nil and %s:GetAttribute("type") == nil' % (cell, cell)), "column 1 has no secure action")
 ok(L.eval('WowCompanion.pad.rows.chcmd.cells[0]:GetAttribute("type")') == "macro", "column 0 is still the /command macro")
 
