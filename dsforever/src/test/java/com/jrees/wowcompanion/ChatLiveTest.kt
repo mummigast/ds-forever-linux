@@ -37,7 +37,21 @@ class ChatLiveTest {
         io = FakeIo()
         live = ChatLive(io).apply { onEvent = { events += it } }
     }
-    @After fun tearDown() { InputSink.pcLayout = "" }
+    @After fun tearDown() { InputSink.pcLayout = ""; InputSink.chatBoxAt = 0L }
+
+    @Test fun noPadPressWhileTheGameBoxHasTheKeyboard() {
+        // the user's whisper test: pad key chords were typed into the open box as letters ("GhbKm")
+        live.edit("hi", ChatLive.Dest("SAY"))
+        assertFalse(InputSink.chatBoxOpen(io.t))
+        box(false, op = "open")
+        assertTrue(InputSink.chatBoxOpen(io.t))                 // our Enter is opening it: TapBridge already holds back
+        box(true)
+        assertTrue(InputSink.chatBoxOpen(io.t))
+        box(false)
+        assertFalse(InputSink.chatBoxOpen(io.t))
+        box(true)
+        assertFalse(InputSink.chatBoxOpen(io.t + InputSink.CHAT_BOX_MAX_MS))   // lapses by itself (a /reload ends the reports)
+    }
 
     private fun box(on: Boolean, ty: String = "SAY", tgt: String = "", len: Int = 0, op: String = "state", ok: Boolean = true, why: String? = null,
                     pop: Boolean = false) = live.heard(op, ok, why, on, ty, tgt, len, pop)
@@ -130,6 +144,14 @@ class ChatLiveTest {
         assertEquals("Can't type that name yet", (events.single() as ChatLive.Event.Refused).why)
     }
 
+    @Test fun oldTextInTheBoxIsErasedBeforeThePrefix() {
+        // the user's screenshot: "tes/w Coca-Monster test/w Coca-Monster /s /g /g t" - prefixes typed after old text never parse
+        live.edit("t", ChatLive.Dest("GUILD"))
+        box(false, op = "open")
+        box(true, "WHISPER", "Coca-Monster", 22)
+        assertEquals(listOf(22 to "/g ", 0 to "t"), io.typed)
+    }
+
     @Test fun charactersWithNoKeyAreRefusedByName() {
         assertFalse(live.send("mail me@home", ChatLive.Dest("SAY")))
         assertTrue((events.single() as ChatLive.Event.Refused).why.contains("@"))
@@ -160,8 +182,10 @@ class ChatLiveTest {
         assertEquals(1, io.escs)
         live.edit("y", ChatLive.Dest("SAY"))
         box(true, op = "open")
+        box(true, len = 1)
         live.cancel()
         assertEquals(2, io.escs)
+        assertEquals(1 to "", io.typed.last())                   // emptied before Esc: WoW keeps a closed box's text
     }
 
     @Test fun aDraftPutBackOpensNoBox() {

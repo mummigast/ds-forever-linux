@@ -88,6 +88,7 @@ object TapBridge {
     // nothing that could look like a bot); the login's restore keeps its own 3 s ask (keysPending)
     private fun askHandshake(ctx: Context, pad: JSONObject?, gapMs: Long = 2_000L) {
         val now = SystemClock.uptimeMillis()
+        if (InputSink.chatBoxOpen()) return
         if (now - askedAt < gapMs) return
         askedAt = now
         // Linux Edition 2026-11-20 (open bug: after a /reload the handshake never came back: its CLICK lands on the cursor WoW parks
@@ -266,7 +267,7 @@ object TapBridge {
      */
     fun calibrate(ctx: Context, pad: JSONObject?, pts: List<Pair<Double, Double>>, onFail: (String) -> Unit = {}): Boolean {
         val now = System.currentTimeMillis()
-        if (pts.isEmpty() || !GameInput.live(now)) { onFail("not live"); return false }
+        if (pts.isEmpty() || !GameInput.live(now) || InputSink.chatBoxOpen(now)) { onFail("not live"); return false }
         val ds = pts.map { (gx, gy) -> gamePoint(ctx, pad, gx, gy) ?: run { onFail("no trusted geometry for the strip"); return false } }
         return clicks(ds, null, CAL_GAP_MS, "calib", null, onFail)
     }
@@ -340,6 +341,7 @@ object TapBridge {
             Log.i("DSFTAP", "ask %s by %s".format("game $gx,$gy $what", who))
         } catch (_: Throwable) {}
         val now = System.currentTimeMillis()
+        if (InputSink.chatBoxOpen(now)) { onFail("The game's chat box is open"); return false }
         if (!GameInput.live(now)) { onFail("${GameInput.gate.why(now) ?: "The game is not live"}: nothing was sent"); return false }
         // feat/desktop-clicks: streaming with Desktop clicking, the game point goes to Desktop as it is (no fit, no video touch)
         if (DeskClicks.route() == DeskClicks.Route.DESKTOP) {
@@ -389,6 +391,8 @@ object TapBridge {
             Log.i("DSFTAP", "ask %s by %s".format(cells.joinToString { "${it.first}:${it.second}" }, who))
         } catch (_: Throwable) {}
         val now = System.currentTimeMillis()
+        // live chat: the game's chat box has the keyboard, so a key chord would be typed into it and a click could take its focus
+        if (InputSink.chatBoxOpen(now)) { Log.i(TAG, "not sent (the game's chat box is open): ${cells.joinToString(" ") { "${it.first}:${it.second}" }}"); onFail("The game's chat box is open"); return false }
         if (!GameInput.live(now)) {
             val why = "${GameInput.gate.why(now) ?: "The game is not live"}: nothing was sent"
             Log.w(TAG, "refused ${cells.joinToString { "${it.first}:${it.second}" }}: $why")

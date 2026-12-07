@@ -49,6 +49,13 @@ object InputSink {
      *  as POSITIONS, so a character's key is the one THIS layout puts it on (Swedish: "/" is Shift+7, "å" is the US "[" key) */
     @Volatile var pcLayout: String = ""
 
+    /** live chat: the game's chat box has (or is about to get) the keyboard. While it does, NO pad key or click goes (TapBridge):
+     *  a pad key chord is typed into the box as letters (the user's whisper test 2026-12-07: "random letters, GhbKm"). Set by
+     *  [ChatLive]; it lapses on its own [CHAT_BOX_MAX_MS] after the last word on the box (a /reload ends the add-on's reports) */
+    @Volatile var chatBoxAt = 0L
+    fun chatBoxOpen(now: Long = System.currentTimeMillis()): Boolean = chatBoxAt > 0 && now - chatBoxAt < CHAT_BOX_MAX_MS
+    const val CHAT_BOX_MAX_MS = 60_000L
+
     /** Swedish / Finnish: every character the keys reach with at most Shift (no AltGr: @ $ { } [ ] \ | ~ €; no dead keys: ´ ` ^ ¨) */
     private val NORDIC: Map<Char, Pair<Int, Boolean>> = buildMap {
         put('!', 10 to true); put('"', 11 to true); put('#', 12 to true); put('%', 14 to true); put('&', 15 to true)

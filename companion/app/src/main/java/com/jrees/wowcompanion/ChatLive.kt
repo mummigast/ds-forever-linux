@@ -91,7 +91,8 @@ class ChatLive(private val io: Io) {
     fun cancel() {
         sendWanted = false
         if (phase == Phase.OPENING) cancelAt = io.now()             // a box that opens after this is shut as it comes
-        if (on && phase != Phase.SENDING) io.esc()
+        // WoW keeps a closed box's text and shows it at the next open (the user, 2026-12-07): it is emptied first, then Esc
+        if (on && phase != Phase.SENDING) { io.keys(maxOf(len, sent.length, 0), ""); io.esc() }
         if (phase != Phase.SENDING) { phase = Phase.IDLE; sent = ""; sentDest = null }
     }
 
@@ -101,13 +102,14 @@ class ChatLive(private val io: Io) {
     /** the add-on's {type "chatlive"} report */
     fun heard(op: String, ok: Boolean, why: String?, on: Boolean, ty: String, tgt: String, len: Int, pop: Boolean = false) {
         this.on = on; this.ty = ty; this.tgt = tgt; this.len = len; heardAt = io.now()
+        boxFlag(on)
         if (op == "open" && ok && phase == Phase.OPENING && !on) {
             // the watch is armed and no box is open: the game's own Enter opens it - never over a game popup (Enter = its first button)
             if (pop) {
                 phase = Phase.IDLE
                 sendWanted = false
                 onEvent(Event.Refused("Close the game's popup first"))
-            } else if (!enterSent) { enterSent = true; phaseAt = io.now(); io.enter() }
+            } else if (!enterSent) { enterSent = true; phaseAt = io.now(); boxFlag(true); io.enter() }
             return
         }
         if (op == "open" && !ok) {
@@ -124,8 +126,10 @@ class ChatLive(private val io: Io) {
         when (phase) {
             Phase.OPENING -> if (on) {
                 phase = Phase.OPEN; phaseAt = io.now()
-                // the box opened empty (the game's Enter: the header is the game's last type, so the prefix goes first)
-                sent = ""; sentDest = null
+                // the box opened (the game's Enter: the header is the game's last type, so the prefix goes first). It may still hold
+                // text from before (it lost the keyboard without Esc, the user's screenshot 2026-12-07: "old whispers in the chatbox
+                // that cannot be deleted"): that goes first, a Backspace per byte (more than enough for UTF-8; extra ones do nothing)
+                sent = ""; sentDest = null; stale = if (len > 0) len else 0
                 apply()
                 trySend()
             }
@@ -151,6 +155,7 @@ class ChatLive(private val io: Io) {
             phase == Phase.OPENING && t - phaseAt > OPEN_MS -> {
                 phase = Phase.IDLE
                 broken = true
+                if (!on) boxFlag(false)
                 val why = if (enterSent) "Enter did not open the game's chat box (its key binding?)" else "The game's chat box did not open"
                 if (sendWanted) { sendWanted = false; onEvent(Event.Refused(why)) } else onEvent(Event.Refused(why))
             }
@@ -166,7 +171,12 @@ class ChatLive(private val io: Io) {
     }
 
     // ---------------------------------------------------------------- inside
+    /** the box has the keyboard (or our Enter is opening it): TapBridge sends nothing meanwhile ([InputSink.chatBoxAt]) */
+    private fun boxFlag(on: Boolean) { InputSink.chatBoxAt = if (on) io.now() else 0L }
+
     private var enterSent = false
+    /** bytes the box held when it opened (not ours): erased before the prefix */
+    private var stale = 0
 
     private fun open(dest: Dest) {
         if (broken) { sendWanted = false; return }
@@ -193,8 +203,8 @@ class ChatLive(private val io: Io) {
                 onEvent(Event.Refused("Can't type that name yet"))
                 return
             } else {
-                io.keys(sent.length, pre)
-                sent = ""; sentDest = wantDest
+                io.keys(sent.length + stale, pre)
+                sent = ""; sentDest = wantDest; stale = 0
             }
             phaseAt = io.now()
         }
