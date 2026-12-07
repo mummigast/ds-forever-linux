@@ -152,6 +152,29 @@ class ChatLiveTest {
         assertEquals(listOf(22 to "/g ", 0 to "t"), io.typed)
     }
 
+    @Test fun aBurstGoesAtATypistsPaceASingleKeyAtOnce() {
+        val waits = java.util.Collections.synchronizedList(ArrayList<Long>())
+        val keys = java.util.Collections.synchronizedList(ArrayList<Int>())
+        InputSink.pause = { waits += it }
+        InputSink.sink = object : InputSink.Sink {
+            override fun key(xKeycode: Int, down: Boolean) { if (down) keys += xKeycode }
+            override fun tap(fx: Float, fy: Float) {}
+        }
+        try {
+            InputSink.chatKeys(0, "/g ")
+            InputSink.chatKeys(0, "h")
+            val done = java.util.concurrent.CountDownLatch(1)
+            InputSink.chatKeys(0, ""); Thread { while (keys.size < 5) Thread.sleep(5); done.countDown() }.start()
+            assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            Thread.sleep(200)
+            // "/g " = Shift+7 (lead, hold, lead, then the gap), g, space: each followed by a 40-90 ms gap; "h" alone: the plain 12 ms
+            val gaps = waits.filter { it != InputSink.SHIFT_LEAD_MS && it != InputSink.KEY_HOLD_MS }
+            assertEquals(4, gaps.size)
+            assertTrue(gaps.take(3).all { it in InputSink.BURST_MIN_MS..InputSink.BURST_MAX_MS })
+            assertEquals(12L, gaps.last())
+        } finally { InputSink.sink = null; InputSink.pause = { Thread.sleep(it) } }
+    }
+
     @Test fun charactersWithNoKeyAreRefusedByName() {
         assertFalse(live.send("mail me@home", ChatLive.Dest("SAY")))
         assertTrue((events.single() as ChatLive.Event.Refused).why.contains("@"))

@@ -80,8 +80,13 @@ object InputSink {
     /** live chat: [back] Backspaces, then [text] as keys on the PC's layout (a character with no key is skipped: [chatTypable]) */
     fun chatKeys(back: Int, text: String) {
         val s = sink ?: return
+        val n = back.coerceIn(0, 300) + text.count { chatKey(it) != null }
+        // a BURST (the chat prefix, a voice line, a quick phrase, old text erased: more than one key at once) goes at a typist's pace,
+        // a random [BURST_MIN_MS]..[BURST_MAX_MS] between keys (the user, 2026-12-07: "yes add it"); a single key (the player's own
+        // tap on the keyboard) goes at once, in the player's own rhythm
+        val gap: () -> Long = if (n > 1) burstGap else { { CHAR_GAP_MS } }
         gameIo.execute {
-            repeat(back.coerceIn(0, 300)) { s.key(GameTyping.X_BACKSPACE, true); s.key(GameTyping.X_BACKSPACE, false); Thread.sleep(CHAR_GAP_MS) }
+            repeat(back.coerceIn(0, 300)) { s.key(GameTyping.X_BACKSPACE, true); s.key(GameTyping.X_BACKSPACE, false); pause(gap()) }
             for (c in text) {
                 val (k, shift) = chatKey(c) ?: continue
                 if (shift) {
@@ -89,10 +94,14 @@ object InputSink {
                     s.key(k, true); pause(KEY_HOLD_MS); s.key(k, false)
                     pause(SHIFT_LEAD_MS); s.key(SHIFT_L, false)
                 } else { s.key(k, true); s.key(k, false) }
-                pause(CHAR_GAP_MS)
+                pause(gap())
             }
         }
     }
+    const val BURST_MIN_MS = 40L
+    const val BURST_MAX_MS = 90L
+    /** the wait between a burst's keys (a test records it) */
+    @JvmStatic var burstGap: () -> Long = { kotlin.random.Random.nextLong(BURST_MIN_MS, BURST_MAX_MS + 1) }
 
     /** Escape, pressed and let go: ONLY while the game's chat box has the keyboard (it closes the box; anywhere else Esc opens the menu) */
     fun gameEsc() {
