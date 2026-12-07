@@ -288,7 +288,10 @@ class AhInfoView(ctx: Context) : View(ctx) {
     private fun remote(c: Canvas, a: JSONObject, r: JSONObject, pad: Float, y0: Float, w: Float): Float {
         val on = r.optJSONObject("on") ?: JSONObject()
         val items = ArrayList<Triple<String, String, Int>>()          // label, pad row, column
-        for ((k, label) in REMOTE) if (on.has(k)) items.add(Triple(label, "ahr", on.optInt(k)))
+        // the purchase's confirm (OK / Cancel) is the controller's only (DialogPad.PAD_ONLY: our press on it got the game's "blocked"
+        // pop-up at the window's close): drawn greyed as the hint, no finger on it
+        for ((k, label) in REMOTE) if (on.has(k)) items.add(
+            if (k == "ok") Triple("A: OK", "", -1) else if (k == "cancel") Triple("B: Cancel", "", -1) else Triple(label, "ahr", on.optInt(k)))
         val kind = r.optString("kind", "")
         if (kind == "sellc" || kind == "selli" || on.has("post")) {
             a.optInt("fqty", -1).takeIf { it >= 0 }?.let { items.add(Triple("Quantity", "iact", it)) }
@@ -304,9 +307,12 @@ class AhInfoView(ctx: Context) : View(ctx) {
             val bw = txt.measureText(label) + w * 0.035f
             if (x + bw > w - pad) { x = pad; y += bh + pad * 0.4f }
             val rect = android.graphics.RectF(x, y, x + bw, y + bh)
+            val off = col < 0
+            fill.alpha = if (off) 110 else 255
             c.drawRoundRect(rect, bh * 0.25f, bh * 0.25f, fill)
+            txt.alpha = if (off) 150 else 255
             c.drawText(label, rect.centerX(), rect.centerY() + txt.textSize * 0.35f, txt)
-            hits.add(Hit(rect, row, col))
+            if (!off) hits.add(Hit(rect, row, col))
             x += bw + pad * 0.5f
         }
         return y + bh + pad * 0.8f

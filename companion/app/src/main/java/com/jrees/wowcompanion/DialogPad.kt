@@ -39,6 +39,16 @@ object DialogPad {
      */
     const val NEVER_NOTE = "Turn add-ons off in AddOns at character select."
 
+    /**
+     * THE CONTROLLER ONLY (the user, 2026-12-07, after three tests: the app's confirm on an auction-house purchase, then the window's
+     * close, got the game's "WowCompanion has been blocked" every time; the game's own A on the same pop-up never did): these pop-ups
+     * are answered by the player's own A / B in the game. The app draws them with their buttons greyed and the hint, and never taps
+     * them - no finger, no controller fallback, no fight press ("disable the button in the app so we cant press it by accident").
+     */
+    val PAD_ONLY = setOf("BUYOUT_AUCTION", "BID_AUCTION", "CANCEL_AUCTION")
+    fun padOnly(which: String?) = which != null && which in PAD_ONLY
+    const val PAD_ONLY_NOTE = "Press A to confirm, B to cancel"
+
 
     /** the roll kind [key] answers on a roll that allows [need] / [greed] / [transmog], or null */
     fun rollKind(key: String, need: Boolean, greed: Boolean, transmog: Boolean): String? = when (key) {

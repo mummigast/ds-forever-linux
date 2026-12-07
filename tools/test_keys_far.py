@@ -429,5 +429,17 @@ for k in ("DOWN", "DOWN", "DOWN", cols[2], cols[0]):
     key(k)
 check(L.eval('#CHLIVE') == 1 and L.eval('CHLIVE[1]') == 0, "59: live chat's opener by keys", L.eval('#CHLIVE'))
 
+# pad41: the unit menu's secure row "pfocus" (Trade's /trade) is the second bank's selector 3, its macro cell by keys
+L.execute("""
+local pad = WowCompanion.pad
+pad.secureRow("pfocus", 31, function(btn, col) if col == 4 then btn:SetAttribute("type", "macro"); btn:SetAttribute("macrotext", "/trade") end end, function() end)
+if pad.buildSecure then pad.buildSecure() end
+pad.bindKeys()
+pad.keysFarRefresh()
+""")
+KT = L.eval('WowCompanion.pad.describe().keys')
+rows = dict(KT['rows'].items()) if KT else {}
+check(rows.get('pfocus') == 'DOWN DOWN DOWN ' + cols[3], "60: pfocus = DOWN DOWN DOWN + selector 3", rows.get('pfocus'))
+
 print("%d passed, %d failed" % (passes, fails))
 sys.exit(1 if fails else 0)

@@ -326,14 +326,17 @@ class DialogView(context: Context) : View(context) {
                 val k = b.optInt("k", 0)
                 if (k !in 1..4) continue
                 val label = str(b, "label") ?: ""
-                bs.add(Btn(k, if (qs != null) QuestStartPrompt.label(k, label) else label, b.optBoolean("on", true), str(b, "key"),
-                           cells?.optInt("b$k", -1) ?: -1, b.optBoolean("stay")))
+                // DialogPad.PAD_ONLY: the game's own A / B answer it, its buttons here are greyed and carry no cell
+                val padOnly = DialogPad.padOnly(str(d, "which"))
+                bs.add(Btn(k, if (qs != null) QuestStartPrompt.label(k, label) else label, b.optBoolean("on", true) && !padOnly, str(b, "key"),
+                           if (padOnly) -1 else cells?.optInt("b$k", -1) ?: -1, b.optBoolean("stay")))
             }
+            val padOnlyDlg = DialogPad.padOnly(str(d, "which"))
             out.add(Dlg(d.optInt("i", 0), str(d, "which") ?: "",
                         if (qs != null) Tr.t(QuestStartPrompt.QUESTION) else str(d, "text") ?: "",
-                        if (qs != null) qs.sub else str(d, "sub"), bs,
-                        str(d, "extra"), str(d, "extraKey"), cells?.optInt("extra", -1) ?: -1,
-                        d.optBoolean("x"), cells?.optInt("x", -1) ?: -1,
+                        if (qs != null) qs.sub else if (padOnlyDlg) Tr.t(DialogPad.PAD_ONLY_NOTE) else str(d, "sub"), bs,
+                        str(d, "extra"), str(d, "extraKey"), if (padOnlyDlg) -1 else cells?.optInt("extra", -1) ?: -1,
+                        d.optBoolean("x") && !padOnlyDlg, cells?.optInt("x", -1) ?: -1,
                         d.optInt("left", 0), d.optDouble("dur", 0.0).toFloat(), d.optBoolean("bar"),
                         d.optInt("delay", 0), str(d, "alert"), d.optJSONObject("item"),
                         d.optLong("money", -1L), d.optBoolean("focus"), str(d, "top"), d.optBoolean("hid"),
@@ -505,6 +508,8 @@ class DialogView(context: Context) : View(context) {
 
     private fun send(what: String, cell: Int): Boolean {
         val now = System.currentTimeMillis()
+        // DialogPad.PAD_ONLY: never a press of ours while such a pop-up shows (its cells are gone already; this is the belt to that)
+        if (list.any { DialogPad.padOnly(it.which) && it.top == null }) { note(DialogPad.PAD_ONLY_NOTE); return false }
         if (cell < 0 && doc?.has("touch") == true && doc?.optBoolean("touch") == false) { note("Answer with the controller"); return false }
         blocked(now)?.let { note(it); android.util.Log.w("WCDLG", "press '$what' cell $cell: not sent ($it; the document is ${ageMs()} ms old)"); return false }
         if (cell < 0) {
