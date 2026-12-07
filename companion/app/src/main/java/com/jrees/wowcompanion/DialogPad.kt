@@ -45,7 +45,9 @@ object DialogPad {
      * are answered by the player's own A / B in the game. The app draws them with their buttons greyed and the hint, and never taps
      * them - no finger, no controller fallback, no fight press ("disable the button in the app so we cant press it by accident").
      */
-    val PAD_ONLY = setOf("BUYOUT_AUCTION", "BID_AUCTION", "CANCEL_AUCTION")
+    val PAD_ONLY = setOf("BUYOUT_AUCTION", "BID_AUCTION", "CANCEL_AUCTION",
+        // Interact i195: the same pop-ups whose A / B the add-on hands to the game while a room holds (N.POP_PASS): equip's soulbound
+        "EQUIP_BIND", "AUTOEQUIP_BIND", "EQUIP_BIND_TRADEABLE", "USE_BIND")
     fun padOnly(which: String?) = which != null && which in PAD_ONLY
     const val PAD_ONLY_NOTE = "Press A to confirm, B to cancel"
 

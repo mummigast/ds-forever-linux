@@ -147,7 +147,8 @@ class DialogView(context: Context) : View(context) {
             // a ROOM holds the controller (the Bags room's equip, the user 2026-12-07: "it asked me if i wanted to eq it makes it
             // soulbound, then it took a few seconds for it to equip"): the game's pop-up never gets that A, so waiting for the game
             // first only delayed the fallback tap by 1-4 s. The press is answered at once, as in a fight (the same cell, the same rules)
-            if (d != null && !rollsOwnPad()) { if (fightPress(key, d)) changed = true; continue }
+            // ... except DialogPad.PAD_ONLY's pop-ups: Interact i195 hands A / B to the game itself there, so the press IS the game's
+            if (d != null && !rollsOwnPad() && !DialogPad.padOnly(d.which)) { if (fightPress(key, d)) changed = true; continue }
             if (d != null) {
                 // the game answers only the dialog it focuses, with the key it gives each button
                 if (!d.focus || foldOf(d) > 0f) continue
