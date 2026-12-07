@@ -53,7 +53,9 @@ class AhPanel(private val ctx: Context, private val kb: ChatKeyboard, private va
         // i184: "Min level" / "Max level": one key (iact ahlv min|max) puts the game's focus in that box, then the keyboard types live
         // i186 THE AH REMOTE: a button or a result line = one key on the secure row "ahr" (the game's own button clicked by that key);
         // a box (Quantity / Price) = one key on iact (its focus), then the keyboard types into it live
-        view.onRemote = { row, col ->
+        view.onRemote = onRemote@{ row, col ->
+            // the purchase's confirm is the controller's (DialogPad.PAD_ONLY): a finger on it only gets the hint
+            if (row.isEmpty()) { view.note = DialogPad.PAD_ONLY_NOTE; view.invalidate(); return@onRemote }
             TapBridge.taps(ctx, padOf(), listOf(row to col)) { why -> view.post { view.note = why; view.invalidate() } }
             if (row == "iact") reopen()
         }
@@ -291,7 +293,7 @@ class AhInfoView(ctx: Context) : View(ctx) {
         // the purchase's confirm (OK / Cancel) is the controller's only (DialogPad.PAD_ONLY: our press on it got the game's "blocked"
         // pop-up at the window's close): drawn greyed as the hint, no finger on it
         for ((k, label) in REMOTE) if (on.has(k)) items.add(
-            if (k == "ok") Triple("A: OK", "", -1) else if (k == "cancel") Triple("B: Cancel", "", -1) else Triple(label, "ahr", on.optInt(k)))
+            if (k == "ok") Triple("OK", "", -1) else if (k == "cancel") Triple("Cancel", "", -1) else Triple(label, "ahr", on.optInt(k)))
         val kind = r.optString("kind", "")
         if (kind == "sellc" || kind == "selli" || on.has("post")) {
             a.optInt("fqty", -1).takeIf { it >= 0 }?.let { items.add(Triple("Quantity", "iact", it)) }
@@ -304,15 +306,16 @@ class AhInfoView(ctx: Context) : View(ctx) {
         val bh = txt.textSize * 2.0f
         var x = pad; var y = y0
         for ((label, row, col) in items) {
-            val bw = txt.measureText(label) + w * 0.035f
+            val pad1 = row.isEmpty()                                  // the confirm's: the kit's own button with its A / B glyph
+            val bw = txt.measureText(label) + w * 0.035f + (if (pad1) bh * 1.1f else 0f)
             if (x + bw > w - pad) { x = pad; y += bh + pad * 0.4f }
             val rect = android.graphics.RectF(x, y, x + bw, y + bh)
-            val off = col < 0
-            fill.alpha = if (off) 110 else 255
-            c.drawRoundRect(rect, bh * 0.25f, bh * 0.25f, fill)
-            txt.alpha = if (off) 150 else 255
-            c.drawText(label, rect.centerX(), rect.centerY() + txt.textSize * 0.35f, txt)
-            if (!off) hits.add(Hit(rect, row, col))
+            if (pad1) UiKit.button(c, rect, label, if (label == "OK") "rev_a" else "rev_b", UiKit.Button.UP)
+            else {
+                c.drawRoundRect(rect, bh * 0.25f, bh * 0.25f, fill)
+                c.drawText(label, rect.centerX(), rect.centerY() + txt.textSize * 0.35f, txt)
+            }
+            hits.add(Hit(rect, row, col))          // the confirm's (row ""): a finger only gets the hint (AhPanel.onRemote)
             x += bw + pad * 0.5f
         }
         return y + bh + pad * 0.8f

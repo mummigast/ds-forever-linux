@@ -144,6 +144,10 @@ class DialogView(context: Context) : View(context) {
             // combat_nav (the user's decision 1, 2026-11-11: pop-ups and loot rolls in a fight "should be built on the bottom screen"): while
             // the app has the pad in a fight (PadOwnerSync's room mode) the game never sees the press, so it answers the mirror at once
             if (appOwnsPad()) { if (fightPress(key, d)) changed = true; continue }
+            // a ROOM holds the controller (the Bags room's equip, the user 2026-12-07: "it asked me if i wanted to eq it makes it
+            // soulbound, then it took a few seconds for it to equip"): the game's pop-up never gets that A, so waiting for the game
+            // first only delayed the fallback tap by 1-4 s. The press is answered at once, as in a fight (the same cell, the same rules)
+            if (d != null && !rollsOwnPad()) { if (fightPress(key, d)) changed = true; continue }
             if (d != null) {
                 // the game answers only the dialog it focuses, with the key it gives each button
                 if (!d.focus || foldOf(d) > 0f) continue
@@ -326,15 +330,15 @@ class DialogView(context: Context) : View(context) {
                 val k = b.optInt("k", 0)
                 if (k !in 1..4) continue
                 val label = str(b, "label") ?: ""
-                // DialogPad.PAD_ONLY: the game's own A / B answer it, its buttons here are greyed and carry no cell
+                // DialogPad.PAD_ONLY: the game's own A / B answer it; its buttons look as any (with their A / B glyphs) but carry no cell
                 val padOnly = DialogPad.padOnly(str(d, "which"))
-                bs.add(Btn(k, if (qs != null) QuestStartPrompt.label(k, label) else label, b.optBoolean("on", true) && !padOnly, str(b, "key"),
+                bs.add(Btn(k, if (qs != null) QuestStartPrompt.label(k, label) else label, b.optBoolean("on", true), str(b, "key"),
                            if (padOnly) -1 else cells?.optInt("b$k", -1) ?: -1, b.optBoolean("stay")))
             }
             val padOnlyDlg = DialogPad.padOnly(str(d, "which"))
             out.add(Dlg(d.optInt("i", 0), str(d, "which") ?: "",
                         if (qs != null) Tr.t(QuestStartPrompt.QUESTION) else str(d, "text") ?: "",
-                        if (qs != null) qs.sub else if (padOnlyDlg) Tr.t(DialogPad.PAD_ONLY_NOTE) else str(d, "sub"), bs,
+                        if (qs != null) qs.sub else str(d, "sub"), bs,
                         str(d, "extra"), str(d, "extraKey"), if (padOnlyDlg) -1 else cells?.optInt("extra", -1) ?: -1,
                         d.optBoolean("x") && !padOnlyDlg, cells?.optInt("x", -1) ?: -1,
                         d.optInt("left", 0), d.optDouble("dur", 0.0).toFloat(), d.optBoolean("bar"),
@@ -659,6 +663,7 @@ class DialogView(context: Context) : View(context) {
                     note(DialogPad.NEVER_NOTE); return
                 }
                 if (neverPress(d, hit)) android.util.Log.i("WCDLG", "finger on ${d.which} $hit: Exit Now, the player's own press")
+                if (DialogPad.padOnly(d.which)) { note(DialogPad.PAD_ONLY_NOTE); return }        // the controller's own A / B answer it
                 if (!b.on || secondsOf(d.delay) > 0) {
                     android.util.Log.i("WCDLG", "press '${b.label}' of ${d.which}: the game has it ${if (!b.on) "greyed out" else "waiting ${secondsOf(d.delay)} s"}")
                     return
