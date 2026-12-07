@@ -140,6 +140,11 @@ object Settings {
     var polestarOffBoot: Long
         get() = prefs?.getLong("polestarOffBoot", 0L) ?: 0L
         set(v) { prefs?.edit()?.putLong("polestarOffBoot", v)?.apply() }   // no changed(): nothing else listens for it
+    /** issue 650 (the user's ruling 2026-12-02, "Manual track wins"): the player tracked / focused a quest of their own, so Polestar's
+     *  focus sync no longer pushes its step, until the player picks the Polestar row again ([PolestarFocusSync.paused]) */
+    var polestarSyncPaused: Boolean
+        get() = prefs?.getBoolean("polestarSyncPaused", false) ?: false
+        set(v) { prefs?.edit()?.putBoolean("polestarSyncPaused", v)?.apply() }   // no changed(): only the sync reads it
     /** the user (1.0.9 release): "Disable the safe path, quest trail and polestar buttons for now" - Vanilla only until this is true */
     const val ROUTE_MODES_ON = true
     /** VANILLA: the game's own way, the line straight at the quest, no route, no pin; POLESTAR: Polestar's walking route. SafePath
@@ -222,6 +227,20 @@ object Settings {
     /** the player chose it (the report says "this Thor's default" otherwise) */
     val pageOutSet: Boolean get() = prefs?.contains("pageOut") ?: false
 
+    /** SLEEP (the user's ruling 2026-12-05; Settings > Performance > Sleep, [LidSleep]): what a closed lid does; Standard by default */
+    var sleepLevel: LidSleep.Level
+        get() = LidSleep.fromSaved(prefs?.getString("sleepLevel", null))
+        set(v) { if (v != sleepLevel) { prefs?.edit()?.putString("sleepLevel", v.name)?.apply(); changed() } }
+    /** Sleep's Custom level: the rested area's minutes before the logout (0 = at once) and elsewhere's before the safe close */
+    var sleepRestMin: Int
+        get() = LidSleep.snap(prefs?.getInt("sleepRestMin", LidSleep.CUSTOM_REST_DEFAULT) ?: LidSleep.CUSTOM_REST_DEFAULT, LidSleep.REST_STEPS)
+        set(v) { if (v != sleepRestMin) { prefs?.edit()?.putInt("sleepRestMin", LidSleep.snap(v, LidSleep.REST_STEPS))?.apply(); changed() } }
+    var sleepElseMin: Int
+        get() = LidSleep.snap(prefs?.getInt("sleepElseMin", LidSleep.CUSTOM_ELSE_DEFAULT) ?: LidSleep.CUSTOM_ELSE_DEFAULT, LidSleep.ELSE_STEPS)
+        set(v) { if (v != sleepElseMin) { prefs?.edit()?.putInt("sleepElseMin", LidSleep.snap(v, LidSleep.ELSE_STEPS))?.apply(); changed() } }
+    /** the timers the saved level gives (null = Off) */
+    fun sleepTimers(): LidSleep.Timers? = LidSleep.timers(sleepLevel, sleepRestMin, sleepElseMin)
+
     /**
      * VIDEO MEMORY CAP (#56 G1, the user's approval 2026-11-19; Settings > Performance > Memory): our container tells the game a
      * smaller video memory, by the Thor's RAM (GameVideoMemory.capMb). Our emulator's config, not a game setting. On by default;
@@ -230,6 +249,15 @@ object Settings {
     var vramCap: Boolean
         get() = prefs?.getBoolean("vramCap", true) ?: true
         set(v) { if (v != vramCap) { prefs?.edit()?.putBoolean("vramCap", v)?.apply(); changed() } }
+
+    /**
+     * SOUND PATH (the user's pick 2026-12-05, "Lighter sound path"; Settings > Performance > Memory): Standard (the PulseAudio daemon,
+     * the default) or Direct (GNAudio straight to AAudio from the game's process: [SoundPath]). From the next game start; Reset settings
+     * puts it back to Standard (ResetPlan).
+     */
+    var soundPath: SoundPath.Choice
+        get() = SoundPath.resolve(prefs?.getString(SoundPath.KEY, null))
+        set(v) { if (v != soundPath) { prefs?.edit()?.putString(SoundPath.KEY, v.id)?.apply(); changed() } }
 
     /**
      * GAME ACCOUNT (GitHub #47, 1.0.16 report: "i have more than1 account linked to my battle netaccount and cannot change which one to
@@ -322,10 +350,21 @@ object Settings {
      * GRAPHICS DRIVER (the user, 2026-11-23: an opt-in test driver beside today's default): "recommended" (the default: the driver each
      * GPU profile always used) or a test driver's id ([GraphicsDriver.Choice]); this device's, from the next Play. Reset settings puts it
      * back to Recommended (ResetPlan). The launcher reads it at each start (WoWForeverScreen.withDriverChoice).
+     * 1561 (the owner, 2026-12-02: "Default on the Duo now"): nothing picked on the Duo in a test build = DD-Turnip
+     * ([GraphicsDriver.resolve]); a pick, Recommended too, is saved and always wins, like the render size's.
      */
     var graphicsDriver: GraphicsDriver.Choice
-        get() = GraphicsDriver.sanitize(prefs?.getString(GraphicsDriver.KEY, null))
-        set(v) { if (v != graphicsDriver) { prefs?.edit()?.putString(GraphicsDriver.KEY, v.id)?.apply(); changed() } }
+        get() = GraphicsDriver.resolve(prefs?.getString(GraphicsDriver.KEY, null), GraphicsDriver.duoDefault, graphicsDriverDefaultState,
+            watching = GraphicsDriver.launched?.byDefault == true)
+        set(v) { if (v != graphicsDriver || !graphicsDriverPicked) { prefs?.edit()?.putString(GraphicsDriver.KEY, v.id)?.apply(); changed() } }
+
+    /** the player picked a graphics driver (else the device's default applies) */
+    val graphicsDriverPicked: Boolean get() = prefs?.contains(GraphicsDriver.KEY) == true
+
+    /** the Duo default's record ([GraphicsDriver.KEY_DEFAULT_STATE]: trying / ok / failed; null = never started by default) */
+    var graphicsDriverDefaultState: String?
+        get() = prefs?.getString(GraphicsDriver.KEY_DEFAULT_STATE, null)
+        set(v) { prefs?.edit()?.apply { if (v == null) remove(GraphicsDriver.KEY_DEFAULT_STATE) else putString(GraphicsDriver.KEY_DEFAULT_STATE, v) }?.apply() }
 
     /**
      * RENDER SIZE (the user's rulings 2026-11-27 on PR 615, based on a pull request by RenaeTheRaven): the lines the game draws at, from
@@ -334,10 +373,42 @@ object Settings {
      */
     var renderSize: Int
         get() = RenderSize.chosen(prefs?.takeIf { it.contains(RenderSize.KEY) }?.getInt(RenderSize.KEY, RenderSize.DEFAULT))
-        set(v) { if (v in RenderSize.CHOICES && (v != renderSize || !renderSizePicked)) { prefs?.edit()?.putInt(RenderSize.KEY, v)?.apply(); changed() } }
+        set(v) { if (v in RenderSize.choices() && (v != renderSize || !renderSizePicked)) { prefs?.edit()?.putInt(RenderSize.KEY, v)?.apply(); changed() } }
 
     /** the player picked a render size (else the default applies) */
     val renderSizePicked: Boolean get() = prefs?.contains(RenderSize.KEY) == true
+
+    /**
+     * feat/recommended-settings: Render size and Low-memory graphics AS STORED (null = never picked: the default applies), so the
+     * recommended settings' Undo puts back exactly what the player had, a default included
+     */
+    var renderSizeStored: Int?
+        get() = prefs?.takeIf { it.contains(RenderSize.KEY) }?.getInt(RenderSize.KEY, RenderSize.DEFAULT)
+        set(v) { prefs?.edit()?.apply { if (v == null) remove(RenderSize.KEY) else putInt(RenderSize.KEY, v) }?.apply(); changed() }
+    /**
+     * RESAMPLE QUALITY FIDELITYFX (feat/recommended-settings; the user's pick 2026-12-06, "Add the write path"): Use recommended settings
+     * asks for the game's ResampleQuality 3 (FidelityFX), its Undo for the value before it back ([GameConfigWtf.Resample]). The ask is
+     * written into Config.wtf by the launcher at the next game start (GameConfigWtf.ensure, the game closed), then taken
+     * ([resampleTaken]); null = nothing asked. [resampleOurs]: the last start wrote FidelityFX for the recommended settings (its Undo then
+     * asks for the restore)
+     */
+    var resampleAsk: GameConfigWtf.Resample?
+        get() = prefs?.getString("resampleAsk", null)?.let { s -> GameConfigWtf.Resample.values().firstOrNull { it.name == s } }
+        set(v) { prefs?.edit()?.apply { if (v == null) remove("resampleAsk") else putString("resampleAsk", v.name) }?.apply(); changed() }
+    var resampleOurs: Boolean
+        get() = prefs?.getBoolean("resampleOurs", false) ?: false
+        set(v) { prefs?.edit()?.apply { if (v) putBoolean("resampleOurs", true) else remove("resampleOurs") }?.apply(); changed() }
+    /** the launcher: this start's Config.wtf took the ask */
+    fun resampleTaken(ask: GameConfigWtf.Resample) {
+        prefs?.edit()?.apply {
+            remove("resampleAsk")
+            if (ask == GameConfigWtf.Resample.FSR) putBoolean("resampleOurs", true) else remove("resampleOurs")
+        }?.apply()
+        changed()
+    }
+    var lowMemGraphicsStored: Boolean?
+        get() = prefs?.takeIf { it.contains("lowMemGraphics") }?.getBoolean("lowMemGraphics", false)
+        set(v) { prefs?.edit()?.apply { if (v == null) remove("lowMemGraphics") else putBoolean("lowMemGraphics", v) }?.apply(); changed() }
 
     /** the last game start's driver line (the launcher's watch writes it; the report reads it when no game started in this run) */
     var graphicsDriverRan: String?

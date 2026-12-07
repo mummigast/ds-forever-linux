@@ -62,6 +62,8 @@ object PerformancePictures {
                 PerformanceTileModel.MEM -> memory(c, w, s.mapFull, ready)
                 PerformanceTileModel.INDOOR -> indoor(c, w, s.indoorOn, if (s.total > 0) s.ready / s.total.toFloat() else 0f, t)
                 PerformanceTileModel.STREAM -> stream(c, w)
+                PerformanceTileModel.SG -> smartGauge(c, w, s.sg?.doc, s.sg?.modeOn == true)
+                PerformanceTileModel.SLEEP -> sleep(c, w, s.sleep != LidSleep.Level.OFF)
             }
         }
         c.restoreToCount(save)
@@ -358,9 +360,79 @@ object PerformancePictures {
         c.drawText("${Math.round(done * 100)}%", ringX, H / 2f + 6f, p)
     }
 
+    // ---------------------------------------------------------------- Smart Graphics
+
+    /**
+     * Smart Graphics: a speed dial from 0 to 120 fps - the green arc up to the FPS target, the needle at the game's frame rate (the
+     * target's own place with no reading), and under it the render scale's bar with the lowest render marked. Off: the dial grey
+     */
+    private fun smartGauge(c: Canvas, w: Float, d: SmartGraphicsMenu.Doc?, on: Boolean) {
+        // fix/fsg-six-steps: [on] the switch as shown (a press at once, else the add-on's own state)
+        val cx = w / 2f
+        val cy = 70f
+        val rad = 46f
+        val box = RectF(cx - rad, cy - rad, cx + rad, cy + rad)
+        val target = (d?.target ?: 60).coerceIn(0, 120)
+        val fps = (d?.fps ?: target).coerceIn(0, 120)
+        pS.strokeWidth = 9f
+        pS.color = Color.rgb(46, 46, 50)
+        c.drawArc(box, 180f, 180f, false, pS)
+        pS.color = if (on) Theme.ok else Color.rgb(110, 110, 110)
+        c.drawArc(box, 180f, 180f * target / 120f, false, pS)
+        // the ticks every 20 fps
+        pS.strokeWidth = 2f
+        pS.color = Color.argb(160, 230, 220, 200)
+        for (i in 0..6) {
+            val a = Math.toRadians(180.0 + 30.0 * i)
+            val x0 = cx + (rad - 12f) * kotlin.math.cos(a).toFloat(); val y0 = cy + (rad - 12f) * kotlin.math.sin(a).toFloat()
+            val x1 = cx + (rad - 6f) * kotlin.math.cos(a).toFloat(); val y1 = cy + (rad - 6f) * kotlin.math.sin(a).toFloat()
+            c.drawLine(x0, y0, x1, y1, pS)
+        }
+        // the needle
+        val na = Math.toRadians(180.0 + 180.0 * fps / 120.0)
+        pS.strokeWidth = 3.4f
+        pS.color = Theme.gold
+        c.drawLine(cx, cy, cx + (rad - 10f) * kotlin.math.cos(na).toFloat(), cy + (rad - 10f) * kotlin.math.sin(na).toFloat(), pS)
+        pF.color = Theme.gold
+        c.drawCircle(cx, cy, 5f, pF)
+        // the render scale bar: the floor marked, the scale now filled
+        val bar = RectF(cx - rad - 20f, cy + 14f, cx + rad + 20f, cy + 24f)
+        pF.color = Color.rgb(40, 40, 44); c.drawRoundRect(bar, 4f, 4f, pF)
+        val scale = ((d?.scale ?: 100).coerceIn(0, 100)) / 100f
+        pF.color = withAlpha(Theme.gold, if (on) 0.75f else 0.35f)
+        c.drawRoundRect(RectF(bar.left, bar.top, bar.left + bar.width() * scale, bar.bottom), 4f, 4f, pF)
+        val fl = ((d?.floor ?: 75).coerceIn(0, 100)) / 100f
+        pS.strokeWidth = 2.4f; pS.color = HOT
+        c.drawLine(bar.left + bar.width() * fl, bar.top - 4f, bar.left + bar.width() * fl, bar.bottom + 4f, pS)
+    }
+
     // ---------------------------------------------------------------- Stream settings
 
     /** the PC's screen (left) sending the game to the handheld's two screens (right), the signal's three arcs between, in the accent */
+    // ---------------------------------------------------------------- Sleep (2026-12-05)
+
+    /** the handheld closed under a crescent moon; [on] = Sleep watches the lid (the moon gold, a cool thermometer beside it) */
+    private fun sleep(c: Canvas, w: Float, on: Boolean) {
+        val cx = w / 2f
+        // the closed clamshell: the lid over the base, seen from the side
+        val dw = min(w * 0.46f, 120f)
+        val base = RectF(cx - dw / 2f, 70f, cx + dw / 2f, 82f)
+        val lid = RectF(base.left + 2f, base.top - 9f, base.right - 2f, base.top)
+        pF.color = Color.rgb(34, 34, 40); c.drawRoundRect(base, 5f, 5f, pF)
+        pF.color = Color.rgb(48, 48, 56); c.drawRoundRect(lid, 4f, 4f, pF)
+        pF.color = Color.rgb(20, 20, 24); c.drawRect(lid.left + 6f, lid.bottom - 1.5f, lid.right - 6f, lid.bottom + 0.5f, pF)
+        // the moon: a crescent (a disc, the sky's colour cut out of it)
+        val mc = if (on) Theme.gold else Color.rgb(120, 120, 120)
+        val mx = cx + dw * 0.18f; val my = 34f; val mr = 15f
+        pF.color = mc; c.drawCircle(mx, my, mr, pF)
+        pF.color = Color.rgb(36, 50, 62); c.drawCircle(mx + 7f, my - 5f, mr * 0.86f, pF)
+        // the stars
+        pF.color = withAlpha(mc, 0.8f)
+        for ((sx, sy) in listOf(cx - dw * 0.4f to 22f, cx - dw * 0.15f to 40f, cx + dw * 0.5f to 18f)) c.drawCircle(sx, sy, 2f, pF)
+        // cooler: the thermometer at the base's left, green while Sleep is on
+        thermometer(c, base.left - 16f, 66f, 30f, if (on) Theme.ok else HOT, 1f)
+    }
+
     private fun stream(c: Canvas, w: Float) {
         // the PC: a screen with the game's sky and ground, on its stand
         val pc = RectF(14f, 16f, 14f + w * 0.38f, 74f)

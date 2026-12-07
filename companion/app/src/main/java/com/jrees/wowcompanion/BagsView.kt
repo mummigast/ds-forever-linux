@@ -154,6 +154,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
     init {
         ThemeLive.bg(this, Tok.INK)
         setWillNotDraw(false)
+        state.predict.log = { android.util.Log.i("WCBAGS", it) }     // bags-cur1: one line per cursor mismatch (guess against game)
         column.orientation = LinearLayout.VERTICAL
         super.addView(column, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -290,6 +291,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             const val DE_GAP = 10f
             const val DE_GOT_MS = 6000L  // bags-de1: the strip of what the loot gave shows this long
             const val WIDE_TIP_MAX = 680f  // the 16:9 layout: the tooltip's width at most in its own column
+            const val WIDE_TIP_MIN = 260f  // the 16:9 layout: a column narrower than this puts the tooltip beside the cursor instead
             /** the Y menu's rows: the add-on's names -> their words, and a finger's tap (bmvq 19 / 20 / 21; Compare by its prefix) */
             val MENU_WORDS = linkedMapOf("split" to "Split Stack", "bind" to "Bind to a Button", "compare" to "Compare", "destroy" to "Destroy")
             val MENU_TAP = mapOf("split" to 19, "bind" to 20, "compare" to COMPARE_TAP, "destroy" to 21)
@@ -487,15 +489,16 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
          */
         private fun place(cur: RectF, cmpScale: Float = 1f): Triple<Float, Float, Float> {
             // the 16:9 layout: the tooltip's own column right of the grid's page, the compare beside it there
+            // (the 1549 crash: a column too narrow for its own tooltip column gave a negative width: then beside the cursor instead)
             val wl = wideLeft()
             if (wl > 0f) {
                 val x0 = wl + 30f
                 val room = width - 24f - x0
                 val tw = minOf(WIDE_TIP_MAX, (room - 12f) / (1f + cmpScale))
-                return Triple(x0, tw, x0 + tw + 12f)
+                if (tw >= WIDE_TIP_MIN) return Triple(x0, tw, x0 + tw + 12f)
             }
             val half = width / 2f
-            val tw = (half - 30f) * 0.9f
+            val tw = maxOf(1f, (half - 30f) * 0.9f)
             val cw = tw * cmpScale
             val gap = 18f
             val right = cur.right + gap; val left = cur.left - gap - tw
@@ -624,7 +627,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             // (held, warm), and the stand-in (the item's own name and type) only when nothing ever came for it (BagsCursor.TipMemory)
             val live = st.ctl?.optJSONObject("tip")?.takeIf { st.ctlOn }
             val shown = st.tips.pick(key, it.optInt("count", 1), live, name, q, clock()) { fallbackTip(key, it) }
-            if (shown.held) postInvalidateDelayed(HOLD_REDRAW_MS)       // the hold ends by itself: draw again
+            if (shown.held) redrawIn(HOLD_REDRAW_MS)       // the hold ends by itself: draw again
             val (acts, what) = actions(it, bag, slot)
             card(c, cur, shown.name, shown.quality, shown.tip, changesOf(shown.tip, it), acts, what, top, bottom)
             return true
@@ -841,7 +844,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             val key = "bag $bag $slot ${item.optInt("id")}"
             val live = st.ctl?.optJSONObject("tip")?.takeIf { st.ctlOn }
             val shown = st.tips.pick(key, item.optInt("count", 1), live, name, q, clock()) { fallbackTip(key, item) }
-            if (shown.held) postInvalidateDelayed(HOLD_REDRAW_MS)
+            if (shown.held) redrawIn(HOLD_REDRAW_MS)
             val extra: List<UiKit.TipLine> = when (m) {
                 "equipping" -> listOf(UiKit.TipLine("Equipping\u2026", Theme.dim))
                 "bindask" -> listOf(UiKit.TipLine("The game asks: bind it to you?"), UiKit.TipLine("A yes, B no (the game's own question)", Theme.dim))
@@ -1234,7 +1237,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             val barR = RectF(inner.left + 16f, bt + 111f / 2f - 15f, aR.left - 28f, bt + 111f / 2f + 15f)
             castBar?.let { p ->
                 val next = p(c, barR, android.os.SystemClock.elapsedRealtime())
-                if (next == 0L) postInvalidateOnAnimation() else if (next < Long.MAX_VALUE) postInvalidateDelayed(next)
+                if (next == 0L) postInvalidateOnAnimation() else if (next < Long.MAX_VALUE) redrawIn(next)
             }
             // the cursor's item: the Bags tooltip card beside it (its full tooltip, its stat changes at the foot)
             if (cur != null && curE != null && !asking) deTooltip(c, cur, curE.optInt("b", -1), curE.optInt("s", -1), inner.top + 8f, strip.top - 8f)
@@ -1340,7 +1343,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             val key = "bag $bag $slot ${it.optInt("id")}"
             val live = st.ctl?.optJSONObject("tip")?.takeIf { st.ctlOn }
             val shown = st.tips.pick(key, it.optInt("count", 1), live, name, q, clock()) { fallbackTip(key, it) }
-            if (shown.held) postInvalidateDelayed(HOLD_REDRAW_MS)
+            if (shown.held) redrawIn(HOLD_REDRAW_MS)
             card(c, cur, shown.name, shown.quality, shown.tip, changesOf(shown.tip, it), emptyList(), emptyList(), top, bottom)
             stickWanted(cut != null)
         }
@@ -1418,7 +1421,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             val q = if (it.has("quality")) it.optInt("quality") else 1
             val live = st.ctl?.optJSONObject("tip")?.takeIf { st.ctlOn }
             val shown = st.tips.pick(key, it.optInt("count", 1), live, name, q, clock()) { fallbackTip(key, it) }
-            if (shown.held) postInvalidateDelayed(HOLD_REDRAW_MS)
+            if (shown.held) redrawIn(HOLD_REDRAW_MS)
             val lines = shown.tip.optJSONArray("lines")
             val first = lines?.optJSONObject(0)
             val body = TipStack.lines(lines, first != null && first.optString("t") == shown.name)
@@ -1716,9 +1719,9 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
         if (state.lootOver) return                 // bags-open1: these presses are the loot window's over the room
         // (b) THE CURSOR AT ONCE (tracking's yes 2026-10-22: PadInput read only, reconciled by seq with the game's cursor, the game
         // still gets every press): the D-pad moves the app's copy by the add-on's own rules (BagsCursor), in the order pressed
-        if (down && state.drag == null && state.predict.press(k, android.os.SystemClock.uptimeMillis())) {
-            state.follow(); grid.invalidate(); ctlLayer.invalidate()
-            removeCallbacks(staleTick); postDelayed(staleTick, BagsCursor.STALE_MS + 20L)
+        if (down && state.drag == null) {
+            if (state.predict.press(k, android.os.SystemClock.uptimeMillis())) { state.follow(); grid.invalidate(); ctlLayer.invalidate() }
+            if (k in BagsCursor.DPAD) armStale()        // bags-cur1: a press not guessed waits for its answer too
         }
         if (ctlLayer.comparePad(k, down)) return          // bags-act1: the compare sheet's D-pad scrolls it (the add-on ignores it there)
         ctlLayer.padKey(k, down)
@@ -1726,6 +1729,13 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
     /** no answer from the game: its own cursor shows again */
     private val staleTick = Runnable {
         if (state.predict.expire(android.os.SystemClock.uptimeMillis())) { state.follow(); grid.invalidate(); ctlLayer.invalidate() }
+        else armStale()                     // bags-cur1: an answer moved the wait on; checked again when it runs out
+    }
+    /** bags-cur1: the stale check at the predictor's own time (its wait follows the measured answer delay) */
+    private fun armStale() {
+        removeCallbacks(staleTick)
+        val ms = state.predict.staleIn(android.os.SystemClock.uptimeMillis())
+        if (ms >= 0) postDelayed(staleTick, ms + 20L)
     }
 
     // ------------------------------------------------------------------ the search keyboard
@@ -2203,11 +2213,14 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             if (it.optInt("id") != p[3].toIntOrNull()) return
             tips.offer(t, k, it.optInt("count", 1))
         }
-        /** the game's bags.ctl to the copy: its seq, its cursor, the open bags in order, something in the hand */
+        /**
+         * the game's bags.ctl to the copy: its MOVE counter mv (bags-cur1: +1 only on a D-pad move; an add-on before bags-cur1 has
+         * none and its seq stands in), its cursor, the open bags in order, something in the hand
+         */
         fun feed(now: Long) {
             val c = ctl
             val grid = ctlOn && c?.optString("mode") == "grid" && !onBar && !equipping
-            predict.game(grid, c?.optInt("seq", -1) ?: -1, at(c?.optJSONObject("cur")),
+            predict.game(grid, c?.let { it.optInt("mv", it.optInt("seq", -1)) } ?: -1, at(c?.optJSONObject("cur")),
                 bags.filter { !shut(it.id) }.map { BagsCursor.Bag(it.id, it.slots) }, c?.has("pick") == true && !c.isNull("pick"), now)
         }
         fun ctlPick(): Pair<Int, Int>? = if (ctlOn) at(ctl?.optJSONObject("pick")) else null
@@ -2558,7 +2571,7 @@ class BagsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             fonts()
             tiles.clear()
             // r20: a cooldown counting on a slot: the seconds move (a redraw a few times a second while any runs; nothing ticks otherwise)
-            if (ItemCd.anyRunning()) postInvalidateDelayed(250L)
+            if (ItemCd.anyRunning()) redrawIn(250L)
             val cur = st.ctlCur(); val pick = st.ctlPick()
             val inHand = st.ctlEq()?.let { it.optInt("bag", -1) to it.optInt("slot", -1) }     // a bag being equipped
             var curBox: RectF? = null

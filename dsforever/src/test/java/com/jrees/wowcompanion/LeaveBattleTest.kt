@@ -24,8 +24,8 @@ class LeaveBattleTest {
         assertEquals(HomePauseModel.Kind.GAME, s.kind)
     }
 
-    @Test fun itsTapIsPauseColumn11() {
-        assertEquals(11, HomePauseModel.col("leavebg"))
+    @Test fun itsTapIsPauseColumn12() {
+        assertEquals(12, HomePauseModel.col("leavebg"))     // THE 1.0.47 MERGE: upstream took 11 (wininfo)
         assertEquals(10, HomePauseModel.col("menu"))       // the old columns did not move
         assertEquals(1, HomePauseModel.col("pvp"))
     }

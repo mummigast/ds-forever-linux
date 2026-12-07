@@ -19,7 +19,32 @@ local WC = _G.WowCompanion
 -- over five frames (WC.heartbeatStaged), the same document; with two fixes of ours: a snapshot sent mid-chain (WC.fullSeq moved) makes
 -- the last stage send nothing (the app already has a fresher bar / equipment, and lastBar / lastEquip keep the newer values), and a
 -- fight that starts mid-chain stops it at the next stage (WC.heartOwed: the owed heartbeat goes out at PLAYER_REGEN_ENABLED, as core2's).
-local COREV = "core3"
+-- core4 (test build 1550, the user: "I dont see the buffs in my party bar?"): core3's chain never called WC.snapshot("heartbeat"), so
+-- every add-on that RIDES the heartbeat (hooksecurefunc(WC, "snapshot") with reason "heartbeat": Auras, Character, Quests, Chat, Hub,
+-- Calendar, Social, Professions, PvP, Group Finder, Interact, Dialogs, ActionBar's state wrap) lost its 15 s resend from core3 on. Home's
+-- buffs (HomeAuras: 40 s without a document = not live) went blank 40 s after the last aura change. Now a SIXTH stage, its own frame,
+-- calls WC.snapshot("heartbeat") with WC.hbRiding set: Core's own body returns at once (the chain already sent the document) and every
+-- rider runs as before core3. It runs even when stage 5 sent nothing (a fresher full went out mid-chain); never in a fight.
+-- core5 (issue 657, the user: "I want a REALLY hard look at stutters in general"; going into and out of a fight stuttered while the bottom
+-- screen's band grew / shrank): the router called WC.snapshot directly on the fight's edges, on every UPDATE_BINDINGS (our own router's
+-- 10-20 override bindings at each edge fire it too) and on the bar's events, and WC.snapshot always collects and encodes the action bar
+-- (20-24 ms on the Thor) before its duplicate check, then the whole document (82-97 ms) when the bar changed - which it always does at a
+-- fight's edge (the bar carries InCombatLockdown). Now:
+--   (a) PLAYER_REGEN_DISABLED builds NO snapshot (ActionBar's WC.stateEdge state document tells the app the fight began, the frame after);
+--   (b) PLAYER_REGEN_ENABLED: the owed heartbeat (core2) or the fight-end snapshot goes out EDGE_QUIET later, collected over frames
+--       (one collect per frame, as core3's heartbeat), so neither lands in the edge frame nor while the app's band moves;
+--   (c) ACTIONBAR_SLOT_CHANGED / ACTIONBAR_PAGE_CHANGED / UPDATE_BINDINGS / BAG_UPDATE_DELAYED go through ONE coalesced snapshot
+--       (WC.snapshotLater: at most one per SNAP_WINDOW, the trailing edge kept), first checked against a cheap signature of the bar
+--       (every action slot's kind / id / icon, the twelve ACTIONBUTTON keys, the page: plain getters, no encode) - an unchanged
+--       signature (our own override bindings never change it: GetBindingKey without the override flag) costs no collect at all;
+--   (d) ACTIONBAR_UPDATE_USABLE / ACTIONBAR_UPDATE_STATE / GET_ITEM_INFO_RECEIVED are no longer Core's: ActionBar's state document
+--       (hudS, its own 0.5 s window) carries usable / state / range, Bags its own bag document (it owns GET_ITEM_INFO_RECEIVED), and the
+--       app reads the legacy `slots` only when no `hud` came (CastView). A late-loading worn item's name heals on the 15 s heartbeat.
+-- Read only, as before: nothing of the game is written (no binding, CVar, macro).
+-- core6 (int/1577: core5 + fix/addon-frame-budget's fb1): the coalesced chain (WC.snapshotLater, the fight's end) encodes once
+-- (WC.sendFull, the bags take stage 2's equipment) and its riders go through Sink.lua's queue (WC.runRiders(reason, true)): one rider
+-- per frame, each once; a fight that begins mid-drain holds them (the heartbeat owed, as a heartbeat's riders), a zone's keep draining.
+local COREV = "core6"
 function WC.onLoadingScreen(on)
     WC.send(WC.encode({ type = "load", on = on and true or false, v = COREV }))
     if on then WC.flush() else WC.push() end
@@ -33,51 +58,11 @@ local lastBar = nil
 
 -- Emit a full snapshot. Called on login, on any action-bar change, and on /wc.
 local lastEquip = nil
--- full1 (2026-11-20, perf3: a ~45 ms frame at each event "full" document, and twice at a fight's start). The document is SPLICED
--- from its parts' JSON: the hud was encoded three times per snapshot (collectActionBar's dedupe, the bar's dedupe, the emit) and the
--- bar twice; now each part once. Same fields, same values (the reader parses JSON, key order means nothing). WC.snapT: what each part
--- cost in ms, for the hitch watcher (perf4).
-local function jobj(fields)
-    local out = {}
-    for _, f in ipairs(fields) do
-        if f[2] ~= nil then out[#out + 1] = '"' .. f[1] .. '":' .. f[2] end
-    end
-    return "{" .. table.concat(out, ",") .. "}"
-end
-local function enc(v) if v == nil then return nil end return WC.encode(v) end
-WC.snapT = { n = 0 }
-local clockMs = debugprofilestop
-
--- perf eq1: the worn pieces' document, kept between full documents; dirty on what can change it (gear, durability, its warning,
--- an item's info arriving, the level, a weapon enchant via UNIT_INVENTORY_CHANGED), and at most EQ_MAX_AGE s old (timed text)
-local EQ = { json = nil, at = -1e9, dirty = true, MAX_AGE = 30 }
-local EQ_EVENTS = { "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED", "UPDATE_INVENTORY_DURABILITY", "UPDATE_INVENTORY_ALERTS",
-                    "PLAYER_LEVEL_UP", "UNIT_INVENTORY_CHANGED", "PLAYER_ENTERING_WORLD", "ITEM_DATA_LOAD_RESULT" }
-do
-    local f = CreateFrame("Frame")
-    for _, e in ipairs(EQ_EVENTS) do
-        if e ~= "UNIT_INVENTORY_CHANGED" or not pcall(f.RegisterUnitEvent, f, e, "player") then pcall(f.RegisterEvent, f, e) end
-    end
-    f:SetScript("OnEvent", function(_, e, unit)
-        if e == "UNIT_INVENTORY_CHANGED" and unit ~= "player" then return end
-        EQ.dirty = true
-    end)
-end
-
-function WC.snapshot(reason)
-    local T = WC.snapT
-    local t0 = clockMs()
-    WC._hudJsonNow = nil
+local function snapBody(reason)
+    if WC.hbRiding then return false end                             -- core4: the staged chain sent it; only the riders run (fb1: a zone's too)
+    if WC.evRiding ~= nil and reason == WC.evRiding then return false end   -- core5: the same for WC.snapshotLater's chain
     local bar = WC.collectActionBar()
-    local hudJson = WC._hudJsonNow
-    WC._hudJsonNow = nil
-    local json
-    if type(hudJson) == "string" and type(bar) == "table" and bar.hud ~= nil then
-        json = jobj({ { "combat", enc(bar.combat) }, { "hud", hudJson }, { "page", enc(bar.page) }, { "slots", enc(bar.slots) } })
-    else
-        json = WC.encode(bar)
-    end
-    local t1 = clockMs()
+    local json = WC.encode(bar)
     -- EQUIPMENT HAS ITS OWN KEY. The bags session found PLAYER_EQUIPMENT_CHANGED snapshots, and
     -- the GET_ITEM_INFO_RECEIVED that follows once a new item's info arrives, both being dropped
     -- as duplicates because the action bar had not changed. Only those two events pay for
@@ -101,39 +86,36 @@ function WC.snapshot(reason)
        and reason ~= "manual" and reason ~= "zone" and reason ~= "harvest"
        and reason ~= "heartbeat" and reason ~= "questlines" and reason ~= "turnin"
        and reason ~= "supertrack" and reason ~= "tracking" and reason ~= "waypoint" then
-        T.at, T.reason, T.sent, T.bar, T.eq = t1, reason, false, t1 - t0, clockMs() - t1
         return false
     end
     lastBar = json
-    local t2 = clockMs()
-    -- perf eq1 (2026-11-21, the hitch docs: "eq" ~6.5 ms in every full document): what is worn is collected again only after an
-    -- event that changes it (EQ_EVENTS below) or EQ_MAX_AGE s; otherwise the last encoded equipment rides along unchanged
-    if equipJson == nil and not EQ.dirty and EQ.json and (GetTime() - EQ.at) < EQ.MAX_AGE then equipJson = EQ.json end
-    if equipJson == nil then
-        equipped = equipped or WC.collectEquipped()
-        equipJson = equipped ~= nil and WC.encode(equipped) or nil
-    end
-    if equipJson ~= EQ.json or EQ.dirty then EQ.json, EQ.at, EQ.dirty = equipJson, GetTime(), false end
-    lastEquip = equipJson or WC.encode({})
-    local t3 = clockMs()
-    local player = enc(WC.collectPlayer())
-    local t4 = clockMs()
-    local map = enc(WC.collectMapSafe())
-    local t5 = clockMs()
-    -- beta B1a: the bags' own last document (Bags.lua keeps it current), not a second collect of every slot; before it exists, a collect
-    local bags = type(WC.bagsJsonNow) == "function" and WC.bagsJsonNow() or nil
-    if type(bags) ~= "string" then bags = enc(WC.collectBags()) end
-    local t6 = clockMs()
+    equipped = equipped or WC.collectEquipped()
+    lastEquip = equipJson or WC.encode(equipped or {})
     WC.fullSeq = (WC.fullSeq or 0) + 1                               -- core3: a staged heartbeat under way sends nothing after this
-    WC.send(jobj({ { "actionbar", json }, { "bags", bags }, { "equipped", equipJson }, { "map", map }, { "player", player },
-                   { "reason", enc(reason) }, { "type", '"full"' }, { "v", enc(WC.VERSION) } }))
-    WC.push()
-    local t7 = clockMs()
-    T.n = T.n + 1
-    T.at, T.reason, T.sent = t7, reason, true
-    T.bar, T.eq, T.player, T.map, T.bags, T.send = t1 - t0, t3 - t2, t4 - t3, t5 - t4, t6 - t5, t7 - t6
-    T.bytes = #json + #(map or "") + #(bags or "") + #(player or "")
+    WC.sendFull(reason, bar, json, WC.collectPlayer(), WC.collectMapSafe(), equipped, lastEquip)
     return true
+end
+-- fb1: the snapshot, then its riders (Sink.lua WC.runRiders: a heartbeat's and a zone's one per frame, the rest at once)
+function WC.snapshot(reason)
+    local evr = WC.evRiding ~= nil and reason == WC.evRiding         -- core6: WC.snapshotLater's chain (the fight's end too): queued riders
+    local r = snapBody(reason)
+    if WC.runRiders then WC.runRiders(reason, evr) end
+    return r
+end
+
+-- fb1 ENCODE ONCE: the "full" document spliced from the parts already encoded for the dedup keys (the bar, the equipment), the bags
+-- encoded with the equipment it carries spliced in too (WC.encodeWith, Safety.lua). Byte for byte what
+-- WC.emit({ type = "full", v, reason, actionbar, player, map, bags, equipped }) wrote (tools/test_frame_budget.py compares them);
+-- the bags take the equipment already collected (WC.collectBags(equipped)) instead of reading the 19 slots again.
+function WC.sendFull(reason, bar, barJson, player, map, equipped, equipJson, bags)
+    bags = bags or WC.collectBags(equipped)
+    local pre = { actionbar = barJson, equipped = equipJson }
+    if WC.encodeWith and type(bags) == "table" and equipJson and rawequal(bags.equipped, equipped) then
+        pre.bags = WC.encodeWith(bags, { equipped = equipJson })
+    end
+    local doc = { type = "full", v = WC.VERSION, reason = reason, actionbar = bar, player = player, map = map, bags = bags,
+                  equipped = equipped }
+    WC.emit(doc, WC.encodeWith and WC.encodeWith(doc, pre) or nil)
 end
 
 -- THE MAP NEVER STOPS THE BARS (test29: an error in the map's build - a key clash, Map.lua:1004 - threw out the whole "full"
@@ -153,44 +135,61 @@ end
 -- the newer document, and lastBar / lastEquip keep the newer values; (b) a fight that starts mid-chain stops it before the next stage
 -- (no collecting in a fight, core2's rule): WC.heartOwed, and the owed heartbeat goes out at PLAYER_REGEN_ENABLED. A second call
 -- while a chain runs is dropped; an error in a stage ends the chain (WC.hbErr keeps its first 200 characters for /dump).
-local hbBusy = false
--- Linux Streaming Edition: the beat as before the 1.0.43 merge (spread2): the snapshot on a frame of its own, its riders after it
-function WC.heartbeatSpread()
-    if type(WC.spread) == "function" then WC.spread("heartbeat", function() WC.snapshot("heartbeat") end)
-    else WC.snapshot("heartbeat") end
-end
-function WC.heartbeatStaged()
-    if hbBusy then return end
+-- fb1 (fix/addon-frame-budget): THE MAP CHANGE IN STAGES TOO. A new uiMap (the 0.1 s ticker below) sent the whole unsplit snapshot
+-- AND every rider in the ticker's own frame (150-300 ms, with no loading screen to hide it). It now runs this same chain with the
+-- reason "zone": the same document (reason "zone"), stage by stage, then its riders one per frame (Sink.lua WC.runRiders). Unlike the
+-- heartbeat a zone chain is NOT stopped by a fight (the zone snapshot was sent in a fight before too), and is never dropped: one asked
+-- while a chain runs is run after it (hbNext). While a zone chain runs the ticker sends no position (WC.zoneStaging): the app gets the
+-- new map's document before a position on it, as before. The stages encode once: the bar's and the equipment's JSON are the dedup keys
+-- and are spliced into the document (WC.sendFull); the bags take the equipment collected in stage 2 (no second read of the 19 slots).
+local hbBusy, hbNext = false, nil
+function WC.heartbeatStaged(reason)
+    reason = reason or "heartbeat"
+    if hbBusy then
+        if reason == "zone" then hbNext = "zone" end                 -- a heartbeat asked mid-chain is dropped (as before); a zone is not
+        return
+    end
     hbBusy = true
+    local zone = reason == "zone"
+    if zone then WC.zoneStaging = true end
     local st = {}
     local seq = WC.fullSeq or 0
     local stages = {
         function() st.bar = WC.collectActionBar(); st.barJson = WC.encode(st.bar) end,
-        function() st.equipped = WC.collectEquipped() end,
+        function() st.equipped = WC.collectEquipped(); st.equipJson = WC.encode(st.equipped or {}) end,
         function() st.player = WC.collectPlayer(); st.map = WC.collectMapSafe() end,
-        function() st.bags = WC.collectBags() end,
+        function() st.bags = WC.collectBags(st.equipped) end,
         function()
-            if (WC.fullSeq or 0) ~= seq then return end              -- (a) a fresher full document went out mid-chain
+            if (WC.fullSeq or 0) ~= seq and not zone then return end -- (a) a fresher full document went out mid-chain
             lastBar = st.barJson
-            lastEquip = WC.encode(st.equipped or {})
+            lastEquip = st.equipJson
             WC.fullSeq = (WC.fullSeq or 0) + 1
-            WC.emit({ type = "full", v = WC.VERSION, reason = "heartbeat", actionbar = st.bar, player = st.player,
-                map = st.map, bags = st.bags, equipped = st.equipped })
+            WC.zoneStaging = false
+            WC.sendFull(reason, st.bar, st.barJson, st.player, st.map, st.equipped, st.equipJson, st.bags)
+        end,
+        function()                                                   -- core4: the riders, from their own frame (fb1: one per frame)
+            WC.hbRiding = true
+            local ok, err = pcall(WC.snapshot, reason)
+            WC.hbRiding = false
+            if not ok then error(err, 0) end
         end,
     }
     local i = 0
     local function nextStage()
         i = i + 1
         local icl = _G.InCombatLockdown
-        if type(icl) == "function" and icl() then                    -- (b) a fight began: owed, collected after it
+        if not zone and type(icl) == "function" and icl() then      -- (b) a fight began: owed, collected after it
             WC.heartOwed = true
             hbBusy = false
+            if hbNext then local r = hbNext; hbNext = nil; WC.heartbeatStaged(r) end
             return
         end
         local ok, err = pcall(stages[i])
         if not ok then WC.hbErr = tostring(err):sub(1, 200) end
         if ok and i < #stages then C_Timer.After(0, nextStage); return end
         hbBusy = false
+        if zone then WC.zoneStaging = false end
+        if hbNext then local r = hbNext; hbNext = nil; WC.heartbeatStaged(r) end
     end
     C_Timer.After(0, nextStage)
 end
@@ -209,20 +208,121 @@ function WC.snapshotSoon(reason)
     end)
 end
 
--- spread1 (2026-11-20, the combat-start stutter): a game event's snapshot is no longer taken INSIDE the event. A fight's start fired
--- PLAYER_REGEN_DISABLED + a burst of ACTIONBAR_UPDATE_* in one frame, each a collectActionBar + encode, and then the full document
--- (bar + player + map + bags) on top: most of perf1's ~110 ms frame. Now every event of a frame shares ONE snapshot on a later
--- frame through WC.spread (one heavy job per frame). The equipment reasons win (they also collect what is worn); otherwise the
--- first reason of the burst is kept. Direct calls (heartbeat, harvest, hud, /wc) are unchanged.
-local EQUIP_REASON = { PLAYER_EQUIPMENT_CHANGED = true, GET_ITEM_INFO_RECEIVED = true }
-local evReason = nil
-function WC.snapshotEvent(event)
-    if evReason == nil or (EQUIP_REASON[event] and not EQUIP_REASON[evReason]) then evReason = event end
-    if type(WC.spread) ~= "function" then local r = evReason; evReason = nil; return WC.snapshot(r) end
-    WC.spread("coreSnap", function()
-        local r = evReason; evReason = nil
-        if r then WC.snapshot(r) end
-    end)
+-- core5 THE BAR'S EVENTS AND THE FIGHT'S EDGES, COALESCED AND STAGED (see COREV).
+local SNAP_WINDOW = 1.0         -- at most one coalesced snapshot a second (the first of a quiet spell goes the next frame)
+local EDGE_QUIET = 0.35         -- nothing collected for this long after a fight's edge (the edge frame and the app's band motion)
+local SIG_SLOTS = 180           -- every action slot the bar documents can show (the gamepad pages' storage too)
+WC.SNAP_WINDOW, WC.EDGE_QUIET = SNAP_WINDOW, EDGE_QUIET
+local function nowT()
+    local ok, t = pcall(GetTime)
+    return ok and type(t) == "number" and t or 0
+end
+local function sigPart(v)
+    local tv = type(v)
+    if tv == "nil" then return "" end
+    if (tv == "number" or tv == "string" or tv == "boolean") and WC.isPlain(v) then return tostring(v) end
+    return "?"
+end
+-- the bar's cheap signature: what the documented bar is built from, read with plain getters (no tables, no encode). Equal = the bar
+-- document would be the same as far as these events can change it.
+function WC.barSig()
+    local t = {}
+    local gi, gt, gk = _G.GetActionInfo, _G.GetActionTexture, _G.GetBindingKey
+    for i = 1, SIG_SLOTS do
+        local ok, kind, id = pcall(gi, i)
+        local okT, tex = pcall(gt, i)
+        t[i] = (ok and (sigPart(kind) .. ":" .. sigPart(id)) or "x") .. ":" .. (okT and sigPart(tex) or "x")
+    end
+    for i = 1, 12 do
+        local ok, k = pcall(gk, "ACTIONBUTTON" .. i)
+        t[SIG_SLOTS + i] = ok and sigPart(k) or "x"
+    end
+    local okP, pg = pcall(_G.GetActionBarPage)
+    t[SIG_SLOTS + 13] = okP and sigPart(pg) or "x"
+    WC.barSigs = (WC.barSigs or 0) + 1
+    return table.concat(t, "|")
+end
+
+-- one coalesced snapshot, collected one piece per frame (bar + the duplicate check / equipment / player + map / bags / emit / riders)
+local later = { reason = nil, fightEnd = false, armed = false, at = -1e9, sig = nil, busy = false }
+local edgeAt = -1e9
+WC.evChains = 0
+local runLater
+local function arm()
+    if later.armed or later.busy then return end
+    local t = nowT()
+    local due = math.max(later.at + SNAP_WINDOW, edgeAt + EDGE_QUIET, t)
+    later.armed = true
+    C_Timer.After(due - t, runLater)
+end
+local function evChain(reason)
+    later.busy = true
+    WC.evChains = WC.evChains + 1
+    local st, seq = {}, WC.fullSeq or 0
+    local i = 0
+    local stages
+    stages = {
+        function()
+            st.bar = WC.collectActionBar(); st.barJson = WC.encode(st.bar)
+            if st.barJson == lastBar then i = #stages - 1 end           -- the same bar: no document, only the riders (as before)
+        end,
+        function() st.equipped = WC.collectEquipped(); st.equipJson = WC.encode(st.equipped or {}) end,
+        function() st.player = WC.collectPlayer(); st.map = WC.collectMapSafe() end,
+        function() st.bags = WC.collectBags(st.equipped) end,           -- core6: the equipment collected above (fb1)
+        function()
+            if (WC.fullSeq or 0) ~= seq then return end                  -- a fresher full document went out meanwhile (core3's rule)
+            lastBar = st.barJson
+            lastEquip = st.equipJson
+            WC.fullSeq = (WC.fullSeq or 0) + 1
+            WC.sendFull(reason, st.bar, st.barJson, st.player, st.map, st.equipped, st.equipJson, st.bags)   -- core6: encode once (fb1)
+        end,
+        function()                                                       -- the riders (Sink.lua), queued: one per frame (core6), once
+            WC.evRiding = reason
+            local ok, err = pcall(WC.snapshot, reason)
+            WC.evRiding = nil
+            if not ok then error(err, 0) end
+        end,
+    }
+    local function nextStage()
+        i = i + 1
+        local ok, err = pcall(stages[i])
+        if not ok then WC.evErr = tostring(err):sub(1, 200) end
+        if ok and i < #stages then C_Timer.After(0, nextStage); return end
+        later.busy = false
+        if later.reason then arm() end                                  -- what came in meanwhile: its own run (the window kept)
+    end
+    C_Timer.After(0, nextStage)
+end
+runLater = function()
+    later.armed = false
+    if later.busy then return end
+    local t = nowT()
+    if t < edgeAt + EDGE_QUIET - 1e-6 or t < later.at + SNAP_WINDOW - 1e-6 then arm(); return end
+    local reason, fightEnd = later.reason, later.fightEnd
+    later.reason, later.fightEnd = nil, false
+    if not reason then return end
+    local okS, sig = pcall(WC.barSig)
+    if not okS then sig = nil end
+    if not fightEnd and sig ~= nil and sig == later.sig then return end  -- nothing the bar shows changed: no collect at all
+    later.sig = sig
+    later.at = t
+    evChain(fightEnd and "PLAYER_REGEN_ENABLED" or reason)
+end
+function WC.snapshotLater(reason)
+    later.reason = reason or "later"
+    arm()
+end
+-- the fight's edges: nothing collected in the edge frame; the start sends nothing (WC.stateEdge does), the end its snapshot later
+function WC.fightEdge(starting)
+    edgeAt = nowT()
+    if starting then return end
+    if WC.heartOwed then                                                 -- core2's owed heartbeat, EDGE_QUIET later (core3's stages)
+        WC.heartOwed = false
+        C_Timer.After(EDGE_QUIET, function() WC.heartbeatStaged() end)
+        return
+    end
+    later.fightEnd = true
+    WC.snapshotLater("PLAYER_REGEN_ENABLED")
 end
 
 local f = CreateFrame("Frame")
@@ -254,9 +354,10 @@ local function start()
             lastMapID = pos.mapID
             lastKey = ""
             WC.trailMap(pos.mapID)
-            WC.snapshot("zone")
+            WC.heartbeatStaged("zone")                                -- fb1: in stages, its riders one per frame (see WC.heartbeatStaged)
             return
         end
+        if WC.zoneStaging then lastKey = ""; return end               -- fb1: the new map's document first
         -- indoors is in the key: stepping through a doorway changes nothing about x/y but it
         -- does change how the map should be framed, and without it that emit is deduped away.
         -- the soft-interact target too (Map.lua collectSoft): a new node in front of the player,
@@ -316,11 +417,7 @@ local function start()
             return
         end
         WC.heartOwed = false
-        -- Linux Streaming Edition (1.0.43 merge fix, 2026-11-30): the beat stays WC.snapshot("heartbeat") on a frame of its own (spread2),
-        -- NOT core3's WC.heartbeatStaged: that one never calls WC.snapshot, so the ~18 add-ons' heartbeat riders (WC.onSnapshot /
-        -- hooksecurefunc on WC.snapshot: Social, Quests' pins + areas, Character, Dialogs, Interact, ActionBar state...) never ran.
-        -- Our snapshot is already cheap (eq1 equipment cache, B1a bags document): ~45-50 ms measured, riders one per frame after it
-        WC.heartbeatSpread()
+        WC.heartbeatStaged()                                         -- core3: in stages, one per frame (see WC.heartbeatStaged)
     end)
 
     -- Chat: buffered, not per-message. The General channel alone can produce several lines a
@@ -342,6 +439,7 @@ end
 -- exists by now); the router pays one table lookup per event, nothing more.
 local CHAT_EVENT = {}
 for _, e in ipairs(WC.CHAT_EVENTS or {}) do CHAT_EVENT[e] = true end
+local LATER_EVENT = { ACTIONBAR_SLOT_CHANGED = true, ACTIONBAR_PAGE_CHANGED = true, UPDATE_BINDINGS = true, BAG_UPDATE_DELAYED = true }
 
 f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
     if event == "PLAYER_LOGIN" or event == "PLAYER_ENTERING_WORLD" then
@@ -356,9 +454,13 @@ f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5, a6, a7, a8, a9, a1
     elseif event == "LOADING_SCREEN_ENABLED" or event == "LOADING_SCREEN_DISABLED" then
         pcall(WC.onLoadingScreen, event == "LOADING_SCREEN_ENABLED")             -- core1: never a snapshot (see the top)
     elseif started then
-        -- core2: the heartbeat a fight held back goes out as the fight ends
-        if event == "PLAYER_REGEN_ENABLED" and WC.heartOwed then WC.heartOwed = false; WC.heartbeatSpread(); return end
-        WC.snapshotEvent(event)                                      -- fork: an event's snapshot on a frame of its own (WC.spread)
+        -- core5: the fight's edges build nothing in their frame (core2's owed heartbeat goes out after the end, in stages)
+        if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+            WC.fightEdge(event == "PLAYER_REGEN_DISABLED")
+            return
+        end
+        if LATER_EVENT[event] then WC.snapshotLater(event); return end    -- core5: coalesced, checked by the bar's signature first
+        WC.snapshot(event)                                                -- PLAYER_EQUIPMENT_CHANGED (rare; it collects the equipment)
     end
 end)
 
@@ -366,9 +468,8 @@ end)
 -- is detectable instead of silently never firing. Report the misses rather than guessing.
 local WANT = {
     "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD",
-    "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED",
-    "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED",
-    "ACTIONBAR_UPDATE_USABLE", "ACTIONBAR_UPDATE_STATE",
+    "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",                            -- core5: not GET_ITEM_INFO_RECEIVED (see COREV)
+    "ACTIONBAR_SLOT_CHANGED", "ACTIONBAR_PAGE_CHANGED",                          -- core5: not ACTIONBAR_UPDATE_USABLE / _STATE
     "UPDATE_BINDINGS", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED",                         -- core1 (a build without them: in missingEvents)
 }

@@ -793,8 +793,7 @@ local function emit(force)
         local key = WC.encode(rec)
         if key ~= lastRec or force then
             lastRec = key
-            -- encode1: the key is the doc's JSON, sent as is (no second encode)
-            WC.send(WC.wrapJson and WC.wrapJson("profrec", nil, "p", key, nil) or WC.encode({ type = "profrec", p = rec }))
+            local fbOut = { type = "profrec", p = rec }; WC.send(WC.encodeWith and WC.encodeWith(fbOut, { p = key }) or WC.encode(fbOut))   -- fb1: the key spliced in
             wrote = true
         end
     end
@@ -802,8 +801,7 @@ local function emit(force)
     local key = WC.encode(prof)
     if key ~= lastProf or force then
         lastProf = key
-        -- encode1: the key is the doc's JSON, sent as is (no second encode)
-        WC.send(WC.wrapJson and WC.wrapJson("prof", nil, "p", key, nil) or WC.encode({ type = "prof", p = prof }))
+        local fbOut = { type = "prof", p = prof }; WC.send(WC.encodeWith and WC.encodeWith(fbOut, { p = key }) or WC.encode(fbOut))   -- fb1: the key spliced in
         wrote = true
     end
     return wrote
@@ -973,7 +971,7 @@ end
 -- its own, and it is how the app gets them back after it restarts.
 local RIDE = { heartbeat = true, login = true, zone = true, manual = true }
 if type(WC.snapshot) == "function" then
-    (WC.onSnapshot or function(_, fn) hooksecurefunc(WC, "snapshot", fn) end)("Professions1", function(reason)
+    pcall(WC.onSnapshot or function(_, fn) hooksecurefunc(WC, "snapshot", fn) end, "professions", function(reason)
         if RIDE[reason] then emit(true) end
     end)
 end

@@ -210,7 +210,7 @@ end
 -- "we need to make a way to basically edit the UI locations on the top screen from our UI menu"): the bar's place and size are the layout's (TapPad pad22 WC.lay.get("compass"): its top-centre at (dx, 4 + dy)
 -- 1080-line pixels from the screen's top-centre, scale s % of the frame: C.place); C.lay is the piece Hub's editor gathers. The target
 -- bar follows it until the target bar is moved itself (Hub uf23).
-WC.compass = { V = "cp44" }
+WC.compass = { V = "cp46" }
 do
     local C = WC.compass
     local PI = math.pi
@@ -417,6 +417,17 @@ do
         if psHold and psLoc then
             psW = C.world(PS.m, PS.x, PS.y)
             if psW then t.quest, C.qsrc, C.qid = psW, "polestar", num(PS.q) end  -- (an accept / go-to step: no quest, C.qid nil)
+        end
+        -- cp45 / cpin1 (Map.lua WC.cpin; the user, 2026-11-30: "Yes, add it"): DS Forever's custom pin, while the app says it is the
+        -- focus, is the compass's objective - its arrow and distance - over Polestar's goal and the focused quest (the player's own pick
+        -- of the moment; t.stq keeps the game's super-tracked spot for the engine reads). No quest: C.qid nil, as a Polestar go-to step
+        local CP = WC.cpin
+        if type(CP) == "table" and type(CP.get) == "function" then
+            local okP, pm, ppx, ppy = pcall(CP.get)
+            if okP and num(pm) and num(ppx) and num(ppy) then
+                local pw = C.world(pm, ppx, ppy)
+                if pw then t.quest, C.qsrc, C.qid = pw, "dspin", nil end
+            end
         end
         -- cp38 (the user, 2026-11-11: "Okay now I actually do have a polestar objective that is not in my bag and not telling me where to
         -- go"; the device's missing goal was not reproduced off-device): what the Polestar goal stood on, for the diag's psd -
@@ -1791,12 +1802,31 @@ do
         C.pa = o
         return o
     end
+    -- cp46 THE WAY BACK TO THE BODY (r1557; the user, 2026-12-02: "I want the path back to my body to show with the polestar pathing
+    -- except with red arrows instead of blue"): while the player is a ghost the app's GO is the corpse (MapView polestarGoal: Map.lua's
+    -- ghost, UnitIsGhost),
+    -- so the route read back is the corpse run's - the path marker's chevrons, the side arrow and the distance turn RED (C.PA.RED, the
+    -- app's CorpsePath.ARROW_RED); the gold dots stay. Back to the light blue once alive. Read only (UnitIsGhost, as Map.lua reads
+    -- it); nothing of the game's written.
+    C.PA.RED = { 1, 60 / 255, 45 / 255 }
+    function C.paRgb(red) return red and C.PA.RED or C.PA.RGB end
+    function C.paTint(o, red)
+        red = red and true or false
+        if o.red == red then return end
+        o.red = red
+        local R = C.paRgb(red)
+        for i = 1, #o.ln do o.ln[i]:SetColorTexture(R[1], R[2], R[3], 1) end
+        o.d:SetTextColor(R[1], R[2], R[3], 1)
+        o.a:SetVertexColor(R[1], R[2], R[3])
+    end
     function C.paVis(o, on)                                          -- (no new locals: show / hide come later)
         if on then if not o:IsShown() then o:Show() end elseif o:IsShown() then o:Hide() end
     end
     function C.paDraw(m, w)
         local f, u, S, PA = C.frame, C.u, C.SPEC, C.PA
         local o = C.paBuild()
+        local okG, ghost = pcall(UnitIsGhost, "player")
+        C.paTint(o, okG and ghost == true)                                 -- cp46: red on the way back to the body
         local cx, cy = m.x, -S.line
         local now = (type(GetTime) == "function" and GetTime()) or 0
         -- the drift's clock steps at most every TICK (a clock that went back: re-started)
@@ -2640,15 +2670,28 @@ do
     end
 
     -- ---------------------------------------------------------------- the record
-    local function hashOf(rec)
-        local parts = { tostring(rec.comb), tostring(rec.me and rec.me.lv), tostring(rec.me and rec.me.map) }
+    -- fb10 (fix/addon-frame-budget): the same values as the old string hash (combat, level, map; each mob's fields; the pulls),
+    -- compared one by one against a flat copy of the last record's (no strings built every scan). True = the same as last time.
+    local HV, HF = { n = 0, i = 0, same = true }, { "n", "ct", "lv", "c", "r", "cb", "om", "a", "b", "rk", "qi", "dd", "td", "sx",
+                                                   "cl", "br", "mk" }
+    local function hv(v)
+        local i = HV.i + 1
+        HV.i = i
+        if HV.same and (i > HV.n or HV[i] ~= v) then HV.same = false end
+        HV[i] = v
+    end
+    local function sameAsLast(rec)
+        HV.i, HV.same = 0, true
+        hv(rec.comb); hv(rec.me and rec.me.lv); hv(rec.me and rec.me.map)
         for _, m in ipairs(rec.m) do
-            parts[#parts + 1] = table.concat({ m.s, tostring(m.n), tostring(m.ct), tostring(m.lv), tostring(m.c), tostring(m.r),
-                tostring(m.cb), tostring(m.om), tostring(m.a), tostring(m.b), tostring(m.rk), tostring(m.qi), tostring(m.dd),
-                tostring(m.td), tostring(m.sx), tostring(m.cl), tostring(m.br), tostring(m.mk) }, ",")
+            hv("m"); hv(m.s)
+            for _, k in ipairs(HF) do hv(m[k]) end
         end
-        for _, p in ipairs(rec.pl or {}) do parts[#parts + 1] = "pl" .. p.s .. "," .. p.t end
-        return table.concat(parts, ";")
+        if rec.pl then for _, p in ipairs(rec.pl) do hv("pl"); hv(p.s); hv(p.t) end end
+        local same = HV.same and HV.i == HV.n
+        for j = HV.i + 1, HV.n do HV[j] = nil end
+        HV.n = HV.i
+        return same
     end
 
     function A.scan()
@@ -2687,9 +2730,9 @@ do
             if f then rec.me.f = math.floor(f * 1000 + 0.5) / 1000 end
         end
         if #A.pulls > 0 then rec.pl = A.pulls; A.pulls = {} end
-        local h = hashOf(rec)
-        if h ~= A.hash or not A.fullAt or t - A.fullAt >= A.FULL_S then
-            A.hash, A.fullAt = h, t
+        local same = sameAsLast(rec)
+        if not same or not A.hash or not A.fullAt or t - A.fullAt >= A.FULL_S then
+            A.hash, A.fullAt = true, t
             A.q = A.q + 1
             rec.q = A.q
             A.pending, A.pendingFull = rec, true

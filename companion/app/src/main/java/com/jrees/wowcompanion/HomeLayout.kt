@@ -97,6 +97,42 @@ data class HomeLayout(
      *  another tab's change made ("Fully separate": [withTab] keeps a following tab where it was) is not a pick: it folds back into
      *  following once it equals Out of combat's places again, as before. False with [partyTab] null; Reset Home to Classic clears it */
     val partyPicked: Boolean = false,
+    /**
+     * HOME MODULES (the owner's picks 2026-12-01, docs/HOME_MODULES_DESIGN.md: "+ / trash" in the top band's empty corners, every module
+     * but the map can go to the trash, new modules start Off Home and come from "+"): the NEW modules on this tab's page - each its dock
+     * and size ([Mod]); none = none on Home (a Classic record's text is unchanged: written only when there is one). Phase 1: the Buffs
+     * module and the damage meter (PR 627's, its dock now a [Mod]: [meter]). A tab's own, as the party list's dock
+     */
+    val mods: List<Mod> = emptyList(),
+    /** the chat taken off Home (the trash; "+" puts it back): the map takes the whole width and everything docked to the chat's column
+     *  moves to the map's ([HomeLayoutRules.shown]). A tab's own */
+    val chatOff: Boolean = false,
+    /** the party list taken off Home (the trash; "+" puts it back): no party module on this tab's page, in a group too. A tab's own */
+    val partyOff: Boolean = false,
+    /**
+     * HOME DOCKS (the user, 2026-12-03, after finding the Buffs module under Edit Home's "+": "I want it to be movable out of the map
+     * card, similar to the quest tracker"; the pick "Yes, one Buffs piece"): the small map's buff / debuff rows ARE the Buffs module now,
+     * and it starts ON THE MAP for everyone. On the map = no Buffs [Mod] in [mods] (so every saved record, a Classic one byte-identical,
+     * reads as on the map); dragged out = its [Mod] at a dock; taken to the trash = this flag (no [Mod], and the map draws no aura rows).
+     * Written only when true; an older build ignores it and shows the map's rows. A tab's own, as [chatOff]
+     */
+    val buffsOff: Boolean = false,
+    /**
+     * HOME DOCKS (the user, 2026-12-03: "I also want the quest tracker to have more flexibility to be able to move anywhere in the home
+     * widgets"; ONE S / M / L setting, the user's pick 2026-12-03 - S: the name and its next step, M: every objective, L: every objective
+     * in a bigger type): the quest card's size on this tab's page (Y on the card in Edit Home, the card's tap on Home S <-> M). null =
+     * never chosen: the old fold decides (QuestCardSize.homeSize - folded = S, full = M), so a record from before reads as it looked;
+     * written only once chosen ("csize"), so a Classic record's text is unchanged. A tab's own, as [card]
+     */
+    val cardSize: ModSize? = null,
+    /**
+     * THE TAP'S LOOK (fix/card-three-looks; the user, 2026-12-06: "it should have the 3 settings the no line single line or all details on
+     * taps"): the look the card's tap on Home left this tab's page on - the name, the one line or all details (QuestCardSize.tap writes it
+     * and [cardSize] beside it: the name and the one line S, all details M). null = never tapped since: the size's own look (a stored S
+     * the one line, M all details: QuestCardSize.homeLook). At L the look is all details whatever this says. Written only once tapped
+     * ("clook"), so a Classic record's text is unchanged; an older build ignores it and reads the size. A tab's own, as [cardSize]
+     */
+    val cardLook: QuestCardSize? = null,
 ) {
     /**
      * A FIGHT TAB'S OWN PLACES (edit tabs, 2026-11-24): the page's places (chat side and width, the quest card, the tap-to-cast bar and
@@ -105,10 +141,13 @@ data class HomeLayout(
      */
     data class TabPlaces(val chatSide: Side = Side.LEFT, val chatShare: Share = Share.HALF, val card: CardDock = CardDock.ON_MAP,
                          val cast: CastDock = CastDock.OFF, val party: PartyDock = PartyDock.ABOVE_CHAT, val grow: Boolean = false,
-                         val badges: List<String>? = null) {
+                         val badges: List<String>? = null, val mods: List<Mod> = emptyList(), val chatOff: Boolean = false,
+                         val partyOff: Boolean = false, val buffsOff: Boolean = false, val cardSize: ModSize? = null,
+                         val cardLook: QuestCardSize? = null) {
         companion object {
             /** [l]'s Out of combat places as a fight tab's (a fresh copy: no Grow, the badges as Settings has them) */
-            fun of(l: HomeLayout): TabPlaces = TabPlaces(l.chatSide, l.chatShare, l.card, l.cast, l.party)
+            fun of(l: HomeLayout): TabPlaces = TabPlaces(l.chatSide, l.chatShare, l.card, l.cast, l.party, mods = l.mods,
+                chatOff = l.chatOff, partyOff = l.partyOff, buffsOff = l.buffsOff, cardSize = l.cardSize, cardLook = l.cardLook)
         }
     }
 
@@ -130,7 +169,8 @@ data class HomeLayout(
     /** [t]'s own values set to [o] (raw: nothing else pinned; [withTab] is the editor's way) */
     fun withOwn(t: HomeTab, o: Own): HomeLayout = when (t) {
         HomeTab.OUT -> copy(chatSide = o.places.chatSide, chatShare = o.places.chatShare, card = o.places.card, cast = o.places.cast,
-            party = o.places.party)
+            party = o.places.party, mods = o.places.mods, chatOff = o.places.chatOff, partyOff = o.places.partyOff,
+            buffsOff = o.places.buffsOff, cardSize = o.places.cardSize, cardLook = o.places.cardLook)
         HomeTab.COMBAT -> copy(combat = o.places, fight = o.fight ?: fight, fightCast = o.fightCast ?: fightCast)
         // "KEEP MY PICK" (the user's ruling, 2026-11-25): a Combat bars / Cast bar that still follows In combat (null) stays following
         // when [o] carries what it follows now (every road that writes the tab's places back reads it through [own]); anything else is
@@ -156,7 +196,7 @@ data class HomeLayout(
         val o = own(t)
         val p = o.places
         return copy(chatSide = p.chatSide, chatShare = p.chatShare, card = p.card, cast = p.cast, party = p.party, grow = p.grow,
-            fight = o.fight ?: fight, fightCast = o.fightCast ?: fightCast, partyBand = t == HomeTab.PARTY && o.fight == FightBand.GROW)
+            mods = p.mods, chatOff = p.chatOff, partyOff = p.partyOff, buffsOff = p.buffsOff, cardSize = p.cardSize, cardLook = p.cardLook, fight = o.fight ?: fight, fightCast = o.fightCast ?: fightCast, partyBand = t == HomeTab.PARTY && o.fight == FightBand.GROW)
     }
 
     /**
@@ -168,7 +208,8 @@ data class HomeLayout(
     fun withTab(t: HomeTab, page: HomeLayout): HomeLayout {
         val before = HomeTab.values().associateWith { own(it) }
         val mine = Own(TabPlaces(page.chatSide, page.chatShare, page.card, page.cast, page.party, page.grow && t != HomeTab.OUT,
-            (if (t == HomeTab.OUT) null else own(t).places.badges)),
+            (if (t == HomeTab.OUT) null else own(t).places.badges), page.mods, page.chatOff, page.partyOff, page.buffsOff, page.cardSize,
+            page.cardLook),
             if (t == HomeTab.OUT) null else page.fight, if (t == HomeTab.OUT) null else page.fightCast)
         // RULING B (2026-11-25, "Keep my pick here too"): the Party mode tab's places changed on that tab are its pick ([partyPicked])
         val picked = partyPicked || (t == HomeTab.PARTY && mine.places != before.getValue(HomeTab.PARTY).places)
@@ -214,11 +255,37 @@ data class HomeLayout(
     enum class PartySize { GROW, SAME }
     enum class Side { LEFT, RIGHT; fun other() = if (this == LEFT) RIGHT else LEFT }
     enum class Share(val num: Int, val den: Int) { THIRD(1, 3), HALF(1, 2), TWO_THIRDS(2, 3) }
-    enum class CardDock { ON_MAP, ABOVE_CHAT, OFF }
+    /**
+     * The quest card's dock. ON_MAP / ABOVE_CHAT / OFF are today's (their names are the record's words: an older build reads the new ones
+     * as On map, its default). HOME DOCKS (the user, 2026-12-03, "more flexibility to be able to move anywhere in the home widgets"; the
+     * picks, all of them: "Foot of any column", "Top of any column" - above the chat as today AND above the map -, "Inside the party
+     * column" - above or under the party list -, and On map / Off Home kept):
+     *  - [ABOVE_MAP]: the top of the map's column, the map under it (under a party list above the map: the list stays first);
+     *  - [FOOT_CHAT] / [FOOT_MAP]: the foot of that column, its part ending a gap over it;
+     *  - [ABOVE_PARTY] / [UNDER_PARTY]: right over / under the party list, in the list's column (they ride the list's dock; no list on
+     *    the page = the list's edge of its column). HomeLayoutSolver lays these five LAST (the new modules' way) and falls back to On map
+     *    where the place has no room ([HomeLayoutSolver.Result.card])
+     */
+    enum class CardDock {
+        ON_MAP, ABOVE_CHAT, OFF, ABOVE_MAP, FOOT_CHAT, FOOT_MAP, ABOVE_PARTY, UNDER_PARTY;
+        /** one of the five new docks the solver lays last (HomeLayoutSolver.withCard) */
+        val late: Boolean get() = this == ABOVE_MAP || this == FOOT_CHAT || this == FOOT_MAP || this == ABOVE_PARTY || this == UNDER_PARTY
+        /** rides the party list (its column is the list's) */
+        val inParty: Boolean get() = this == ABOVE_PARTY || this == UNDER_PARTY
+        /** the column it lies in on [l] (the party docks: the list's; Off: none) */
+        fun column(l: HomeLayout): HomeModule? = when (this) {
+            ON_MAP, ABOVE_MAP, FOOT_MAP -> HomeModule.MAP
+            ABOVE_CHAT, FOOT_CHAT -> HomeModule.CHAT
+            ABOVE_PARTY, UNDER_PARTY -> l.party.column
+            OFF -> null
+        }
+    }
     enum class CastDock {
-        OFF, UNDER_CHAT, UNDER_MAP, ABOVE_CHAT, ABOVE_MAP, ACROSS, SPLIT;
-        /** the bar at the TOP of its column (under the band), not the foot */
-        val top: Boolean get() = this == ABOVE_CHAT || this == ABOVE_MAP
+        /** fix/cast-glow (the user on 1.0.44: "the tap to cast bar won't let me make it full sized on the top half of the screen? Only
+         *  half?"): [ACROSS_TOP] = Across at the TOP (one bar over both columns, under the band); Across was the foot's alone */
+        OFF, UNDER_CHAT, UNDER_MAP, ABOVE_CHAT, ABOVE_MAP, ACROSS, SPLIT, ACROSS_TOP;
+        /** the bar at the TOP of its column(s) (under the band), not the foot */
+        val top: Boolean get() = this == ABOVE_CHAT || this == ABOVE_MAP || this == ACROSS_TOP
         /** the module whose column it sits in (null: off, across or split) */
         val column: HomeModule? get() = when (this) {
             UNDER_CHAT, ABOVE_CHAT -> HomeModule.CHAT
@@ -229,8 +296,10 @@ data class HomeLayout(
         fun withTop(b: Boolean): CastDock = when (column) {
             HomeModule.CHAT -> if (b) ABOVE_CHAT else UNDER_CHAT
             HomeModule.MAP -> if (b) ABOVE_MAP else UNDER_MAP
-            else -> this
+            else -> when (this) { ACROSS, ACROSS_TOP -> if (b) ACROSS_TOP else ACROSS; else -> this }
         }
+        /** the bar has an Above / Below edge to pick (a column's bar, or Across) */
+        val hasEdge: Boolean get() = column != null || this == ACROSS || this == ACROSS_TOP
         /** the bar in [c]'s column, keeping its edge (from Off, Across or Split: the foot) */
         fun withColumn(c: HomeModule): CastDock = when (c) {
             HomeModule.CHAT -> if (top) ABOVE_CHAT else UNDER_CHAT
@@ -254,6 +323,80 @@ data class HomeLayout(
                 else (if (top) ABOVE_CHAT else UNDER_CHAT)
         }
     }
+    /**
+     * HOME MODULES: a new module ([ModId]) on the page - [dock] where, [size] how big (S / M / L: Y in Edit Home). Written in the record as
+     * "ID.DOCK.SIZE" ([key]); an unknown word reads as nothing (a newer record on an older build loses only that module)
+     */
+    data class Mod(val id: ModId, val dock: ModDock, val size: ModSize = ModSize.M) {
+        val key: String get() = "${id.name}.${dock.name}.${size.name}"
+        companion object {
+            fun parse(k: String): Mod? {
+                val p = k.split('.')
+                if (p.size != 3) return null
+                val id = ModId.values().firstOrNull { it.name == p[0] } ?: return null
+                val d = ModDock.values().firstOrNull { it.name == p[1] }?.takeIf { it in id.docks } ?: return null
+                val z = ModSize.values().firstOrNull { it.name == p[2] }?.takeIf { it in id.sizes(d) } ?: return null
+                return Mod(id, d, z)
+            }
+        }
+    }
+    /** the new modules (phase 1). [docks] where each may stand; [sizes] the sizes a dock allows */
+    enum class ModId(val docks: List<ModDock>) {
+        /** the player's buffs and debuffs (the Character add-on's `auras`): its own module at a column's foot, a full line under your
+         *  row in the party list (the owner's pick: "Full line under my row"), or one line across the chat's top */
+        BUFFS(listOf(ModDock.FOOT_CHAT, ModDock.FOOT_MAP, ModDock.IN_PARTY, ModDock.IN_CHAT)),
+        /** PR 627's damage meter (C_DamageMeter): the foot of the chat's or the map's column */
+        METER(listOf(ModDock.FOOT_CHAT, ModDock.FOOT_MAP));
+        /** the sizes dock [d] allows: a line in the party list or the chat is one line (S); a module of its own S / M / L */
+        fun sizes(d: ModDock): List<ModSize> = if (d == ModDock.IN_PARTY || d == ModDock.IN_CHAT || d == ModDock.ON_MAP) listOf(ModSize.S) else ModSize.values().toList()
+    }
+    enum class ModDock {
+        FOOT_CHAT, FOOT_MAP, IN_PARTY, IN_CHAT,
+        /** HOME DOCKS (2026-12-03): the Buffs module as the small map's rows (its home: "It starts ON THE MAP"). Never stored - a record
+         *  with no Buffs [Mod] has it there ([HomeLayout.buffsDock]); [HomeLayout.withMod] folds a Mod at this dock into that */
+        ON_MAP;
+        /** the column it lies in (the party line: none - it rides the party list wherever that is) */
+        val column: HomeModule? get() = when (this) { FOOT_CHAT, IN_CHAT -> HomeModule.CHAT; FOOT_MAP, ON_MAP -> HomeModule.MAP; IN_PARTY -> null }
+        /** a module of its own (laid at its column's foot), not a line in another module */
+        val own: Boolean get() = this == FOOT_CHAT || this == FOOT_MAP
+        companion object {
+            fun foot(c: HomeModule): ModDock = if (c == HomeModule.MAP) FOOT_MAP else FOOT_CHAT
+        }
+    }
+    enum class ModSize { S, M, L }
+
+    /** module [id] on this page, or null (Off Home) */
+    fun mod(id: ModId): Mod? = mods.firstOrNull { it.id == id }
+    /** module [m] on the page (replacing that module's place), or [id]'s taken off ([m] null). HOME DOCKS: the Buffs module at
+     *  [ModDock.ON_MAP] is no stored Mod (on the map = none), and any Buffs place clears [buffsOff]; [m] null for the Buffs module puts
+     *  it back ON THE MAP unless it is off Home ([withBuffsOff] takes it to the trash) */
+    fun withMod(id: ModId, m: Mod?): HomeLayout {
+        val keep = m?.takeIf { it.dock != ModDock.ON_MAP }
+        val r = copy(mods = mods.filter { it.id != id } + listOfNotNull(keep))
+        return if (id == ModId.BUFFS && m != null) r.copy(buffsOff = false) else r
+    }
+    /** HOME DOCKS: the Buffs module's dock on this page - its [Mod]'s, [ModDock.ON_MAP] with none, null = off Home ([buffsOff]) */
+    val buffsDock: ModDock? get() = mod(ModId.BUFFS)?.dock ?: if (buffsOff) null else ModDock.ON_MAP
+    /** the Buffs module's place as a [Mod] (on the map: one line, S), null = off Home */
+    val buffs: Mod? get() = mod(ModId.BUFFS) ?: if (buffsOff) null else Mod(ModId.BUFFS, ModDock.ON_MAP, ModSize.S)
+    /** the Buffs module to the trash ([off]: no aura rows anywhere) or back on the map */
+    fun withBuffsOff(off: Boolean): HomeLayout = copy(mods = mods.filter { it.id != ModId.BUFFS }, buffsOff = off)
+    /** the damage meter's dock (its [Mod]'s; Under chat while it is Off Home - its box is laid only with the module on the page) */
+    val meter: MeterDock get() = if (mod(ModId.METER)?.dock == ModDock.FOOT_MAP) MeterDock.UNDER_MAP else MeterDock.UNDER_CHAT
+    /** the damage meter at the foot of [d]'s column (on the page: added at size M when it was off) */
+    fun withMeterDock(d: MeterDock): HomeLayout = withMod(ModId.METER, (mod(ModId.METER) ?: Mod(ModId.METER, ModDock.FOOT_CHAT))
+        .copy(dock = if (d == MeterDock.UNDER_MAP) ModDock.FOOT_MAP else ModDock.FOOT_CHAT))
+
+    /** the damage meter's dock ([meter]): the foot of the chat's or the map's column */
+    enum class MeterDock {
+        UNDER_CHAT, UNDER_MAP;
+        /** the module whose column it sits in */
+        val column: HomeModule get() = if (this == UNDER_CHAT) HomeModule.CHAT else HomeModule.MAP
+        companion object {
+            /** the foot of [c]'s column (the chat's or the map's; the band: the chat's) */
+            fun of(c: HomeModule): MeterDock = if (c == HomeModule.MAP) UNDER_MAP else UNDER_CHAT
+        }
+    }
     enum class FightBand { GROW, SAME, TOP }
     /** "Cast bar in fights" (Top-screen fights only): the bottom screen's strip, or the top screen (the game's own bar) */
     enum class FightCast { BOTTOM, TOP }
@@ -268,7 +411,7 @@ data class HomeLayout(
         CastDock.OFF -> CastStripModel.Side.OFF
         CastDock.UNDER_CHAT, CastDock.ABOVE_CHAT -> if (chatSide == Side.LEFT) CastStripModel.Side.LEFT else CastStripModel.Side.RIGHT
         CastDock.UNDER_MAP, CastDock.ABOVE_MAP -> if (chatSide == Side.LEFT) CastStripModel.Side.RIGHT else CastStripModel.Side.LEFT
-        CastDock.ACROSS, CastDock.SPLIT -> CastStripModel.Side.BOTH
+        CastDock.ACROSS, CastDock.SPLIT, CastDock.ACROSS_TOP -> CastStripModel.Side.BOTH
     }
 
     /** the same placement fields (the legacy name ignored) */
@@ -291,13 +434,15 @@ data class HomeLayout(
         // EDIT TABS (2026-11-24): all three tabs back to Classic - each fight tab's own bar kept in its column (Off stays Off), its
         // Slots back to Same size, its badges back to Settings' own; Party mode's Combat bars / Cast bar follow In combat's again
         fun bar(c: CastDock) = if (c == CastDock.SPLIT) CastDock.UNDER_CHAT else c.withTop(false)
-        fun tab(p: TabPlaces?) = p?.let { TabPlaces(cast = bar(it.cast)) }
+        fun tab(p: TabPlaces?) = p?.let { TabPlaces(cast = bar(it.cast)) }     // (HOME MODULES: no mods, the chat and the list on)
         return copy(name = LEGACY_CLASSIC, chatSide = Side.LEFT, chatShare = Share.HALF, card = CardDock.ON_MAP,
             rest = HomeRest.DIAMONDS, cast = bar(cast),
             fight = if (fight == FightBand.TOP) FightBand.GROW else fight, xpBar = true, rooms = RoomBar.DEFAULT, hidden = emptyList(),
             party = PartyDock.ABOVE_CHAT, extras = ClockBand.DEFAULT, fightCast = FightCast.BOTTOM, partyGrow = PartyGrow.FIGHTS,
             partySize = PartySize.GROW, grow = false, combat = tab(combat), partyTab = tab(partyTab), partyFight = null, partyCast = null,
-            partyPicked = false)                                          // (ruling B: no pick after a reset - a tab equal to it follows)
+            partyPicked = false,                                          // (ruling B: no pick after a reset - a tab equal to it follows)
+            mods = emptyList(), chatOff = false, partyOff = false,        // (HOME MODULES: the new modules Off Home, the chat and the list on)
+            buffsOff = false, cardSize = null)                            // (HOME DOCKS: Buffs on the map, the card's size the old fold's)
             .canonical()
     }
 
@@ -306,13 +451,13 @@ data class HomeLayout(
         /** the legacy [name] a new and a migrated record carry (1517's Classic preset's; the JSON text of a Classic record unchanged) */
         const val LEGACY_CLASSIC = "Classic"
         /** a geometric side picked by an older route (Settings' old Left / Right, "Turn on" = Both) -> the dock it means NOW; [keepTop]
-         *  keeps a bar that was above its column above the new one */
+         *  keeps a bar that was above its column above the new one (a column's: Both stays Across at the foot, as it always meant) */
         fun dockOf(side: CastStripModel.Side, chatSide: Side, keepTop: Boolean = false): CastDock = when (side) {
             CastStripModel.Side.OFF -> CastDock.OFF
             CastStripModel.Side.BOTH -> CastDock.ACROSS
             CastStripModel.Side.LEFT -> if (chatSide == Side.LEFT) CastDock.UNDER_CHAT else CastDock.UNDER_MAP
             CastStripModel.Side.RIGHT -> if (chatSide == Side.LEFT) CastDock.UNDER_MAP else CastDock.UNDER_CHAT
-        }.withTop(keepTop)
+        }.let { if (it.column != null) it.withTop(keepTop) else it }
         /** EDIT TABS (the review): clock badge [key] shown on a tab whose own list is [mine] - exactly that list when it has one (Edit Home
          *  shows a fight tab's own list whatever Settings says, so the fight shows the same), else Settings' row ([settingsOn]: the Out
          *  of combat tab's badges) */
@@ -333,6 +478,14 @@ object HomeLayoutJson {
         .also { o -> RoomBar.hiddenOf(l.hidden).takeIf { it.isNotEmpty() }?.let { o.put("hide", org.json.JSONArray(it)) } }
         // after 1518: the party list's dock only when it is not above the chat (a Classic record's text is unchanged)
         .also { o -> if (l.party != HomeLayout.PartyDock.ABOVE_CHAT) o.put("party", l.party.name) }
+        // HOME MODULES: the new modules, the chat / the party list off, only when there is something (a Classic record's text is unchanged)
+        .also { o -> if (l.mods.isNotEmpty()) o.put("mods", org.json.JSONArray(l.mods.map { it.key })) }
+        .also { o -> if (l.chatOff) o.put("chatOff", true) }
+        .also { o -> if (l.partyOff) o.put("partyOff", true) }
+        // HOME DOCKS (2026-12-03): Buffs in the trash and the card's size only when they are not the default (Classic's text unchanged)
+        .also { o -> if (l.buffsOff) o.put("buffsOff", true) }
+        .also { o -> l.cardSize?.let { o.put("csize", it.name) } }
+        .also { o -> l.cardLook?.let { o.put("clook", it.name) } }
         // feat/extras-polish: the extras' order only when it is not today's (a Classic record's text is unchanged)
         .also { o -> if (!ClockBand.isDefault(l.extras)) o.put("extras", org.json.JSONArray(ClockBand.order(l.extras))) }
         // the cast bar's screen in a Top-screen fight only when it is not the bottom's (a Classic record's text is unchanged)
@@ -363,6 +516,14 @@ object HomeLayoutJson {
             if (all || own.card != base.card) o.put(pre + "card", own.card.name)
             if (all || own.cast != base.cast) o.put(pre + "cast", own.cast.name)
             if (all || own.party != base.party) o.put(pre + "party", own.party.name)
+            if (all || own.mods != base.mods) o.put(pre + "mods", org.json.JSONArray(own.mods.map { it.key }))
+            if (all || own.chatOff != base.chatOff) o.put(pre + "chatOff", own.chatOff)
+            if (all || own.partyOff != base.partyOff) o.put(pre + "partyOff", own.partyOff)
+            if (all || own.buffsOff != base.buffsOff) o.put(pre + "buffsOff", own.buffsOff)
+            // (a tab still on the old fold while Out of combat chose: "" - its absence would read as the base's size)
+            if (all || own.cardSize != base.cardSize) own.cardSize.let { z -> if (z != null || base.cardSize != null) o.put(pre + "csize", z?.name ?: "") }
+            // (fix/card-three-looks: the tap's look the same way - "" = a tab with none while Out of combat has one)
+            if (all || own.cardLook != base.cardLook) own.cardLook.let { z -> if (z != null || base.cardLook != null) o.put(pre + "clook", z?.name ?: "") }
             if (full || own.grow) o.put(pre + "grow", own.grow)
             own.badges?.let { b -> o.put(pre + "badges", org.json.JSONArray(b)) } ?: run { if (full) o.put(pre + "badges", "") }
         }
@@ -398,6 +559,12 @@ object HomeLayoutJson {
                 fightCast = en(HomeLayout.FightCast.values(), "fcast", d.fightCast),
                 partyGrow = en(HomeLayout.PartyGrow.values(), "pgrow", d.partyGrow),
                 partySize = partySizeOf(o),
+                mods = modsOf(o, "mods", d.mods),
+                chatOff = o.optBoolean("chatOff", d.chatOff),
+                partyOff = o.optBoolean("partyOff", d.partyOff),
+                buffsOff = o.optBoolean("buffsOff", d.buffsOff),
+                cardSize = HomeLayout.ModSize.values().firstOrNull { it.name == o.optString("csize", "") } ?: d.cardSize,
+                cardLook = QuestCardSize.values().firstOrNull { it.name == o.optString("clook", "") } ?: d.cardLook,
             ).let { base -> tabsOf(o, base) }
         } catch (e: Exception) { fallback }
     }
@@ -412,12 +579,21 @@ object HomeLayoutJson {
                 .filter { it in HomeEditModel.EXTRA_KEYS }.distinct() }
             return HomeLayout.TabPlaces(en(HomeLayout.Side.values(), pre + "chat", b.chatSide), en(HomeLayout.Share.values(), pre + "share", b.chatShare),
                 en(HomeLayout.CardDock.values(), pre + "card", b.card), en(HomeLayout.CastDock.values(), pre + "cast", b.cast),
-                en(HomeLayout.PartyDock.values(), pre + "party", b.party), o.optBoolean(pre + "grow", false), badges)
+                en(HomeLayout.PartyDock.values(), pre + "party", b.party), o.optBoolean(pre + "grow", false), badges,
+                modsOf(o, pre + "mods", b.mods), o.optBoolean(pre + "chatOff", b.chatOff), o.optBoolean(pre + "partyOff", b.partyOff),
+                o.optBoolean(pre + "buffsOff", b.buffsOff), if (o.has(pre + "csize")) HomeLayout.ModSize.values().firstOrNull { it.name == o.optString(pre + "csize", "") } else b.cardSize,
+                if (o.has(pre + "clook")) QuestCardSize.values().firstOrNull { it.name == o.optString(pre + "clook", "") } else b.cardLook)
         }
         val pt = places("p.")
         return base.copy(combat = places("c."), partyTab = pt, partyPicked = pt != null && o.optBoolean("p.pick", false),
             partyFight = if (o.has("p.fight")) en(HomeLayout.FightBand.values(), "p.fight", base.partyFightNow) else null,
             partyCast = if (o.has("p.fcast")) en(HomeLayout.FightCast.values(), "p.fcast", base.partyCastNow) else null).canonical()
+    }
+
+    /** HOME MODULES: the record's modules under [key] (unknown words dropped, one place per module: the first), else [def] */
+    private fun modsOf(o: JSONObject, key: String, def: List<HomeLayout.Mod>): List<HomeLayout.Mod> {
+        val a = o.optJSONArray(key) ?: return def
+        return (0 until a.length()).mapNotNull { HomeLayout.Mod.parse(a.optString(it, "")) }.distinctBy { it.id }
     }
 
     /** "Size in fights" from the record: its own "psize" when it has one; else, ONCE, test 1523's two picks - Same size or Shrink to make

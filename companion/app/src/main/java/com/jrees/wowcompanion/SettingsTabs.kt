@@ -113,6 +113,8 @@ object SettingsTabs {
             "Hearthstone", "Class teleport", "Gold", "Free bag slots", "Ammo", "Pet happiness", "DS WoW toolbar",
             // the user, 2026-11-20 ("put that as a toggle in the settings, off by default"): #471's rank badges (BottomTiles.RANK)
             "Spell rank badges",
+            // the user, 2026-11-30 (a hunter's experiment): the buffs between you and your pet (BottomTiles.PETBUFFS)
+            "Hunter pet buffs",
             // hold to talk (the user, 2026-11-16): under the toolbar, "On release" under its switch (HoldTalk)
             HomeSettingsSection.TALK_ROW, HomeSettingsSection.RELEASE_ROW), Drawer.HOME),
         // GitHub #43 cb3: Off / Left / Right / Both (Home's section draws it, as it drew the old Home row)
@@ -145,7 +147,7 @@ object SettingsTabs {
             // hub61: the damage meter, the Cooldown Manager and its four parts (its band's lines)
             "Damage meter", "Cooldown Manager", "Essential", "Utility", "Buff icons", "Buff bars"), Drawer.GAME_UI),
         // ---- Controller
-        CONTROLLER(Group.BUTTONS, "Buttons", listOf("ABXY location", "Button glyphs", "Hold time")),     // m190: hold to cast's hold time (its tile last, after Smart Y)
+        CONTROLLER(Group.BUTTONS, "Buttons", listOf("ABXY location", "Button glyphs", "Hold time", "Cooldown numbers")),     // m190: hold to cast's hold time (its tile last, after Smart Y); 12-05: Cooldown numbers after it
         // the user, 2026-11-16 ("a pet class specific option where pressing B in the out of combat home menu basically stops the pet
         // attacking"): B on Home's rest, per character; shown only for a pet class. 2026-11-17 ("to be clear I think this should just be a
         // smart pet feature that includes both of those settings in one"): the one Smart pet row replaces B: pet follow. 2026-11-18 ("I
@@ -178,6 +180,9 @@ object SettingsTabs {
         ADDON_MANNERS(Group.CARDS, "Manners", ThirdPartyAddons.MANNERS.rowWords(), Drawer.ADDONS),
         // Forever Loot Sparkles (the user, 2026-11-30: "Add it, optional and off"): after Manners, so QuestTrail's stays last
         ADDON_SPARKLES(Group.CARDS, "Loot Sparkles", ThirdPartyAddons.SPARKLES.rowWords(), Drawer.ADDONS),
+        // Forever Smart Graphics (the owner, 2026-12-01: a test add-on, "only in your test build"): after Loot Sparkles, so QuestTrail's
+        // stays last; shown in every build (2026-12-03, "show the card"), installed by default only in a test build ([shown])
+        ADDON_SMART_GRAPHICS(Group.CARDS, "Smart Graphics", ThirdPartyAddons.SMART_GRAPHICS.rowWords(), Drawer.ADDONS),
         ADDON_QUESTTRAIL(Group.CARDS, "QuestTrail", ThirdPartyAddons.QUESTTRAIL.rowWords(), Drawer.ADDONS),
         // offline voice (VoiceModels): English, and every other language in one file, each small and full ("Voice: English · 60 MB");
         // shown only in a build with libdsfwhisper.so
@@ -190,7 +195,10 @@ object SettingsTabs {
         // 1.0.17 (the user's pick "A setting, off by default"): the lighter behaviour on any Thor
         LIGHTER(Group.FRAMES, "Lighter mode", listOf("Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out"), Drawer.TILES),
         INDOOR(Group.FRAMES, "Indoor maps", listOf("Build in the background", "Progress", "Route data"), Drawer.TILES),
-        STREAMING(Group.FRAMES, "Streaming", listOf("Stream settings"), Drawer.TILES);
+        STREAMING(Group.FRAMES, "Streaming", listOf("Stream settings"), Drawer.TILES),
+        // SLEEP (the user's ruling 2026-12-05, LidSleep): what a closed lid does - its own tile and band after Stream settings (this tab
+        // has no headings: the design's C6), the level and Custom's two timers
+        SLEEP(Group.FRAMES, "Sleep", listOf("Sleep", "Rested area", "Elsewhere"), Drawer.TILES);
 
         val tab: Tab get() = group.tab
     }
@@ -202,7 +210,7 @@ object SettingsTabs {
     fun addonOf(b: Block): ThirdPartyAddons.Addon? = when (b) {
         Block.ADDON_SPOKEN -> ThirdPartyAddons.SPOKEN; Block.ADDON_POLESTAR -> ThirdPartyAddons.POLESTAR
         Block.ADDON_QUESTTRAIL -> ThirdPartyAddons.QUESTTRAIL; Block.ADDON_MANNERS -> ThirdPartyAddons.MANNERS
-        Block.ADDON_SPARKLES -> ThirdPartyAddons.SPARKLES; else -> null }
+        Block.ADDON_SPARKLES -> ThirdPartyAddons.SPARKLES; Block.ADDON_SMART_GRAPHICS -> ThirdPartyAddons.SMART_GRAPHICS; else -> null }
 
     fun blocks(tab: Tab): List<Block> = Block.values().filter { it.tab == tab && shown(it) }
     fun blocks(g: Group): List<Block> = Block.values().filter { it.group == g && shown(it) }
@@ -234,11 +242,15 @@ object SettingsTabs {
         b == Block.ADDON_VOICE -> VoiceModels.offered()
         // Linux Edition 2026-11-20: frame limit / generation / performance mode / restart the game are the Thor's own game's (stream-only: none)
         b == Block.FRAMES && StartMode.STREAM_ONLY -> false
+        b == Block.SLEEP && StartMode.STREAM_ONLY -> false        // Linux Edition: Sleep acts on a local game only (LidSleepRun)
         // Linux Edition 2026-11-20 (the user: "hide 1"): the Account group signs in the Thor's own game (its saved login, game account,
         // Windows ID, Browser login); the Linux helper starts WoW through the PC's own Battle.net and never uses them
         StartMode.STREAM_ONLY && b.group == Group.ACCOUNT -> false
         // only in the launcher, on a GPU profile that takes test drivers, with one in this APK
         b == Block.GRAPHICS_DRIVER -> !StartMode.STREAM_ONLY && GraphicsDriver.rowShown()     // Linux Edition: the Thor's own game's driver
+        // Forever Smart Graphics (the user, 2026-12-03, for release builds: "show the card"): offered in every build with its Install;
+        // installed by default only in a test build (ThirdPartyAddons.testDefault), a release player's own Install otherwise
+        b == Block.ADDON_SMART_GRAPHICS -> true
         !Settings.ROUTE_MODES_ON -> b != Block.ADDON_POLESTAR && b != Block.ADDON_QUESTTRAIL
         // 2026-11-12 (the user: "remove ... quest trail from the options"): QuestTrail is never offered; a copy a player installed keeps
         // its block (its Uninstall) while it is there or on its way in

@@ -149,7 +149,7 @@ class ControllerView(
         val pre = CastStripModel.ctlSettingCells(cbOn) + CastStripModel.showCells(show) + CastStripModel.partyShowCells(pshow)
         // the try prompt's Yes: WoW Defaults > Tap to cast, slot 1, after the open (the room's own open route: B goes back as from any tab)
         val toCb = col != null && castBarWanted && cbTabOn()
-        val after = if (toCb) viewCells(castBarView) + (PadMapModel.ROW to PadMapModel.colPos(1)) else emptyList()
+        val after = if (toCb) viewCells(castBarView) + (PadMapModel.ROW to PadMapModel.colPos(castBarSlot)) else emptyList()
         val cells = if (col != null) pre + PadMapModel.croomCells() + after     // Linux Streaming Edition: by keys (was "spells" to col, a click)
                     else (if (page.needsLayout()) listOf(page.layoutCell()) else emptyList()) + (PadMapModel.ROW to PadMapModel.COL_OPENED)
         // Linux Streaming Edition (2026-11-23, the user: "ALOT of clicks ... switching to the controller tab"): the room's open cell on the
@@ -160,6 +160,8 @@ class ControllerView(
         if (sent && col != null) castBarWanted = false                    // once: this open (on the tab when it shows)
         if (sent && col != null) { lastCbsn = null; lastCbon = null; lastCbpn = null }       // p56: the counts start again
         if (sent && col != null) page.showTabLocal(if (toCb) castBarView else PadMapModel.TABS[0])      // p17: it opens on WoW Defaults, shown at the tap
+        if (sent && toCb && castBarChooser) page.chooserOnEcho(castBarView, castBarSlot)              // cb20: Home's + : its chooser at once
+        if (sent && col != null) { castBarSlot = 1; castBarChooser = false }
         Log.i(TAG, "controller room enter: ${cells.last()} ${if (sent) "tapped" else "not sent"}")
         page.setActive(isShown)
         return sent
@@ -181,9 +183,14 @@ class ControllerView(
      *  open lands on - "castbar" (WoW Defaults > Tap to cast: the try prompt's Yes, the Out of combat tab's Edit slots), "cbfight" (In
      *  combat's bar) or "pbar" (Party mode's, only while Party mode is allowed: else the first) */
     private var castBarView = "castbar"
-    fun openOnCastBar(view: String = "castbar") {
+    /** cb20 (the user, 2026-12-06: "Tap an empty slot's +"): the slot that open lands on (1-8; the try prompt's 1) and whether the
+     *  chooser opens on it at once (Home's + tap: [PadTabPage.chooserOnEcho]) */
+    private var castBarSlot = 1
+    private var castBarChooser = false
+    fun openOnCastBar(view: String = "castbar", slot: Int = 1, chooser: Boolean = false) {
         castBarWanted = true
         castBarView = view.takeIf { it == "cbfight" || (it == "pbar" && GameUi.partyModeOn()) } ?: "castbar"
+        castBarSlot = slot.coerceIn(1, CastStripModel.SLOTS); castBarChooser = chooser
     }
     /** the Yes's open is still owed (tests) */
     val castBarOwed: Boolean get() = castBarWanted
@@ -250,6 +257,8 @@ class ControllerView(
     }
 
     fun onPadMap(m: PadMapModel.Map) { map = m; page.onMap(m); invalidate() }
+    /** PadTabCtl p66: LB / RB step the open chooser's tabs now (its row wears the L / R glyphs), not the situations ([PadTabPage.lrOnChooser]) */
+    fun lrOnChooser(): Boolean = page.lrOnChooser()
     fun onPadTabCtl(c: PadMapModel.Ctl) {
         // p55: the controller's A on "Show tap-to-cast" (counted: the app's setting flips once per count) and on "Turn on"
         c.cbsn?.let { n -> val was = lastCbsn; if (was != null && n > was) repeat(n - was) { HomeSettings.castBarCombat = CastStripModel.combatFor(!showOn()) }; lastCbsn = n }
@@ -438,8 +447,10 @@ class ControllerView(
             for ((j, ln) in lines.withIndex())
                 c.drawText(ln, x0 + TAB_ICON + 10f, cy + (j - (lines.size - 1) / 2f) * lh - (p.ascent() + p.descent()) / 2f, p)
         }
-        // L and R on the row's outsides, always (the user, 15 Oct), the chooser open too (PadTabCtl p30: LB / RB stay the room's tabs)
-        gaps.badges(c)
+        // L and R on the row's outsides (the user, 15 Oct), except while the controller's chooser is open: LB / RB step ITS tabs then and
+        // the glyphs stand on its row (PadTabCtl p66, PadTabPage.lrOnChooser; the user on test 1550: "L and R should shift to the new bottom
+        // tabs until a spell is selected")
+        if (!page.lrOnChooser()) gaps.badges(c)
         // p17: the cursor on the tab row: the game's gold arrows on both sides of its tab (no wrap: none past the ends), in the gaps
         if (k != null && k.focus == "tabs" && !page.chooserOpen() && !partyPage.chooserOpen(k))
             shownTcur(k.tcur).let { t -> UiKit.moveArrows(c, tabRect(t, w), left = t > 0, right = t < TAB_NAMES.size - 1, words = false) }

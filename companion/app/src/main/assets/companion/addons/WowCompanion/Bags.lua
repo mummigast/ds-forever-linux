@@ -15,6 +15,12 @@
 -- exactly as they are, because every action works on one stack at a time. Sorting and a merged
 -- "clean" view may come later as toggles; the wire stays per-slot either way.
 --
+-- bags-cur1 (issue 640, 1.0.43: "Moving through items in bag skip repeatedly if moving too fast"): the app draws the grid's cursor
+-- ahead of the game (BagsCursor.Predictor) and counted the game's answers on ctl.seq, which EVERY report bumps (the first press after
+-- the hand-over is two of them, "taken" and the move; a pick, a note, a sort...). A report that was not a move, between two fast
+-- presses, read as the answer to a move the game had not made yet, and the gold frame jumped back, then on. ctl.mv counts the grid's
+-- D-pad moves alone (+1 at the top of moveCursor, in bags.ctl as mv); the app reconciles on it. Nothing else here changed.
+--
 -- bags-take5 (the same report; the user, 2026-11-16 on 1478: "read my DS my bag is behaving weird and opening the bag on top for some
 -- reason"): THE CAUSE, traced from the device logs (no code change beyond this note; bags-take1 is the fix at the source). The last
 -- NPC window of the session was a VENDOR: 15:49:43 "doc holder=npc" at Morg Gnarltree <Armorer> (the user checking 1478's new vendor
@@ -1131,7 +1137,7 @@ function WC._bagsPinTips(items)
     return out
 end
 
-function WC.collectBags()
+function WC.collectBags(equipped)            -- fb1: the equipment, when the caller has just collected it (Core's snapshot)
     -- bags-tip1: no longer forgets every tooltip (that dropped the card back to its stand-in at every refresh); WC._bagsTipKeep
     -- (after the loop) drops only the items gone from their slots, and a changed link is caught where a tooltip is used
     local items, free, total, bags = {}, 0, 0, {}
@@ -1294,7 +1300,7 @@ function WC.collectBags()
         -- leaves a secure row OUT while its cells might be stale, so the app never taps blind.
         pad = WC.pad and WC.pad.describe and WC.pad.describe() or nil,
         -- worn gear rides INSIDE the bags section, so the room gets it without a hub change
-        equipped = WC.collectEquipped and WC.collectEquipped() or nil,
+        equipped = equipped or (WC.collectEquipped and WC.collectEquipped()) or nil,
         -- the controller state rides in EVERY bags table: Core's 15 s heartbeat sends collectBags()
         -- too, and a bags section without it read as "controller off" in the app (found 2026-09-28
         -- 17:42 in the Thor's log before the user's test: the room would have left Bags every 15 s)
@@ -1328,7 +1334,8 @@ local function sendBags(reason)
     if json == lastBags then return end
     lastBags = json; lastDoc = b
     lastCtl = b.ctl and WC.encode(b.ctl) or nil
-    WC.emit({ type = "full", v = WC.VERSION, reason = reason, bags = b })
+    local doc = { type = "full", v = WC.VERSION, reason = reason, bags = b }
+    WC.emit(doc, WC.encodeWith and WC.encodeWith(doc, { bags = json }) or nil)        -- fb1: the bags encoded once
 end
 -- beta B1a (2026-11-20, perf4 in game: a Core "full" spent ~14 ms, ~24 ms at a fight's end, re-collecting every bag slot): the JSON of the
 -- bags this file sent last - always the newest state, bags own their events - for Core to splice in place of its own collect
@@ -1405,7 +1412,7 @@ bf:SetScript("OnEvent", function(_, event, a1)
     if event == "PLAYER_EQUIPMENT_CHANGED" then
         if WC._bagsTipForget then WC._bagsTipForget() end
         if WC._bagsWornDirty then WC._bagsWornDirty() end
-    elseif event == "UPDATE_INVENTORY_DURABILITY" and WC._bagsWornDirty then WC._bagsWornDirty() end
+    end                                         -- fb1: a durability change re-reads only the pieces it changed (their signature)
     if event == "PLAYER_REGEN_ENABLED" and syncDoors then syncDoors() end
     if event == "PLAYER_REGEN_DISABLED" then pcall(emptyFightOff) elseif event == "PLAYER_REGEN_ENABLED" then pcall(emptyFightOn) end
     -- bags-de1: the pick cells that could cast or /use are cleared for the fight (binv 19 / 39 and the target-only cells stay live)
@@ -1721,7 +1728,7 @@ local MENU = { "split", "bind", "compare", "destroy" }
 -- bags-act1: Compare and the Destroy picker (one table: the main chunk's local count). Filled in below the menu.
 local ACT = { COMPARE_COL = 8, MAX = 40 }
 local ctl = { on = false, mode = "grid", bag = 0, slot = 1, pick = nil, menu = 1, amount = 1,
-              seq = 0, note = nil, use = nil, open = false, shut = {} }
+              seq = 0, mv = 0, note = nil, use = nil, open = false, shut = {} }
 -- a /reload starts seq at 0 again; the app keys "have I tapped this use yet" on (sid, use.seq)
 ctl.sid = math.floor((GetTime() or 0) * 1000) % 1000000
 local BAG_FRAMES = { "ContainerFrameCombinedBags" }
@@ -1954,6 +1961,7 @@ function WC._bagsCtlDoc()
         on = true, mode = ctl.mode, cur = { bag = ctl.bag, slot = ctl.slot }, open = ctl.open and true or false,
         pick = ctl.pick and { bag = ctl.pick.bag, slot = ctl.pick.slot } or nil,
         menu = MENU[ctl.menu], amount = ctl.amount, note = ctl.note, seq = ctl.seq,
+        mv = ctl.mv,                                    -- bags-cur1: the grid's D-pad moves alone (the app's cursor reconciles on it)
         usable = (ctl.mode == "menu") and menuUsable() or nil, rare = ctl.rare,
         -- bags-act1: the menu's rows by name (usable follows this order), the Destroy picker, and the item a confirm is about
         menus = (ctl.mode == "menu") and MENU or nil,
@@ -2022,6 +2030,7 @@ end
 
 -- the D-pad walks the app's grid: 6 columns, each bag its own block, bags in order
 local function moveCursor(key)
+    ctl.mv = ctl.mv + 1                             -- bags-cur1: every D-pad press on the grid, whatever it does (the app counts the same)
     local L = BAR.open(); local i
     for n, e2 in ipairs(L) do if e2.bag == ctl.bag then i = n end end
     if not i then i = 1; if L[1] then ctl.bag, ctl.slot = L[1].bag, 1 end end
@@ -4790,7 +4799,11 @@ end
 -- again when its link (or a weapon's temporary enchant) changed, after PLAYER_EQUIPMENT_CHANGED / UPDATE_INVENTORY_DURABILITY /
 -- PLAYER_LEVEL_UP (WC._bagsWornDirty), or WORN.FRESH s after the last full read (the timed text in them). A tooltip still
 -- loading is never kept.
-local WORN = { dirty = true, at = -1e9, FRESH = 60, tips = {} }
+-- fb1 (fix/addon-frame-budget): the worn tooltips no longer come back all 19 in one collect. A slot's durability is in its signature
+-- (a hit or a repair re-reads the pieces it changed, not all of them); "dirty" (gear swapped, a level up) and the minute's refresh
+-- mark the kept ones stale, and stale ones are read again at most WORN.PER per collect (the rest keep their text one collect longer).
+-- A slot with no kept tooltip (new, or one still loading) is read at once, as before.
+local WORN = { dirty = true, at = -1e9, FRESH = 60, tips = {}, PER = 4 }
 function WC._bagsWornDirty() WORN.dirty = true end
 function WC._bagsWornReads() return WORN.reads or 0 end
 local function wornSig(slot, link)
@@ -4801,10 +4814,14 @@ local function wornSig(slot, link)
     if slot == 16 then return tostring(link) .. "|" .. v(hm) .. v(mc) .. v(mid) end
     return tostring(link) .. "|" .. v(ho) .. v(oc) .. v(oid)
 end
-local function wornTip(slot, link, all)
-    local sig = wornSig(slot, link)
+local function wornTip(slot, link, all, dur)
+    local sig = wornSig(slot, link) .. "|" .. tostring(dur)
     local w = WORN.tips[slot]
-    if not all and w and w.sig == sig then return w.t end
+    if w and w.sig == sig then
+        if not (all or w.stale) then return w.t end
+        if (WORN.budget or 0) <= 0 then w.stale = true; return w.t end      -- fb1: stale, read on a later collect
+        WORN.budget = WORN.budget - 1
+    end
     WORN.reads = (WORN.reads or 0) + 1
     local t = tipLines(slot)
     WORN.tips[slot] = (t and TIP.complete({ lines = t })) and { sig = sig, t = t } or nil
@@ -4815,6 +4832,7 @@ function WC.collectEquipped()
     local out = {}
     local all = WORN.dirty or (GetTime() - WORN.at) > WORN.FRESH
     if all then WORN.dirty = false; WORN.at = GetTime() end
+    WORN.budget = WORN.PER
     for slot = 1, 19 do
         local id = SN(function() return GetInventoryItemID("player", slot) end)
         local row = { slot = slot, name = SLOTS[slot] }
@@ -4823,8 +4841,10 @@ function WC.collectEquipped()
             row.icon = SN(function() return GetInventoryItemTexture("player", slot) end)
             row.quality = SN(function() return GetInventoryItemQuality("player", slot) end)
             local okd, cur, max = WC.CALL(function() return GetInventoryItemDurability(slot) end)
+            local durSig
             if okd and type(cur) == "number" and type(max) == "number" and max > 0 then
                 row.dur = math.floor(cur / max * 100)
+                durSig = cur .. "/" .. max
             end
             -- the GAME's own verdict on the piece (f-durability): 1 = damaged (yellow), 2 = broken (red), what its warning
             -- figure and its paper doll colour by; nil when all is well
@@ -4835,7 +4855,7 @@ function WC.collectEquipped()
             local link = S(function() return GetInventoryItemLink("player", slot) end)
             row.ilvl = ilvlOf(link)
             row.stats = statsOf(link)
-            row.tip = wornTip(slot, link, all)
+            row.tip = wornTip(slot, link, all, durSig)
             -- bags-gear1: its equip location (a two-hander in the main hand: the Character room's "Bags full" for an off-hand piece)
             local okL, _, _, _, wloc = CALL(function() return C_Item.GetItemInfoInstant(id) end)
             wloc = okL and S(function() return wloc end) or nil

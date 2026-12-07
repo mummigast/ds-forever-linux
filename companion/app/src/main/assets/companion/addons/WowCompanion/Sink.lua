@@ -25,15 +25,13 @@ local BUFFER_BYTES = 49152          -- measured
 local PAD_TARGET   = 61440          -- 1.25x: we estimate our own bytes and cannot see the file,
                                     -- so overshoot. An undershoot costs the ENTIRE push.
 local LOG_PREFIX_BYTES = 29         -- "9/25 21:30:45.728  [N][Lua] "
--- sink2 (2026-11-21, measured by WC.probeLineLengths below on WoW Forever, six logins: 900, 2000 and 4000 chars arrive whole,
--- 8000 / 16000 are cut at ~4075): lines up to 3600 chars, data and pad alike. A flush is ~17 C_Log calls instead of ~118, a
--- 100 KB document ~28 lines instead of ~112: each call is a log write and a CONSOLE_MESSAGE event inside the game (7900 of them
--- in one evening's hitch frames). The readers (the app's LogTail, the helper's WcbAssembler) have no line limit.
-local MAX_LINE = 3600
-local PADLINE  = string.rep("x", 3600)
+local MAX_LINE = 900                -- C_Log max message length is UNMEASURED; stay conservative
+local PADLINE  = string.rep("x", 500)
 
--- Pad-length probe, run once at load (sink2 uses its answer: up to ~4000 chars arrive whole). Kept, so a client that ever
--- cuts shorter shows it in the log.
+-- Pad-length probe, run once at load. C_Log's maximum message length has never been
+-- measured, so the pad is 500 chars and a flush costs ~118 separate calls. If longer lines
+-- survive intact, the same 48 KiB costs a tenth of the calls. The reader checks which of
+-- these arrive whole; until then nothing depends on the answer.
 function WC.probeLineLengths()
     for _, n in ipairs({ 900, 2000, 4000, 8000, 16000 }) do
         pcall(C_Log.LogMessage, WC.PROTO .. "|probe" .. n .. "|" .. string.rep("p", n) .. "|END")
@@ -87,7 +85,6 @@ end
 -- Send one JSON document, fragmenting if it exceeds the safe line length.
 -- Fragments carry part=i/n and the reader reassembles before parsing.
 function WC.send(json)
-    if WC.perf and WC.perf.on then WC.perf.sn = WC.perf.sn + 1; WC.perf.sb = WC.perf.sb + #json end
     if #json <= MAX_LINE then
         return raw("1/1|" .. json)
     end
@@ -115,7 +112,7 @@ function WC.flush()
     local t0 = debugprofilestop()
     local need = PAD_TARGET - pendingBytes
     if need > 0 then
-        local lines = math.ceil(need / (#PADLINE + LOG_PREFIX_BYTES))
+        local lines = math.ceil(need / (500 + LOG_PREFIX_BYTES))
         for i = 1, lines do
             pcall(C_Log.LogMessage, WC.PROTO .. "|pad|" .. PADLINE)
         end
@@ -152,6 +149,7 @@ local lastFlushAt = 0
 -- often enough to keep END-TO-END LATENCY down -- and the app hides the rest of that in its
 -- playback buffer. Going the other way from here costs frames in the game, not just bytes.
 local FLUSH_INTERVAL = 0.2
+-- sink2: in a fight (see WC.SINKV)
 local FLUSH_COMBAT = 0.3
 local function flushInterval()
     local icl = _G.InCombatLockdown
@@ -215,6 +213,7 @@ function WC.pushThrottled()
 end
 
 local flushQueued = false
+-- sink2: the end-of-frame push, made once (it was a new closure per WC.push)
 local function pushNow()
     flushQueued = false
     WC.pushThrottled()
@@ -231,20 +230,105 @@ function WC.push()
 end
 
 -- Send now, push at end of frame.
-function WC.emit(tbl)
-    WC.send(WC.encode(tbl))
+-- fb1: json, when given, is tbl already encoded (WC.encode / WC.encodeWith's output, made for a dedup key): sent as it is, not encoded
+-- a second time
+function WC.emit(tbl, json)
+    WC.send(type(json) == "string" and json or WC.encode(tbl))
     WC.push()
 end
 
 function WC.seqNow() return seq end
 
--- ---------------------------------------------------------------- spread1 (Linux Edition 2026-11-20, the user: "a small stutter when
--- i initiate combat", option 3: spread the work). perf1 measured the combat-start frame at ~110 ms (normal ~10): every module answers
--- PLAYER_REGEN_DISABLED in the same frame, and the heavy ones (Core's full snapshot, the bags document) each encode tens of KB.
--- WC.spread(key, fn): run fn on a LATER frame, AT MOST ONE spread job per frame, in the order asked. A key already waiting is not
--- queued twice (its first fn runs). With the queue empty a job runs on the next frame, exactly when C_Timer.After(0) would have.
--- Only for work the app can wait a few frames for (documents); never for anything secure or anything the lockdown cuts off.
-do
+
+-- fb1 THE SNAPSHOT RIDERS, ONE PER FRAME (fix/addon-frame-budget; the user, 2026-12-03: "I want a REALLY hard look at stutters in
+-- general. its my number one personal problem right now and I want it fixed"). Every add-on that re-sends its document with Core's
+-- snapshot used to hook WC.snapshot (hooksecurefunc), so on the 15 s heartbeat's sixth stage and on every map change ALL of them
+-- (Spells, Quests, Character, Professions, Hub, Interact, Social, Calendar, Group Finder, PadMap, the action bar's state ...) collected,
+-- encoded and sent inside ONE game frame: 50-150 ms on the heartbeat, more on a zone change. Now they register here instead
+-- (WC.onSnapshot(name, fn), fn(reason) exactly as the hook was) and Core.lua's WC.snapshot runs them through WC.runRiders(reason):
+--   * "heartbeat" and "zone": QUEUED, and drained ONE RIDER PER FRAME (a C_Timer.After(0) chain). Each rider still runs with the same
+--     reason, so every document the app got before still comes, only spread over the next frames. A rider already queued is not queued
+--     twice (a zone beats a heartbeat: its reason is kept). A heartbeat's riders are never run in a fight (core2's rule, as before:
+--     they rode a stage that never ran in one): a fight that starts mid-drain drops them and owes the heartbeat (WC.heartOwed, sent at
+--     PLAYER_REGEN_ENABLED); a zone's riders keep draining (they ran in a fight before too).
+--   * every other reason (login, manual, an event's snapshot): all riders at once, as the hooks ran.
+-- Each rider runs under pcall (one rider's error never stops the others). An add-on loaded where this does not exist (an older core)
+-- falls back to its old hook.
+local riders, riderOf = {}, {}
+WC.riders = riders
+function WC.onSnapshot(name, fn)
+    if type(fn) ~= "function" then return end
+    local r = riderOf[name]
+    if r then r.fn = fn; return end                          -- registered twice (a re-run login handler): the newer function
+    r = { name = name, fn = fn }
+    riders[#riders + 1] = r
+    riderOf[name] = r
+end
+local DEFER = { heartbeat = true, zone = true }
+-- 1601 (the user, 2026-12-06: the Questie areas and the Polestar bubble 5-10 minutes late on 1600): the queue's last rider is qTail, never
+-- #queue - Lua 5.1's length of a table whose front the drain emptied may be any border (0 among them), so a rider appended mid-drain
+-- could land below qHead, never run, and keep its `queued` mark: never queued again
+local queue, qHead, qTail, draining = {}, 1, 0, false
+WC.riderStats = { ran = 0, frames = 0, dropped = 0, err = nil }
+local function runOne(r, reason)
+    WC.riderStats.ran = WC.riderStats.ran + 1
+    local ok, err = pcall(r.fn, reason)
+    if not ok and not WC.riderStats.err then WC.riderStats.err = tostring(r.name) .. ": " .. tostring(err):sub(1, 200) end
+end
+local drain
+drain = function()
+    draining = false
+    local r = queue[qHead]
+    if not r then queue, qHead, qTail = {}, 1, 0; return end
+    local reason = r.queued
+    if reason ~= "zone" then                                  -- core6: a heartbeat's and the coalesced chain's (fight end) riders
+        local icl = _G.InCombatLockdown
+        if type(icl) == "function" and icl() then             -- a fight began: the heartbeat's riders wait for its end
+            for i = qHead, qTail do
+                local x = queue[i]
+                if x.queued ~= nil and x.queued ~= "zone" then x.queued = nil; WC.riderStats.dropped = WC.riderStats.dropped + 1 end
+            end
+            local keep = {}
+            for i = qHead, qTail do if queue[i].queued then keep[#keep + 1] = queue[i] end end
+            queue, qHead, qTail = keep, 1, #keep
+            WC.heartOwed = true
+            if queue[1] then draining = true; C_Timer.After(0, drain) end
+            return
+        end
+    end
+    queue[qHead] = nil
+    qHead = qHead + 1
+    r.queued = nil
+    WC.riderStats.frames = WC.riderStats.frames + 1
+    runOne(r, reason)
+    if qHead <= qTail then draining = true; C_Timer.After(0, drain) else queue, qHead, qTail = {}, 1, 0 end
+end
+-- core6: queued = true queues any reason (Core.lua's coalesced chain: the bar's events and the fight's end, WC.snapshotLater); in a
+-- fight those wait like a heartbeat's (dropped, the heartbeat owed), so the fight's end never runs a rider twice nor in the next fight
+function WC.runRiders(reason, queued)
+    if queued or DEFER[reason] then
+        for _, r in ipairs(riders) do
+            if r.queued then
+                if reason == "zone" then r.queued = "zone" end
+            else
+                r.queued = reason
+                qTail = qTail + 1
+                queue[qTail] = r
+            end
+        end
+        if not draining and queue[qHead] then draining = true; C_Timer.After(0, drain) end
+        return
+    end
+    for _, r in ipairs(riders) do runOne(r, reason) end
+end
+function WC.ridersPending() return qTail - qHead + 1 end
+
+-- ---------------------------------------------------------------- Linux Streaming Edition: the fork's two helpers, kept for its own
+-- modules (THE 1.0.47 MERGE, 2026-12-07: upstream's fb1 / core4 / core5 frame-budget work replaced the fork's spread1 / spread2 /
+-- encode1 / rider1 / full1 in Core and Sink; these two stay because the fork's add-on code calls them).
+-- WC.spread(key, fn): run fn on a LATER frame, at most one such job per frame, in the order asked; a key already waiting is not queued
+-- twice. Only for work the app can wait a few frames for (documents); never for anything secure.
+if type(WC.spread) ~= "function" then
     local q, waiting = {}, {}
     local runner = CreateFrame("Frame")
     runner:Hide()
@@ -252,8 +336,7 @@ do
         local job = table.remove(q, 1)
         if not job then self:Hide(); return end
         waiting[job.k] = nil
-        local ok, err = pcall(job.fn)
-        if not ok and WC.noteError then pcall(WC.noteError, "spread " .. tostring(job.k) .. ": " .. tostring(err)) end
+        pcall(job.fn)
         if #q == 0 then self:Hide() end
     end)
     function WC.spread(key, fn)
@@ -265,180 +348,12 @@ do
     end
     function WC.spreadQueued() return #q end
 end
-
--- spread2 (2026-11-20, perf3's hitch watcher: a ~140 ms frame at EVERY 15 s heartbeat, out of combat, no event: Core's full document
--- and 18 add-ons' heartbeat riders -- each re-sending its whole list -- all ran in the one frame, inside WC.snapshot). A rider now
--- hooks the snapshot through WC.onSnapshot(key, fn): fn(reason) runs on a later frame through WC.spread, one rider per frame, in
--- the order asked. Same reasons, same documents, just not all at once. (key + reason: two different reasons both run.)
-function WC.onSnapshot(key, fn)
-    if type(WC.snapshot) ~= "function" then return false end
-    hooksecurefunc(WC, "snapshot", function(reason)
-        if type(WC.spread) ~= "function" then return fn(reason) end
-        WC.spread("ride:" .. key .. ":" .. tostring(reason), function() fn(reason) end)
-    end)
-    return true
-end
-
--- ---------------------------------------------------------------- perf1 (Linux Edition 2026-11-20, the user: "a small stutter when i
--- initiate combat", option 3: spread the combat-start work). MEASURE FIRST, READ ONLY: from the first PLAYER_REGEN_DISABLED handler
--- (this file's frame registers before the other modules') to the next two frames: how long, how many documents were encoded and
--- sent, how many bytes, the encoder's time. One "perf" document per fight start (and the last 10 in WowCompanionDB.perf).
-do
-    local P = { on = false, t0 = 0, n = 0, sn = 0, sb = 0, en = 0, ems = 0, frames = 0, f1 = 0 }
-    WC.perf = P
-    local enc = WC.encode
-    if type(enc) == "function" then
-        WC.encode = function(...)
-            if not P.on then return enc(...) end
-            local s = debugprofilestop()
-            local r = enc(...)
-            P.en = P.en + 1; P.ems = P.ems + (debugprofilestop() - s)
-            return r
-        end
+-- WC.wrapJson(t, v, field, docJson, extra): {type=<t>, v=<v>, [field]=<doc>} around a doc already encoded (its JSON string), so an
+-- emit that encoded the doc for its dedupe key does not encode it again to send. Extra plain fields: extra = { k = v, ... }.
+if type(WC.wrapJson) ~= "function" then
+    function WC.wrapJson(t, v, field, docJson, extra)
+        local s = '{"type":' .. WC.encode(t) .. (v ~= nil and (',"v":' .. WC.encode(v)) or "") .. ',"' .. field .. '":' .. docJson
+        if extra then for k, val in pairs(extra) do if val ~= nil then s = s .. ',"' .. k .. '":' .. WC.encode(val) end end end
+        return s .. "}"
     end
-    local f = CreateFrame("Frame")
-    f:RegisterEvent("PLAYER_REGEN_DISABLED")
-    f:SetScript("OnEvent", function()
-        P.on, P.t0, P.sn, P.sb, P.en, P.ems, P.frames, P.f1, P.f2 = true, debugprofilestop(), 0, 0, 0, 0, 0, 0, 0
-        P.last, P.fr = P.t0, {}
-        f:Show()
-    end)
-    -- perf2 (spread1): the work now lands on later frames, so every one of the first 8 frames is timed (fr = each frame's ms,
-    -- max_ms = the worst); first_ms / two_ms stay comparable with perf1. q = spread jobs still waiting at the end.
-    local FRAMES = 8
-    f:SetScript("OnUpdate", function(self)
-        if not P.on then self:Hide(); return end
-        P.frames = P.frames + 1
-        local now = debugprofilestop()
-        local ms = now - P.t0
-        P.fr[P.frames] = math.floor((now - P.last) + 0.5); P.last = now
-        if P.frames == 1 then P.f1 = ms end
-        if P.frames == 2 then P.f2 = ms end
-        if P.frames < FRAMES then return end
-        P.on = false; self:Hide()
-        P.n = P.n + 1
-        local mx = 0
-        for i = 1, #P.fr do if P.fr[i] > mx then mx = P.fr[i] end end
-        local r = { type = "perf", v = "perf2", n = P.n, first_ms = math.floor(P.f1 + 0.5), two_ms = math.floor(P.f2 + 0.5),
-                    all_ms = math.floor(ms + 0.5), max_ms = mx, fr = P.fr,
-                    docs = P.sn, bytes = P.sb, enc = P.en, enc_ms = math.floor(P.ems + 0.5),
-                    q = WC.spreadQueued and WC.spreadQueued() or -1,
-                    fps = math.floor((GetFramerate and GetFramerate() or 0) + 0.5) }
-        if type(WowCompanionDB) == "table" then
-            WowCompanionDB.perf = WowCompanionDB.perf or {}
-            table.insert(WowCompanionDB.perf, r)
-            while #WowCompanionDB.perf > 10 do table.remove(WowCompanionDB.perf, 1) end
-        end
-        pcall(function() WC.send(WC.encode(r)) end)
-    end)
-    f:Hide()
-end
-
--- ---------------------------------------------------------------- perf3 (Linux Edition 2026-11-20, the user: combat start "still stuttering,
--- but ALOT less, check code for other instances of these stutters"). READ ONLY, A HITCH WATCHER: every frame that took > HITCH_MS
--- (frame to frame, so it holds every event handler run in between) is reported as a "hitch" document: its ms, the events that fired
--- in it (top 8 by count), the documents encoded in it by type (count, ms), bytes sent, the spread queue, and, where this client has
--- C_AddOnProfiler, each add-on's own time in that frame (top 6). At most one per 2 s; the last 20 in WowCompanionDB.hitch.
--- Loading screens are skipped (they are long frames by nature).
-do
-    local HITCH_MS, GAP_S = 40, 2
-    local H = { ev = {}, dt = {}, bytes = 0, last = 0, sentAt = -1e9, loading = false, n = 0 }
-    WC.hitch = H
-    local enc = WC.encode
-    if type(enc) == "function" then
-        WC.encode = function(t, ...)
-            local s0 = debugprofilestop()
-            local r = enc(t, ...)
-            local ty = type(t) == "table" and (rawget(t, "type") or "?") or "?"
-            local d = H.dt[ty]
-            if not d then d = { 0, 0 }; H.dt[ty] = d end
-            d[1] = d[1] + 1; d[2] = d[2] + (debugprofilestop() - s0)
-            return r
-        end
-    end
-    local snd = WC.send
-    WC.send = function(json, ...) if type(json) == "string" then H.bytes = H.bytes + #json end; return snd(json, ...) end
-    local evf = CreateFrame("Frame")
-    pcall(evf.RegisterAllEvents, evf)
-    evf:SetScript("OnEvent", function(_, e)
-        if e == "LOADING_SCREEN_ENABLED" then H.loading = true elseif e == "LOADING_SCREEN_DISABLED" then H.loading = false end
-        H.ev[e] = (H.ev[e] or 0) + 1
-    end)
-    local prof = type(C_AddOnProfiler) == "table" and type(C_AddOnProfiler.GetAddOnMetric) == "function"
-                 and type(Enum) == "table" and type(Enum.AddOnProfilerMetric) == "table" and Enum.AddOnProfilerMetric.LastTime
-    local names = nil
-    local function addonTimes()
-        if not prof then return nil end
-        if not names then
-            names = {}
-            local n = (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns()) or 0
-            for i = 1, n do
-                local nm = C_AddOns.GetAddOnInfo(i)
-                if nm and C_AddOns.IsAddOnLoaded(i) then names[#names + 1] = nm end
-            end
-        end
-        local out = {}
-        for _, nm in ipairs(names) do
-            local ok, v = pcall(C_AddOnProfiler.GetAddOnMetric, nm, prof)
-            if ok and type(v) == "number" and v >= 1 then out[#out + 1] = { nm, math.floor(v * 10 + 0.5) / 10 } end
-        end
-        table.sort(out, function(a, b) return a[2] > b[2] end)
-        while #out > 6 do table.remove(out) end
-        return out
-    end
-    local function top(t, n, key)
-        local a = {}
-        for k, v in pairs(t) do a[#a + 1] = { k, v } end
-        table.sort(a, function(x, y) return key(x[2]) > key(y[2]) end)
-        local out = {}
-        for i = 1, math.min(n, #a) do out[i] = a[i] end
-        return out
-    end
-    local f = CreateFrame("Frame")
-    f:SetScript("OnUpdate", function()
-        local now = debugprofilestop()
-        local ms = now - H.last
-        H.last = now
-        -- a burst (a fight's start is two heavy frames in a row): up to 3 consecutive hitch frames, then the 2 s gap again
-        local burst = H.prevHitch and (H.burst or 0) < 3
-        if ms > HITCH_MS and not H.loading and (burst or GetTime() - H.sentAt >= GAP_S) and ms < 5000 then
-            H.burst = burst and (H.burst or 0) + 1 or 1
-            H.sentAt = GetTime(); H.n = H.n + 1
-            local docs = {}
-            for _, e in ipairs(top(H.dt, 8, function(v) return v[2] end)) do
-                docs[#docs + 1] = { e[1], e[2][1], math.floor(e[2][2] + 0.5) }
-            end
-            local evs = {}
-            for _, e in ipairs(top(H.ev, 8, function(v) return v end)) do evs[#evs + 1] = { e[1], e[2] } end
-            local r = { type = "hitch", v = "perf3", n = H.n, ms = math.floor(ms + 0.5), ev = evs, docs = docs, bytes = H.bytes,
-                        q = WC.spreadQueued and WC.spreadQueued() or -1, combat = InCombatLockdown() and true or false,
-                        fps = math.floor((GetFramerate and GetFramerate() or 0) + 0.5) }
-            -- perf4: Core's snapshot ran in this frame: each part's ms (bar, equipment, player, map, bags, send) and its reason
-            local ST = WC.snapT
-            if type(ST) == "table" and type(ST.at) == "number" and ST.at > now - ms then
-                local function r1(v) return type(v) == "number" and math.floor(v * 10 + 0.5) / 10 or nil end
-                r.snap = { reason = ST.reason, sent = ST.sent, bar = r1(ST.bar), eq = r1(ST.eq), player = r1(ST.player), map = r1(ST.map),
-                           bags = r1(ST.bags), send = r1(ST.send), bytes = ST.bytes }
-            end
-            local okA, at = pcall(addonTimes)
-            if okA and at then r.addons = at end
-            if type(WowCompanionDB) == "table" then
-                WowCompanionDB.hitch = WowCompanionDB.hitch or {}
-                table.insert(WowCompanionDB.hitch, r)
-                while #WowCompanionDB.hitch > 20 do table.remove(WowCompanionDB.hitch, 1) end
-            end
-            H.ev, H.dt, H.bytes = {}, {}, 0
-            pcall(function() WC.send(WC.encode(r)) end)
-        end
-        H.prevHitch = ms > HITCH_MS and H.burst ~= nil and GetTime() == H.sentAt
-        H.ev, H.dt, H.bytes = {}, {}, 0
-    end)
-end
-
--- encode1 (beta 2026-11-20): a document {type=<t>, v=<v>, [field]=<doc>} built around a doc already encoded (its JSON string),
--- so an emit that encoded the doc for its dedupe key does not encode it again to send. Extra plain fields: extra = { k = v, ... }.
-function WC.wrapJson(t, v, field, docJson, extra)
-    local s = '{"type":' .. WC.encode(t) .. (v ~= nil and (',"v":' .. WC.encode(v)) or "") .. ',"' .. field .. '":' .. docJson
-    if extra then for k, val in pairs(extra) do if val ~= nil then s = s .. ',"' .. k .. '":' .. WC.encode(val) end end end
-    return s .. "}"
 end

@@ -21,6 +21,15 @@ object NativeHeap {
     /** GamePageOut: the game client [pid]'s request (SIGURG with DS Forever's GAME value) to its thread [tid] only, never to the
      *  process (its main thread); 0 = sent, -3 = that thread is gone (ESRCH), else -errno */
     @JvmStatic private external fun pageOutSignalGame(pid: Int, tid: Int): Int
+    /** 1554 FileCacheDrop: one of our own files' clean page cache dropped (read-only open, POSIX_FADV_DONTNEED): {rc (0 = done, else
+     *  -errno), size, cached bytes before, after (-1 = not counted)} (dsf_heap.c) */
+    @JvmStatic private external fun dropFileCache(path: String): LongArray?
+    /** fix/log-trim A (LogTrim): the game's log's already-read part freed (fallocate PUNCH_HOLE | KEEP_SIZE on [from, from + len), the
+     *  size kept): {rc (0 = done, else -errno), size, allocated bytes before, after} (dsf_heap.c) */
+    @JvmStatic private external fun punchLog(path: String, from: Long, len: Long): LongArray?
+    /** fix/log-trim A (LogTrim's fallback): the log emptied only if it is exactly [size] bytes now: {rc (0 = done, -EAGAIN = another
+     *  size, else -errno), the size seen} (dsf_heap.c) */
+    @JvmStatic private external fun truncateLog(path: String, size: Long): LongArray?
 
     /** the library is in the APK */
     val available: Boolean get() = loaded
@@ -44,6 +53,14 @@ object NativeHeap {
     fun pageOutSignalNow(pid: Int): Int = if (!loaded) -1 else runCatching { pageOutSignal(pid) }.getOrDefault(-1)
     /** GamePageOut: the request to the game client's thread [tid], 0 = sent, -3 = the thread is gone; without the library -1 */
     fun pageOutSignalGameNow(pid: Int, tid: Int): Int = if (!loaded) -1 else runCatching { pageOutSignalGame(pid, tid) }.getOrDefault(-1)
+
+    /** FileCacheDrop: [dropFileCache] for [path]; null without the library (the caller falls back to Os.posix_fadvise) */
+    fun dropFileCacheNow(path: String): LongArray? = if (!loaded) null else runCatching { dropFileCache(path) }.getOrNull()
+
+    /** LogTrim: [punchLog]; null without the library */
+    fun punchLogNow(path: String, from: Long, len: Long): LongArray? = if (!loaded) null else runCatching { punchLog(path, from, len) }.getOrNull()
+    /** LogTrim: [truncateLog]; null without the library */
+    fun truncateLogNow(path: String, size: Long): LongArray? = if (!loaded) null else runCatching { truncateLog(path, size) }.getOrNull()
 
     /** the purge with its line for the relief's mem.log line, "" without the library; any thread (MemWatch's own) */
     fun purgeLine(): String {

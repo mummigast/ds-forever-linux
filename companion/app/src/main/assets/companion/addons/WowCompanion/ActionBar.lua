@@ -2,6 +2,48 @@
 -- nbar1 (issue #195 "Adaptative layout for action bars port to main screen", the user 2026-11-12: a "Nintendo" choice next to On / Off /
 -- Dynamic for the top screen's action bar, DS Forever's Nintendo-layout bar REPLACING the stock one in the same spot, the live layer
 -- only, cooldown + charge sweeps by the duration-object route with a dim fallback): WC.nbar / WC.nbarSet, at "THE NINTENDO BAR" below.
+-- nbar46 THE DS TOOLBAR UNDER A LOOT WINDOW (fix/loot-dpad-bar; the user on test 1603, 2026-12-06: "When looting the dpad shows the
+-- default buttons under the toolbar which should basically never show at all when ds toolbar is on"): a loot window (any game window)
+-- makes PadMap's router step aside for it (dpadState on false, aside = the window), so the bare D-pad fell back to the game's slots 1-4.
+-- While a window owns the pad (barsUsable false) the game's D-pad never fires those slots: NB.refresh draws the toolbar when it is
+-- wanted and a window owns the pad, or a room holds (aside "room", the app's band rule) - the app's band says the same (CastView
+-- roomBarLive). A pop-up that leaves the bars usable still shows the slots (the D-pad fires them). Display only; nothing else changed.
+-- nbar45 THE APP DRAWS THE TOP WINGS (feat/app-wings; the user's pick 2026-12-05 "App draws both": the top half of the slide and the
+-- bottom half as ONE piece, the same icons on both screens): while PadMap m224's lease holds (WC.padMap.appWingsOn, Book b99's
+-- fourth-page code 33; read with the flag every FLAG_S) and the Wings would SLIDE, our Wings' frame is alpha 0 - the app's own layer
+-- over the game draws them with the band's art and one clock. The frames take no mouse and use no secure template, so alpha 0 is all it
+-- takes (they still lay out, solve and place as before: dropping the lease shows them at once). We stay the LAYOUT AUTHORITY: NB.planSend
+-- says the solved spots ("wingsplan": the halves, plates, chips and the HUD block in 1080-line px from the top-left) whenever they
+-- change while the lease holds - never per frame. A fade, a glide (Nintendo mode) and single screen mode stay ours. At "nbar45" below.
+-- nbar39 THE CASTING OUTLINE ON EVERY TOP BUTTON (fix/topcast-glow; the user on test 1549: "I was casting shit with no glow on the top
+-- screen", "The glow works on the hold to cast but seemingly not anything else on the top screen"): nbar37's outline lit only for a
+-- cast UnitCastingInfo named plainly, on a button whose spell id / icon was that cast's. Now (1) AN INSTANT (UNIT_SPELLCAST_SUCCEEDED
+-- with no cast of its own shown: no START ever came) lights its button's gold outline for NB.CAST_FLASH_S (0.18 s, the bottom strip's
+-- CastStripModel.INSTANT_MS) - never for the shown cast's own SUCCEEDED (that outline simply goes with the cast); (2) A MACRO on the
+-- game's bar (GetActionInfo "macro" with no "spell" sub-type) is the spell it casts now (NB.macroSpell: GetActionText's name ->
+-- GetMacroIndexByName -> GetMacroSpell, else the slot's own index), so its button matches the cast by id whatever its picture; (3) the
+-- cast's spell id / icon unreadable (nil or secret through SN) falls back to the event's own spellID (and that spell's texture); a
+-- START whose times read nothing plain keeps the outline alone from the event (castMk.glow, ended by its own STOP / INTERRUPTED /
+-- FAILED / SUCCEEDED, at most NB.CAST_GLOW_S). Auto Shot / Auto Attack / Shoot (WC.autoShotIds) still never light, flash or end it.
+-- Every layer the Wings / Nintendo bar draws (bare, ZL, ZR, ZL+ZR, in and out of fights) is NB.f.btn 1-8: the same NB.castMark.
+-- Read only; our own plain texture shown / hidden; nothing secure, no binding, no CVar, no macro written.
+-- nbar38 THE int/1549 MERGE (test build 1549): fix/cast-glow's, fix/radial-icons' and feat/single-layout-editor's nbar37s, all
+-- three kept as each wrote them (their notes below and inline; radial-icons' at the spell radial's command); one tag above every
+-- branch's. Nothing else changed.
+-- nbar37 THE CASTING OUTLINE, A THINNER CHARGE RING, A CAST NEVER CUT BY AUTO SHOT (fix/cast-glow; the user on 1.0.44: "on the not hold
+-- to cast buttons they don't glow at all when casting either and I want them to"; "Could we make the smaller hold to cast ring slightly
+-- thinner? It looks chunky"; the hunter: "when opening with my aimshot macro it also does an auto shot at the same time that it finishes
+-- his cast, but like it visually glitches and looks like it stops the cast when its still going"): (1) a Wings button whose spell (by
+-- id, else by icon) is being cast or channelled wears the takeover's gold checked ring (b.csel, NB.castMark) until the cast ends - set at
+-- once on the cast's own events, and the cast's spell id rides hudS.cs (`id`) for Home's buttons; (2) the charge ring's track
+-- NB.HOLD_RING_W (2.25) a side, was 3.5, its glow discs smaller in step; (3) noteCast ends the cast shown only on ITS OWN words: Auto
+-- Shot / Auto Attack / Shoot (the swing timer's) never, a word for another castGUID (or, with none, another spell) never - unless the
+-- shown cast is past its own end (never stuck). Plain textures of our own; nothing secure, no binding, no CVar.
+-- nbar37 SINGLE SCREEN MODE'S LAYOUT EDITOR (PadMap m210, Book b91; the user, 2026-11-30: "give me a home layout and combat layout to
+-- configure by hand"): while single screen mode is on, the app's Wings place (PadMap wingsPlace: Home layout's spread / lift / scale at
+-- rest, Combat layout's at the fight spot, blended by the rest's own ease) laid over the spot in NB.topApply (NB.singlePlace): each half
+-- SPREAD px a step further out, LIFT px a step up, the size SCALE a step (from 20 = as before). Our frames only, display only, no
+-- table made while it is settled. Nothing else changed.
 -- nbar36 THE 1546 MERGE OF fix/issue-636's nbar35 AND fix/castbar-feedback's cb18 (both changed this file): one tag above both;
 -- nbar35's Stance Bar trigger layer (NB.resolve, trigcd's places) and cb18's tap-to-cast feedback (castcd, castev, hudS.fs) kept
 -- as each branch had them - they share no function. Nothing else changed.
@@ -1148,7 +1190,7 @@ end
 -- party set is never armed and a party-layer edit is refused "cb-phidden"; the party slots are KEPT (the D5 rule). The document says
 -- `p` (the party slots, their cells 17-24 while built), `ps` = 1 while Bar in Party mode is on, `pl` = 1 (this add-on has the layer).
 do
-local CBV = "cb19"   -- bump on every change; cb19 THE 1.0.44 MERGE (Linux Streaming Edition, 2026-12-01): both lines kept. Upstream 1.0.44: cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID | Fork:      -- cb17: cells 25 / 26 cancel the two pinned buffs (Auras pins), by keys in fights too; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID
+local CBV = "cb20"   -- cb20 THE 1.0.47 MERGE (Linux Streaming Edition, 2026-12-07): both lines kept. Fork: bump on every change; cb19 THE 1.0.44 MERGE (Linux Streaming Edition, 2026-12-01): both lines kept. Upstream 1.0.44: cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID | Fork:      -- cb17: cells 25 / 26 cancel the two pinned buffs (Auras pins), by keys in fights too; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID || Upstream 1.0.47: cb19 A SPELL RADIAL ON THE BAR WEARS ITS PICK (PadMap m210, Radial q9): a radial command's slot carries its shown spell (`ms`), and CB.cdSpell gives it (its cooldown, its state); cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID
 local CB_PADTAB_PICK = { 39, 19 }        -- cb2: padtab 39 (the one-shot pick) then 19 (its cast bar code): Book b55 -> WC.castBarPick
 local CB_N, CB_PICK_COL, CB_PICK_S = 8, 8, 2   -- cb6: 8 slots (cells 0-7), the pick cell 8
 local CB_OLD_N = 12                      -- cb3: the slots a cb1 / cb2 store may hold (cb6: migrated to the first 8)
@@ -1580,6 +1622,7 @@ local function cbEntries(layer)
             else
                 local c = cbCmd(x.key)
                 r.k, r.key, r.n, r.i = "command", x.key, c and type(c.n) == "string" and c.n or nil, c and cbId(c.i) and c.i or nil
+                r.ms = c and cbId(c.sid) and c.sid or nil      -- cb19: a spell radial's shown spell (PadMap m210)
             end
             e[#e + 1] = r
         elseif q[i] then
@@ -1878,6 +1921,7 @@ function CB.cdSpell(e)
         local mi = cbNum(function() return GetMacroIndexByName(e.n) end)
         return mi and cbNum(function() return GetMacroSpell(mi) end) or nil
     end
+    if e.k == "command" then local c = cbCmd(e.key); return c and cbId(c.sid) and c.sid or nil end    -- cb19: a spell radial's pick
     return nil
 end
 -- cb17: a pet's spell (Spells s10 knows its name) on the pet bar -> the pet bar's own cooldown while it reads plainly: true / false, the
@@ -2478,7 +2522,16 @@ end
 -- UnitChannelInfo's 7th return, read through S() and compared after it), ce.h = 1 when a CHANNEL ended (its own finish).
 -- f-cast-name: cs.nm = the cast's name, cs.i = its icon (texture file ID), for the bar's centred name and its icon.
 local castNow, castEnd = nil, nil
+-- nbar37: the shown cast's castGUID (kept here, never on the wire: hudS.cs is castNow itself)
+local castGuid = nil
+-- nbar39: the outline's own marks beside castNow: `flash` an instant's moment { id, i, t }; `glow` a cast whose times read nothing plain
+-- (its spell from the event alone) { id, i, g, k, t }
+local castMk = { flash = nil, glow = nil }
 WC.hudCastSeen, WC.hudCastDropped = 0, 0
+-- nbar37: the swing timer's spells - Auto Shot, Auto Attack, Shoot: their words never start or end the cast shown
+WC.autoShotIds = WC.autoShotIds or { [75] = true, [6603] = true, [5019] = true }
+WC.hudCastNow = function() return castNow end                      -- the off-device tests' handle (read only)
+WC.hudCastEnd = function() return castEnd end
 
 local function castTimes(fn)
     local st = SN(function() return select(4, fn("player")) end)
@@ -2486,8 +2539,25 @@ local function castTimes(fn)
     return st, en
 end
 
-local function noteCast(event)
+local function noteCast(event, guid, sid)
     local now = SN(GetTime) or 0
+    local g = realStr(SV(guid))
+    local id = SN(function() return sid end)
+    if id and WC.autoShotIds[id] then return end                      -- nbar37: the swing timer's, never the cast bar's
+    -- nbar39: the outline's marks, before the cast bar's own words below (they may return early)
+    local gl = castMk.glow
+    local glOwn = gl and ((g and gl.g and g == gl.g) or (not (g and gl.g) and (not id or not gl.id or id == gl.id)))
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and id then
+        -- an instant: no cast of its own shown (none at all, or another's) -> its moment's outline; the shown cast's own SUCCEEDED: none
+        local own = (castNow and ((castNow.id and id == castNow.id) or (g and castGuid and g == castGuid))) or (gl and glOwn)
+        if not own then
+            castMk.flash = { id = id, i = num(S(api("C_Spell", "GetSpellTexture"), id)), t = now }
+        end
+    end
+    if gl and glOwn and (event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" or event == "UNIT_SPELLCAST_INTERRUPTED"
+        or event == "UNIT_SPELLCAST_FAILED" or (event == "UNIT_SPELLCAST_SUCCEEDED" and gl.k == "c")) then
+        castMk.glow = nil
+    end
     if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_DELAYED"
         or event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
         local ch = event:find("CHANNEL", 1, true) ~= nil
@@ -2496,6 +2566,10 @@ local function noteCast(event)
         WC.hudCastSeen = WC.hudCastSeen + 1
         local st, en = castTimes(fn)
         if not st or not en or en <= st then
+            -- nbar39: no plain times (no cast bar), but the button's outline still: the event's own spell, until its own end word
+            if id and (event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START") then
+                castMk.glow = { id = id, i = num(S(api("C_Spell", "GetSpellTexture"), id)), g = g, k = ch and "h" or "c", t = now }
+            end
             WC.hudCastDropped = WC.hudCastDropped + 1
             if WC.hudCastDropped == 1 then WC.emit({ type = "cap", hudCast = { first = "dropped", ev = event } }) end
             return
@@ -2516,8 +2590,20 @@ local function noteCast(event)
         if type(tx) == "string" then castNow.nm = realStr(tx)
         else castNow.nm = realStr(S(function() return (fn("player")) end)) end
         castNow.i = SN(function() return select(3, fn("player")) end)
+        -- nbar37: its spell (UnitCastingInfo's 9th / UnitChannelInfo's 8th return; plain for "player") for Home's casting outline, and
+        -- its castGUID (the event's) to tell its own words from another cast's
+        castNow.id = SN(function() return select(ch and 8 or 9, fn("player")) end)
+        -- nbar39: an id / icon that reads nothing plain (nil, or secret through SN): the event's own spellID, and that spell's texture
+        if not castNow.id and id then castNow.id = id end
+        if not castNow.i and castNow.id then castNow.i = num(S(api("C_Spell", "GetSpellTexture"), castNow.id)) end
+        castMk.glow = nil
+        castGuid = g
         castEnd = nil
     elseif not castNow then
+        return
+    elseif now < castNow.e + 0.5 and ((g and castGuid and g ~= castGuid) or (not (g and castGuid) and id and castNow.id and id ~= castNow.id)) then
+        -- nbar37 (the hunter's Aimed Shot opener with Auto Shot): a word for ANOTHER cast (its castGUID, or with none its spell) leaves
+        -- the one shown alone - while that one is still within its own time (past it, any word ends it: never stuck)
         return
     elseif event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
         -- nbar18 (the top bar's review): a FAILED / INTERRUPTED of ANOTHER press while this cast runs (a spell pressed mid-cast: "Another
@@ -2688,12 +2774,19 @@ local function emitState(force)
     end
     local ok, st = pcall(buildState)
     if not ok then noteError(st); return false end
-    local key = WC.encode(st)                 -- g is added after, so the diff ignores the clock
+    -- fb1: each field encoded once (WC.encodeParts): the key from them, the sent state from the same parts and the clock
+    local parts = WC.encodeParts and WC.encodeParts(st) or {}
+    local key = WC.encodeWith and WC.encodeWith(st, parts) or WC.encode(st)   -- g is added after, so the diff ignores the clock
     if key == lastStateKey and not force then return false end
     st.g = now
     lastStateKey, lastStateAt = key, now
     WC.hudStateEmits = WC.hudStateEmits + 1
-    WC.send(WC.encode({ type = "full", v = WC.VERSION, actionbar = { hudS = st } }))
+    local out = { type = "full", v = WC.VERSION, actionbar = { hudS = st } }
+    if WC.encodeWith then
+        WC.send(WC.encodeWith(out, { actionbar = '{"hudS":' .. WC.encodeWith(st, parts) .. '}' }))
+    else
+        WC.send(WC.encode(out))
+    end
     WC.push()
     return true
 end
@@ -2897,12 +2990,24 @@ end
 -- and pcall'd; without them (or refused) the button is dimmed while its NeverSecret isActive says it cools (no sweep). The route that
 -- worked rides one "cap" line (probe "nbarcd") out of a fight and one in a fight per login. A secret is never compared or computed.
 ---------------------------------------------------------------------------------------------------
+-- nbar42 COOLDOWN NUMBERS (PadMap m221, Book b98; the user, 2026-12-05: "We need to add a setting to show cooldown numbers on both the
+-- tap to cast bar and action bar. My preference is that it hides but others may want it"): the app's Settings > Controller > Buttons
+-- "Cooldown numbers" (OFF by default) reaches us as WC.cdnSet (PadMap's fourth-page codes 35 off / 36 on, in memory only). While it is
+-- on, each button of our bar (the Nintendo bar and its fight form, the Wings) that is cooling down wears the seconds left in the middle of
+-- its icon - white, a thick dark outline, sized from the button: "1m" / "2m" from 60 s (minutes, rounded up), else whole seconds. One
+-- FontString per button, made the first time it is needed, its text set only when the shown number changes (NB.cdnTick on the bar's own
+-- tick, NB.POLL_S; the strings cached in NB.CDN_TXT). THE TIMES ARE PLAIN ONLY - never a secret read, compared or computed: tcd1's estimate
+-- on a trigger place (our own numbers), the bar slot's plain start / length (buttonState, out of a fight), a spell's plain
+-- C_Spell.GetSpellCooldown (read inside SPELL_UPDATE_COOLDOWN, when isOnGCD is trusted, by our own small frame registered only while the
+-- setting is on), else - its NeverSecret flags saying it cools and not the GCD - the length tcd1 learned (TCD.length) counted from the
+-- moment it was first seen cooling. Hidden for the GCD (1.5 s or less), an empty or unusable button, and when no length is known. No CVar
+-- (not the game's countdownForCooldowns), no binding, no macro; OFF = no frame registered, no read, no FontString touched.
 -- nbar6 MOVABLE HOME'S SWAP (the user's rulings 2026-11-20, SPEC.txt section 6 item 5; PadMap m178): the DS toolbar's icons on the bare
 -- D-pad are picked by the router's WORD (padmap dpad `d`: after a swap Left is "map"), never by position (NB.TOOLBAR_BY).
 -- nbar7: the fight form "Wings" (NB.TOP / NB.top, after WC.nbarSet), the halves placed by NB.hx / NB.hy (the joined bar: -DX / DX)
 -- nbar11: B the square (D-pad) slot, BC the round (face) slot - the band's 40 / 38 units x 1.15; INSET the icon inside its ring; GLYPH the
 -- badge at the ring's top-right (GLYPH_AT: its centre from the slot's, circles lower as drawSlot's), FOCUS the glow past the slot
-local NB = { V = "nbar36", on = false, built = false, B = 46, BC = 44, INSET = 3.5, GLYPH_AT = { 13.2, 13.2, 9.8 }, FOCUS = 30,
+local NB = { V = "nbar46", on = false, built = false, B = 46, BC = 44, INSET = 3.5, GLYPH_AT = { 13.2, 13.2, 9.8 }, FOCUS = 30,
              -- nbar13: the game's controller events after which NB.idx (the held layer's button numbers) is looked up again
              PAD_EV = { "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONFIGS_CHANGED" },
              PAD_SET = { GAME_PAD_CONNECTED = true, GAME_PAD_DISCONNECTED = true, GAME_PAD_ACTIVE_CHANGED = true, GAME_PAD_CONFIGS_CHANGED = true },
@@ -2950,7 +3055,10 @@ NB.HOLD_QCAP = 30
 -- nbar28: the game's checked gold (the casting ring's yellow), not nbar25's orange { 1, 0.78, 0.3 }
 NB.HOLD_GOLD, NB.HOLD_FULL, NB.HOLD_GLOW = { 0.965, 0.84, 0.22 }, { 1, 0.93, 0.5 }, { 0.965, 0.84, 0.22 }
 -- nbar28: the glow's three discs beyond the ring's track (units added to its size) and their share of the glow's alpha
-NB.HOLD_GLOW_ADD, NB.HOLD_GLOW_A = { 3, 6, 10 }, { 1, 0.55, 0.25 }
+NB.HOLD_GLOW_ADD, NB.HOLD_GLOW_A = { 2, 4, 6.5 }, { 1, 0.55, 0.25 }
+-- nbar37 (the user: "Could we make the smaller hold to cast ring slightly thinner? It looks chunky"): the ring's track a side (was 3.5:
+-- HOLD_R + 7 across), its glow discs above smaller in step (were + 3 / 6 / 10) and still starting at the track's edge
+NB.HOLD_RING_W = 2.25
 NB.HOLD_OUT = { [0] = { -1, -1 }, [1] = { -1, 1 }, [2] = { 1, 1 } }          -- by the drawn spot: up, left / down, right (y down)
 -- nbar31 THE HOLD MORPH: in / back (s; Home's HoldMorph.IN_MS / OUT_MS), the morph from which the checked face takes the look over,
 -- the tap's art this much smaller at the full morph
@@ -2995,7 +3103,7 @@ function NB.holdBadge(b)
     -- o'clock to the fire point (started once when it shows); the badge over its middle leaves a ring; "full" when charged
     local rg = CreateFrame("Frame", nil, b.top)
     pcall(rg.EnableMouse, rg, false)
-    rg:SetSize(NB.HOLD_R + 8, NB.HOLD_R + 8)
+    rg:SetSize(NB.HOLD_R + 2 * NB.HOLD_RING_W + 1, NB.HOLD_R + 2 * NB.HOLD_RING_W + 1)
     rg:SetPoint("CENTER", hb, "CENTER", 0, 0)
     pcall(function() rg:SetFrameLevel(b.top:GetFrameLevel() + 1) end)
     local function circled(t)
@@ -3011,7 +3119,7 @@ function NB.holdBadge(b)
     for i, add in ipairs(NB.HOLD_GLOW_ADD) do
         local g = rg:CreateTexture(nil, "BACKGROUND", nil, 1 - i)
         g:SetPoint("CENTER", rg, "CENTER", 0, 0)
-        g:SetSize(NB.HOLD_R + 7 + add, NB.HOLD_R + 7 + add)
+        g:SetSize(NB.HOLD_R + 2 * NB.HOLD_RING_W + add, NB.HOLD_R + 2 * NB.HOLD_RING_W + add)
         pcall(g.SetColorTexture, g, NB.HOLD_GLOW[1], NB.HOLD_GLOW[2], NB.HOLD_GLOW[3], 1)
         circled(g)
         rg.glows[i] = g
@@ -3019,7 +3127,7 @@ function NB.holdBadge(b)
     rg.glow = rg.glows[1]
     rg.trk = rg:CreateTexture(nil, "ARTWORK", nil, 0)
     rg.trk:SetPoint("CENTER", rg, "CENTER", 0, 0)
-    rg.trk:SetSize(NB.HOLD_R + 7, NB.HOLD_R + 7)
+    rg.trk:SetSize(NB.HOLD_R + 2 * NB.HOLD_RING_W, NB.HOLD_R + 2 * NB.HOLD_RING_W)
     pcall(rg.trk.SetColorTexture, rg.trk, 30 / 255, 22 / 255, 12 / 255, 0.45)
     circled(rg.trk)
     rg.cd = CreateFrame("Cooldown", nil, rg, "CooldownFrameTemplate")
@@ -3080,6 +3188,80 @@ function NB.holdBadge(b)
     hb:Hide()
     b.hb = hb
     return hb
+end
+-- nbar37 THE CASTING OUTLINE (the user: "on the not hold to cast buttons they don't glow at all when casting either and I want them
+-- to"): the button whose spell is the cast shown now (noteCast's castNow: by its spell id, else by its icon) wears the takeover's gold
+-- checked ring (the game's border-selected art at b.sz + 8; its fallbacks as b.hsel's) until the cast ends. A takeover's face keeps its
+-- own b.hsel (no second ring). Our own plain texture; shown / hidden only.
+function NB.castRing(b)
+    if b.csel then return b.csel end
+    local t = b.top:CreateTexture(nil, "OVERLAY", nil, 1)
+    t:SetPoint("CENTER", b, "CENTER", 0, 0)
+    t:SetSize(b.sz + 8, b.sz + 8)
+    if not NB.atlasOn(t, "gamepad-actionbar-" .. (b.circle and "circleslot" or "squareslot") .. "-border-selected") then
+        if NB.atlasOn(t, NB.ringAtlas(b.circle, "normal")) then
+            pcall(t.SetDesaturated, t, true)
+            pcall(t.SetVertexColor, t, 1, 0.86, 0.45)
+        else
+            -- a gold plate of the button's shape UNDER the well (the button's own BACKGROUND, below it): the gold shows only round it
+            t = b:CreateTexture(nil, "BACKGROUND", nil, -7)
+            t:SetPoint("CENTER", b, "CENTER", 0, 0)
+            t:SetSize(b.sz + 6, b.sz + 6)
+            pcall(t.SetColorTexture, t, 1, 0.86, 0.45, 0.9)
+            if b.circle then
+                local okM, m = pcall(function() return b:CreateMaskTexture() end)
+                if okM and type(m) == "table" then
+                    pcall(m.SetAllPoints, m, t)
+                    if pcall(m.SetTexture, m, NB.MASK_FILE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") then pcall(t.AddMaskTexture, t, m) end
+                end
+            end
+        end
+    end
+    t:Hide()
+    b.csel = t
+    return t
+end
+-- the cast shown now is [sid]'s / [icon]'s
+-- nbar39: or the instant's moment (castMk.flash, NB.CAST_FLASH_S) or a cast known only by its event (castMk.glow, NB.CAST_GLOW_S at most)
+NB.CAST_FLASH_S, NB.CAST_GLOW_S = 0.18, 10
+local function castHit(c, sid, icon)
+    if c.id and sid and c.id == sid then return true end
+    return c.i ~= nil and icon ~= nil and c.i == icon               -- (a macro's / an item's button; a talent's override: its picture)
+end
+function NB.castIs(sid, icon)
+    local now = SN(GetTime) or 0
+    local c = castNow
+    if c and not (c.e and now > c.e + 0.5) and castHit(c, sid, icon) then return true end
+    local gl = castMk.glow
+    if gl and now - gl.t < NB.CAST_GLOW_S and castHit(gl, sid, icon) then return true end
+    local fl = castMk.flash
+    return fl ~= nil and now - fl.t < NB.CAST_FLASH_S and castHit(fl, sid, icon)
+end
+-- nbar39: a macro slot of the game's bar -> the spell it casts now (GetActionInfo gives it with the "spell" sub-type: spellIdOf; else its
+-- name -> GetMacroIndexByName -> GetMacroSpell, else the slot's own id as the macro's index). Reads only; nil when nothing reads plainly.
+function NB.macroSpell(d)
+    if type(d) ~= "table" or d.k ~= "macro" then return nil end
+    local nm = (d.s or 0) > 0 and realStr(S(A("GetActionText"), d.s)) or nil
+    local mi = nm and num(S(_G.GetMacroIndexByName, nm)) or nil
+    if not (mi and mi > 0) and (d.sub == nil or d.sub == "") and d.id and d.id >= 1 and d.id <= 150 then mi = d.id end
+    if not (mi and mi > 0) then return nil end
+    local sid = num(S(_G.GetMacroSpell, mi))
+    return (sid and sid > 0) and sid or nil
+end
+function NB.castMark(b)
+    local on = b.kind ~= "empty" and b.kind ~= nil and NB.castIs(b.csid, b.cicon) and not (b.hto and NB.holdHere(b))
+    if on then
+        local t = NB.castRing(b)
+        if not t:IsShown() then t:Show() end
+        pcall(t.SetAlpha, t, 1)
+    elseif b.csel and b.csel:IsShown() then
+        b.csel:Hide()
+    end
+end
+function NB.castMarks()
+    local f = NB.f
+    if not (f and f.btn) then return end
+    for p = 1, 8 do pcall(NB.castMark, f.btn[p]) end
 end
 -- nbar25: the takeover's face and its golden ring shown / hidden together, at [a]
 function NB.holdFace(b, show, a)
@@ -4016,6 +4198,11 @@ function NB.resolve(set, p, lay, page, fight, dpadOn, hasTarget, form)
     -- nbar2: what the button holds outside the fight pictures: a command / binding (also under a fight-layer entry: its Otherwise)
     local function base()
         if v then
+            -- nbar37 (PadMap m210): a spell radial's command is its shown spell (its picture, sweeps, tints; trigcd's place)
+            if v.kind == "command" and num(v.sid) then return { kind = "spell", id = num(v.sid), icon = v.i } end
+            if v.kind == "combat" and v.ov and v.base == "command" and type(v.o) == "table" and num(v.o.sid) then
+                return { kind = "spell", id = num(v.o.sid), icon = v.o.i }
+            end
             if v.kind == "command" or v.kind == "bind" then return { kind = "icon", icon = v.i } end
             if v.kind == "combat" and v.ov and (v.base == "bind" or v.base == "command") and type(v.o) == "table" then
                 return { kind = "icon", icon = v.o.i }
@@ -4153,6 +4340,155 @@ function NB.cool(b, e, st, tk)
     return "dim"
 end
 
+-- nbar42 COOLDOWN NUMBERS (see the note at nbar42 above): what each button's number counts to (b.cnEnd, game time), its text, the switch
+NB.CDN_GCD = 1.5                    -- a cooldown this long or shorter is the GCD's: no number
+NB.CDN_TXT = {}                     -- shown value -> its text (seconds 1-59; minutes as -n), made once each
+NB.cdnEp = 0                        -- SPELL_UPDATE_COOLDOWN's count while on (a spell button reads again after one)
+-- a value's text: n > 0 seconds, n < 0 minutes ("2m"); cached
+function NB.cdnText(v)
+    local t = NB.CDN_TXT[v]
+    if not t then
+        t = (v < 0) and (tostring(-v) .. "m") or tostring(v)
+        NB.CDN_TXT[v] = t
+    end
+    return t
+end
+-- the value shown for [left] seconds: 0 = none; whole seconds rounded up; from 60 s the minutes rounded up (as a negative number)
+function NB.cdnValue(left)
+    if type(left) ~= "number" or left <= 0 then return 0 end
+    local s = math.ceil(left)
+    if s >= 60 then return -math.ceil(left / 60) end
+    return s
+end
+-- the button's number: one FontString on the ring's frame (over the sweeps), centred on the icon, white with a thick dark outline
+function NB.cdnMake(b)
+    local fs = b.top:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    local size = math.floor((b.sz or NB.B) * 0.42 + 0.5)
+    pcall(function() local fn = fs:GetFont(); if fn then fs:SetFont(fn, size, "THICKOUTLINE") end end)
+    pcall(fs.SetTextColor, fs, 1, 1, 1, 1)
+    pcall(fs.SetShadowOffset, fs, 0, 0)
+    fs:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
+    fs:Hide()
+    b.cn = fs
+    return fs
+end
+function NB.cdnShow(b, v)
+    b.cnV = v
+    if v == 0 then if b.cn then b.cn:Hide() end return end
+    local fs = b.cn or NB.cdnMake(b)
+    fs:SetText(NB.cdnText(v))
+    fs:Show()
+end
+-- the guess while the times are secret: the length tcd1 learned, counted from the moment the cooling was first seen (once a cooldown)
+function NB.cdnGuess(b, e, lk, now)
+    if b.cnLk == lk and b.cnSeen then return end
+    b.cnLk, b.cnSeen, b.cnEnd = lk, now, nil
+    local tc = rawget(WC, "trigCd")
+    if type(tc) ~= "table" or type(tc.thing) ~= "function" or type(tc.length) ~= "function" then return end
+    local t = tc.thing(e)
+    local d = t and tc.length(t) or nil
+    if type(d) == "number" and d > NB.CDN_GCD then b.cnEnd = now + d end
+end
+function NB.cdnClear(b) b.cnEnd, b.cnLk, b.cnSeen = nil, nil, nil end
+-- a spell's cooldown flags and plain times onto its button (b.cnA active, b.cnG on the GCD, b.cnS / b.cnD start / length when plain)
+function NB.cdnSpell(b, id, trusted)
+    b.cnSid = id
+    local ok, t = CALL(api("C_Spell", "GetSpellCooldown"), id)
+    if not ok or type(t) ~= "table" then b.cnA, b.cnG, b.cnS, b.cnD = nil, nil, nil, nil; return end
+    local a, g = tfield(t, "isActive"), tfield(t, "isOnGCD")
+    b.cnA = (a == true or a == false) and a or nil
+    b.cnG = trusted and (g == true or g == false) and g or nil
+    b.cnS, b.cnD = num(tfield(t, "startTime")), num(tfield(t, "duration"))
+end
+-- one button at the redraw (NB.refresh, while on): what its number counts to. [st] the button's state (nil under a takeover), [tk]
+-- tcd1's place
+function NB.cdnRead(b, e, st, tk)
+    local now = SN(GetTime) or 0
+    if type(e) ~= "table" or e.kind == "empty" or (st ~= nil and st.u == 0) then NB.cdnClear(b); b.cnSid = nil; return end
+    local tc = rawget(WC, "trigCd")
+    local est = tk and type(tc) == "table" and type(tc.cur) == "table" and tc.cur[tk] or nil
+    if est and not est.g and type(est.t0) == "number" and type(est.d) == "number" and est.d > NB.CDN_GCD and now < est.t0 + est.d then
+        b.cnLk, b.cnSeen, b.cnEnd = tk, est.t0, est.t0 + est.d                    -- tcd1's estimate: our own plain numbers
+        return
+    end
+    if e.kind == "slot" and e.d then
+        b.cnSid = nil                                                          -- (no spell read at the events for it)
+        if not (st and st.cd == 1) then NB.cdnClear(b); return end              -- the bars' own flag: cooling, the GCD left out
+        local lk = -(e.d.s or 0)
+        if type(st.st) == "number" and type(st.du) == "number" then           -- plain (out of a fight): exact
+            if st.du > NB.CDN_GCD then b.cnLk, b.cnSeen, b.cnEnd = lk, st.st, st.st + st.du else NB.cdnClear(b) end
+            return
+        end
+        NB.cdnGuess(b, e, lk, now)
+        return
+    end
+    if e.kind == "spell" and type(e.id) == "number" then
+        if b.cnSid ~= e.id then NB.cdnSpell(b, e.id, false) end
+        if b.cnA ~= true then NB.cdnClear(b); return end
+        if b.cnD and b.cnD > 0 and b.cnS then                                  -- plain: exact
+            if b.cnD > NB.CDN_GCD then b.cnLk, b.cnSeen, b.cnEnd = e.id, b.cnS, b.cnS + b.cnD else NB.cdnClear(b) end
+            return
+        end
+        if b.cnG == false then NB.cdnGuess(b, e, e.id, now) else NB.cdnClear(b) end
+        return
+    end
+    NB.cdnClear(b)
+end
+-- the bar's tick (every NB.POLL_S, while on): each number's text only when the shown value changes
+function NB.cdnTick()
+    local f = NB.f
+    if not (f and f.btn) then return end
+    local now = SN(GetTime) or 0
+    for p = 1, 8 do
+        local b = f.btn[p]
+        if b then
+            local v = b.cnEnd and NB.cdnValue(b.cnEnd - now) or 0
+            if v ~= (b.cnV or 0) then NB.cdnShow(b, v) end
+        end
+    end
+end
+-- SPELL_UPDATE_COOLDOWN while on: the spell buttons' flags read now (isOnGCD is trusted only here)
+function NB.cdnEvent()
+    NB.cdnEp = NB.cdnEp + 1
+    local f = NB.f
+    if not (f and f.btn) then return end
+    for p = 1, 8 do
+        local b = f.btn[p]
+        if b and b.cnSid then NB.cdnSpell(b, b.cnSid, true) end
+    end
+end
+-- the switch (PadMap m221's codes): on = our event frame registered, the bar redrawn; off = every number hidden, the frame unregistered
+function WC.cdnSet(on)
+    on = on == true
+    if (NB.cdnOn == true) == on then return end
+    NB.cdnOn = on
+    if on and not NB.cdnF then
+        NB.cdnF = CreateFrame("Frame")
+        -- rel/1575-plus: a plain handler (the every-frame account, Quiet.lua's WC.everyFrame / EF, is not in this build)
+        NB.cdnF:SetScript("OnEvent", function()
+            local ok, err = pcall(NB.cdnEvent)
+            if not ok then noteError(err) end
+        end)
+    end
+    if NB.cdnF then
+        if on then pcall(NB.cdnF.RegisterEvent, NB.cdnF, "SPELL_UPDATE_COOLDOWN")
+        else pcall(NB.cdnF.UnregisterEvent, NB.cdnF, "SPELL_UPDATE_COOLDOWN") end
+    end
+    local f = NB.f
+    if f and f.btn then
+        for p = 1, 8 do
+            local b = f.btn[p]
+            if b then
+                NB.cdnClear(b); b.cnSid, b.cnA, b.cnG, b.cnS, b.cnD = nil, nil, nil, nil, nil
+                if (b.cnV or 0) ~= 0 then NB.cdnShow(b, 0) end
+            end
+        end
+    end
+    if on and NB.refreshSoon then NB.refreshSoon() end
+    -- rel/1575-plus: no refreshSoon in this build (it came with the frame budget): the bar is redrawn once now, so its numbers show
+    if on and not NB.refreshSoon then pcall(NB.refresh) end
+end
+
 -- the tints: unusable grey, not enough mana blue (never red); out of range = the glyph red (range only, the user's ruling)
 -- nbar25 THE FACE SAYS THE SPELL IT SHOWS (the user on test 1532, 2026-11-25: "When using hold to cast it will show the button glyph as
 -- red if the original spell was not usable, I want that to also shift with the ability that its showing casting so its not confusing"):
@@ -4170,9 +4506,15 @@ function NB.shade(tx, st)
     pcall(tx.SetDesaturated, tx, false); tx:SetVertexColor(1, 1, 1)
     return "ok"
 end
+-- fe6 (fix/frame-trim, stutter batch B): the glyph's and the word's colour set only when the red changes (b.tintRed: the last one set; this is
+-- their only writer), the count's text only when it changes (b.countText) - the redraw ran them for every button five times a second
 function NB.glyphTint(b, st)
-    if st and st.r == 0 then b.glyph:SetVertexColor(1, 0.2, 0.2); b.word:SetTextColor(1, 0.2, 0.2); b.range = false
-    else b.glyph:SetVertexColor(1, 1, 1); b.word:SetTextColor(1, 1, 1); b.range = true end
+    local red = (st and st.r == 0) and true or false
+    b.range = not red
+    if b.tintRed == red then return end
+    b.tintRed = red
+    if red then b.glyph:SetVertexColor(1, 0.2, 0.2); b.word:SetTextColor(1, 0.2, 0.2)
+    else b.glyph:SetVertexColor(1, 1, 1); b.word:SetTextColor(1, 1, 1) end
 end
 function NB.tint(b, st)
     b.look = NB.shade(b.icon, st)
@@ -4196,7 +4538,8 @@ function NB.faceLook(b)
     if hold and b.hflash then b.hlookFace = NB.shade(b.hflash, st) end
     NB.glyphTint(b, st)
     local cnt = st and (num(st.cnt) or num(st.ch)) or nil
-    b.count:SetText(cnt and tostring(cnt) or "")
+    local txt = cnt and tostring(cnt) or ""
+    if b.countText ~= txt then b.countText = txt; b.count:SetText(txt) end      -- fe6
 end
 
 function NB.glyph(b)
@@ -4246,6 +4589,9 @@ function NB.refresh()
     if type(pm) == "table" and type(pm.dpadState) == "function" then
         local ok, ds = pcall(pm.dpadState)
         dpadOn = ok and type(ds) == "table" and ds.on == true
+        -- nbar46 (fix/loot-dpad-bar): the toolbar wanted and a window owning the pad (a loot window: the router aside for it) or a room
+        -- holding - the game's D-pad fires no slot then, so the toolbar's pictures, never the slots under it
+        if not dpadOn and ok and type(ds) == "table" and ds.want == true and (ds.aside == "room" or bu == false) then dpadOn = true end
         NB.dirs = ok and type(ds) == "table" and type(ds.d) == "table" and ds.d or nil   -- nbar6: the words of the bare D-pad
     end
     f.layer:SetText((NB.top.shown or NB.top.edit) and "" or (NB.LAYER_WORD[set] or ""))  -- nbar7: the chips say it in the Wings
@@ -4295,13 +4641,20 @@ function NB.refresh()
         -- nbar21: while the hold spell has the face, its own cooldown / GCD sweep is the face's
         local he = NB.holdHere(b) and b.hto.e or nil                                 -- nbar22: the fired layer's hold
         local ho = he and he.t == nil and type(he.id) == "number" and { kind = "spell", id = he.id } or nil
-        local route = NB.cool(b, ho or e, st, (not ho and set >= 2 and not pic) and (NB.LAYER_OF[set] .. p) or nil)   -- nbar34: tcd1's place
+        local tk = (not ho and set >= 2 and not pic) and (NB.LAYER_OF[set] .. p) or nil
+        local route = NB.cool(b, ho or e, st, tk)                                    -- nbar34: tcd1's place
+        if NB.cdnOn then pcall(NB.cdnRead, b, ho or e, (not ho) and st or nil, tk) end   -- nbar42: the cooldown's number (setting on only)
         if route then NB.stats.n = NB.stats.n + 1 end
         if route == "dim" then NB.stats.dim = NB.stats.dim + 1 end
         -- an item's count (consumables), else a multi-charge spell's charges (both plain or absent: buttonState's own reads); nbar25: the
         -- glyph's red, b.range and the count as the spell the face shows (a takeover's: its hold spell's; NB.faceLook)
         pcall(NB.faceLook, b)
         b.kind = e.kind
+        -- nbar37: the spell the button casts now (its own, or a slot's) and its picture, for the casting outline
+        b.csid = (e.kind == "spell" and type(e.id) == "number" and e.id) or (e.kind == "slot" and e.d and (spellIdOf(e.d)
+            or NB.macroSpell(e.d))) or nil                                     -- nbar39: a macro slot's spell now
+        b.cicon = (e.kind ~= "empty" and type(e.icon) == "number") and e.icon or nil
+        pcall(NB.castMark, b)
         NB.well(b, e.kind == "empty")                     -- nbar11: an empty slot wears its own art, its ring disabled
         NB.ring(b)
         if pic then if b.hb then b.hb:Hide() end b.hold = nil else pcall(NB.holdShow, b, set, page) end     -- nbar18: its hold spell
@@ -4330,8 +4683,13 @@ function NB.tick(el)
     if not (NB.on or NB.top.shown or NB.top.edit) then return end
     NB.acc, NB.accS = NB.acc + (el or 0), NB.accS + (el or 0)
     if NB.morphs then pcall(NB.morphFrame) end                          -- nbar31: the hold morph, every frame
+    if castMk.flash then                                                -- nbar39: an instant's outline, off on its own frame
+        if (SN(GetTime) or 0) - castMk.flash.t >= NB.CAST_FLASH_S then castMk.flash = nil end
+        pcall(NB.castMarks)
+    end
     if NB.acc < NB.POLL_S then return end
     NB.acc = 0
+    if NB.cdnOn then pcall(NB.cdnTick) end                              -- nbar42: the cooldown numbers (setting on only)
     local bu = barsUsable()
     if bu ~= NB.bu then                                 -- nbar2: a window taking / giving back the pad collapses the stock bar
         NB.bu = bu
@@ -5459,6 +5817,8 @@ function NB.topSolve(fresh)
     T.n = T.n + 1
     local old = T.spot
     T.spot = r
+    T.planW, T.planH, T.planHud = inp.W, inp.H, inp.hud                 -- nbar45: the plan's screen and HUD block
+    pcall(NB.planSend, r)
     if T.shown and old and T.cur and (math.abs(old.l.x - r.l.x) + math.abs(old.l.y - r.l.y) + math.abs(old.r.x - r.r.x)
             + math.abs(old.r.y - r.r.y)) > 1 then
         -- nbar17: the Wings where they stand now already on a part of ours (one that came out at once: a pet, a member's row) -> straight
@@ -5474,6 +5834,43 @@ function NB.topSolve(fresh)
     end
     pcall(NB.wingsProbe, inp)
     return r
+end
+-- nbar45 THE PLAN FOR THE APP'S TOP WINGS: [sp] (a solved spot: l / r the diamonds' centres in 1080-line px from the top-left, s px a
+-- unit, k the shrink, lane the slide's clear columns) as the pieces' boxes (centre x, y, w, h; the same px), the HUD block the solve kept
+-- clear and the screen's size - sent only while the app's lease holds and only when it changed (a string key: never per frame); plain
+-- numbers of our own solve, no frame read. The app draws there (WingsPlan.parse)
+function NB.planSend(sp, force)
+    local T = NB.top
+    if not (T.appOn and sp and sp.l and sp.r and sp.s and sp.s > 0) then return end
+    local s, g, TT = sp.s, NB.outerGeo(), NB.TOP
+    local W, H = T.planW or 1920, sp.H or T.planH or 1080
+    local dw, dh = (2 * TT.OFF_X + NB.B) * s, (2 * TT.OFF_Y + NB.B) * s
+    local function bx(x, y, w, h) return { math.floor(x * 10 + 0.5) / 10, math.floor(y * 10 + 0.5) / 10, math.floor(w * 10 + 0.5) / 10,
+                                           math.floor(h * 10 + 0.5) / 10 } end
+    local lx, ly, rx, ry = sp.l.x, sp.l.y, sp.r.x, sp.r.y
+    local p = { dp = bx(lx, ly, dw, dh), fa = bx(rx, ry, dw, dh),
+                pl = bx(lx - g.x * s, ly - g.plateY * s, TT.PLATE_W * s, TT.PLATE_H * s),
+                pr = bx(rx + g.x * s, ry - g.plateY * s, TT.PLATE_W * s, TT.PLATE_H * s),
+                zl = bx(lx - g.x * s, ly - g.chipY * s, TT.CHIP_W * s, TT.CHIP_H * s),
+                zr = bx(rx + g.x * s, ry - g.chipY * s, TT.CHIP_W * s, TT.CHIP_H * s) }
+    local hud = T.planHud
+    local hb = hud and bx((hud.x or 0) + (hud.w or 0) / 2, (hud.y or 0) + (hud.h or 0) / 2, hud.w or 0, hud.h or 0) or nil
+    local sl = (sp.lane and not NB.on and not T.single) and 1 or 0
+    local key = string.format("%.0f %.0f %d %.3f %.1f %.1f %.1f %.1f %s", W, H, sl, sp.k or 1, lx, ly, rx, ry,
+        hb and table.concat(hb, ",") or "-")
+    if key == T.planKey and not force then return end
+    T.planKey = key
+    WC.send(WC.encode({ type = "wingsplan", v = NB.V, W = W, H = H, sl = sl, k = sp.k or 1, s = s, hud = hb, p = p }))
+    if type(WC.push) == "function" then WC.push() end
+end
+-- nbar45: the app draws the top Wings now (PadMap m224's lease, read with the flag every FLAG_S)
+function NB.appWingsFlag()
+    local pm = rawget(WC, "padMap")
+    if type(pm) == "table" and type(pm.appWingsOn) == "function" then
+        local ok, v = pcall(pm.appWingsOn)
+        return ok and v == true
+    end
+    return false
 end
 -- nbar17: [r] clears the HUD block of [inp] (cases 1-4 do by the solver's own fit; a placed joined bar only when its rects keep
 -- HUD_MARGIN off it; case 5 never)
@@ -6091,6 +6488,50 @@ function NB.restSpot(sp, rk)
     T.rsp, T.rspOf, T.rspK = r, sp, rk
     return r
 end
+-- nbar37 SINGLE SCREEN MODE'S LAYOUT EDITOR (PadMap m210): [sp] (the fight spot, or NB.restSpot's) with the app's Wings place laid
+-- over it while single screen mode is on - Combat layout's values at the fight spot, Home layout's at rest, blended by sp.rest (each
+-- half spread out, the pair lifted, the size scaled); the same table while nothing changed (the settled check compares it)
+NB.WP = { SPREAD = 16, LIFT = 8, SCALE = 0.025, MID = 20 }
+function NB.singlePlace(sp)
+    if not sp then return sp end
+    local pm = WC.padMap
+    if type(pm) ~= "table" or type(pm.single) ~= "function" or type(pm.wingsPlace) ~= "function" or not pm.single() then return sp end
+    local wp = pm.wingsPlace()
+    if type(wp) ~= "table" then return sp end
+    local W, T = NB.WP, NB.top
+    local e = tonumber(sp.rest) or 0
+    local a1, a2, a3 = (tonumber(wp[1]) or W.MID) - W.MID, (tonumber(wp[2]) or W.MID) - W.MID, (tonumber(wp[3]) or W.MID) - W.MID
+    local b1, b2, b3 = (tonumber(wp[4]) or W.MID) - W.MID, (tonumber(wp[5]) or W.MID) - W.MID, (tonumber(wp[6]) or W.MID) - W.MID
+    local spread = (b1 + (a1 - b1) * e) * W.SPREAD
+    local lift = (b2 + (a2 - b2) * e) * W.LIFT
+    local k = 1 + (b3 + (a3 - b3) * e) * W.SCALE
+    if spread == 0 and lift == 0 and k == 1 then return sp end
+    if T.wpOf == sp and T.wpS == spread and T.wpL == lift and T.wpK == k then return T.wpSp end
+    local px = (sp.H or 1080) / 1080
+    local r = setmetatable({ l = { x = sp.l.x - spread * px, y = sp.l.y - lift * px }, r = { x = sp.r.x + spread * px, y = sp.r.y - lift * px },
+                             s = (sp.s or 1) * k, fsc = sp.fsc and sp.fsc * k or nil }, { __index = sp })
+    T.wpOf, T.wpS, T.wpL, T.wpK, T.wpSp = sp, spread, lift, k, r
+    return r
+end
+-- nbar40 THE WINGS' FADE (PadMap m215; the user, 2026-12-01: "When a menu opens the Wings fade out, not lift"): while one of the app's
+-- menus is up over the game in single screen mode (WC.padMap.menuUp), our Wings fade to nothing over NB.MF.S s and come back the same
+-- way when it goes - their place untouched (no lift). The fade's share T.mf (1 shown .. 0 gone) steps on the frame's own clock (a long gap
+-- counts as one frame: no jump). Display only (SetAlpha on our own frame)
+NB.MF = { S = 0.18, DT_MAX = 0.05 }
+function NB.menuFadeStep()
+    local T, pm = NB.top, WC.padMap
+    local want = (type(pm) == "table" and type(pm.menuUp) == "function" and pm.menuUp() == true) and 0 or 1
+    local now = GetTime()
+    local cur = T.mf or 1
+    local dt = math.min(NB.MF.DT_MAX, math.max(0, now - (T.mfAt or now)))
+    T.mfAt = now
+    if cur ~= want then
+        local step = dt / NB.MF.S
+        if want < cur then cur = math.max(want, cur - step) else cur = math.min(want, cur + step) end
+    end
+    T.mf = cur
+    return cur, want
+end
 function NB.topApply()
     local T, f = NB.top, NB.f
     if not f or not f.chip then return end
@@ -6098,12 +6539,15 @@ function NB.topApply()
         if T.shown then NB.topHide() end
         return
     end
-    local sp = NB.restSpot(T.spot, T.rk)                                 -- nbar28: the Wings at rest (single screen mode)
+    local sp = NB.singlePlace(NB.restSpot(T.spot, T.rk))                -- nbar28: the Wings at rest (single screen mode); nbar37: the app's place
     if not sp then return end
     -- nbar8: settled (in, no glide, nothing re-solved, the dip as it was): nothing to place this frame
     local dip = NB.chatUp()
+    local mf, mw = NB.menuFadeStep()                                     -- nbar40: the Wings' fade under an app menu
+    -- nbar45: the app's layer draws a sliding Wings (its lease held): ours alpha 0 (display-only frames: nothing else to do)
+    local ah = (T.appOn and T.form == "slide" and not T.single) and 0 or 1
     if T.shown and T.done and T.t >= 1 and T.dir == 0 and T.mt >= 1 and T.key ~= nil and T.cur == sp and T.dipWas == dip
-            and T.visWas == NB.vis then
+            and T.visWas == NB.vis and mf == mw and T.mfWas == mf and T.ahWas == ah then
         NB.topSwing()
         return
     end
@@ -6136,6 +6580,10 @@ function NB.topApply()
     NB.topPlace(NB.lerpSpot(from, to, e), sp, m)
     local a = (T.form == "fade") and e or 1
     if NB.chatUp() then a = a * NB.TOP.DIP end
+    a = a * mf                                                           -- nbar40
+    T.mfWas = mf
+    a = a * ah                                                           -- nbar45
+    T.ahWas = ah
     T.alpha = a
     pcall(f.SetAlpha, f, (NB.vis == false and 0 or 1) * a)
     T.done = T.t >= 1 and T.dir == 0 and T.mt >= 1                      -- nbar8: this frame laid the settled state itself
@@ -6218,6 +6666,11 @@ function NB.topTick(el)
         T.castTop = ct
         T.castSw = NB.castSwingFlag()                                    -- nbar18: the app's Swing timer for the top bar
         T.single = NB.singleFlag()                                       -- nbar25: single screen mode (PadMap m199)
+        local ao = NB.appWingsFlag()                                     -- nbar45: the app's top Wings (PadMap m224's lease)
+        if ao ~= (T.appOn == true) then
+            T.appOn, T.planKey = ao, nil
+            if ao then pcall(NB.planSend, T.spot, true) end              -- the lease's first word: the spot at once
+        end
     end
     local flag = T.flag
     if not flag and not T.want and not T.shown and not T.edit and T.dir == 0 and T.t <= 0 then
@@ -7015,6 +7468,12 @@ end
 local function wrapHeartbeat()
     if wrapped or type(WC.snapshot) ~= "function" then return end
     wrapped = true
+    if type(WC.onSnapshot) == "function" then                 -- fb1: a rider of the snapshot (Sink.lua: a heartbeat's, one per frame)
+        WC.onSnapshot("actionbar", function(reason)
+            if reason == "heartbeat" or reason == "manual" then emitState(true) end
+        end)
+        return
+    end
     local orig = WC.snapshot
     WC.snapshot = function(reason, ...)
         local r = orig(reason, ...)
@@ -7048,7 +7507,7 @@ local function onLogin()
     requestState()
 end
 
-ev:SetScript("OnEvent", function(_, event, a1, a2)
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if event == "PLAYER_LOGIN" then
         onLogin()
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -7113,8 +7572,9 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
     elseif IS_UNIT[event] then
         if SV(a1) == "player" then
             local hadEnd = castEnd
-            local ok, err = pcall(noteCast, event)
+            local ok, err = pcall(noteCast, event, a2, a3)
             if not ok then noteError(err) end
+            if NB.built then pcall(NB.castMarks) end                    -- nbar37: the Wings' casting outline, at once
             if castNow and (event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START") then emitCastNow()
             else requestState() end
             -- the end mark (hudS.ce) lives 2 s: one more state doc then drops it
