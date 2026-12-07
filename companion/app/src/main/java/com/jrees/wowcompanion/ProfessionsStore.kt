@@ -128,11 +128,18 @@ object ProfessionsStore {
 
     /** the Bags room's section of a `full` document. Returns true when a count changed. */
     fun onBags(bags: JSONObject): Boolean {
+        // p30: what is worn, for the crafted gear's compare (ProfessionsModel.compare)
+        var changed = false
+        bags.optJSONObject("equipped")?.let { eq -> val j = eq.toString(); if (j != equippedJson) { equippedJson = j; equipped = eq; changed = true } }
         val c = ProfessionsModel.bagCounts(bags)
-        if (c == counts) return false
+        if (c == counts) return changed
         counts = c
         return true
     }
+    /** p30: the bags document's `equipped` (its slots with stats, and `dw`) */
+    var equipped: JSONObject? = null
+        private set
+    private var equippedJson: String? = null
 
     fun onAck(msg: JSONObject) {
         lastAck = msg

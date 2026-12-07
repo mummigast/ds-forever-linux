@@ -51,7 +51,7 @@ local WC = _G.WowCompanion
 if type(WC) ~= "table" or type(WC.S) ~= "function" or type(WC.send) ~= "function" then return end
 local S, SN, CALL = WC.S, WC.SN, WC.CALL
 
-local PV = "p29"          -- bump on every change; p29 THE 1.0.41 MERGE (Linux Streaming Edition, 2026-11-25): both lines kept. Upstream 1.0.41: the app shows it, so a stale build is visible; p28 GATHERING TRACKING FROM THE CARDS (issue 87's follow-up, the player 2026-11-23: "is there any to enable herb/ore tracking? Option seems greyed out in my professions tab"; the developer: "Yeah I can turn that back on"): a card button whose spell is one of the game's minimap tracking types (Find Herbs, Find Minerals, any other the character knows) is live again: two cells per tracking on the secure open row, ON and OFF, with no secure action; the tap's own click calls the game's C_Minimap.SetTracking (the call the game's minimap tracking menu makes), on the PRESS (the open row's onPress), out of a fight only; the button carries trk (1 on / 0 off) and its ton / toff columns; MINIMAP_UPDATE_TRACKING re-sends the document; p27 ENCHANTING FROM THE ROOM (#541, "cant enchant": every Enchanting recipe was refused, "needs an item to enchant"): ctl ench casts the selected enchant once (the game's own CraftRecipe, as Create) and the game asks for its item; the ack says pick = true and the app opens the Bags room's "Choose an item" (Bags.lua's pick: what the enchant can go on, worn first; its Replace question answered there); p26 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() keyed the books under "Name-?"): who() is Safety k6's WC.charKey(), nil until the realm is known; p25 (voice1 review, the user 2026-11-16: voice to text must be "intuitive and slick", "A opens the keyboard, X opens our own voice prompt"): while the app's search keyboard (or its voice page) is up, Start is held from the game too (the keyboard's Search key, as Bags' search holds it), so the game's own Start never opens its wheel over it; p24 (voice1, the user 2026-11-16: voice to text in ALL search boxes, "A opens the keyboard, X opens our own voice prompt"; the pick: "Professions search (which gets controller A and X)"): ctl kbd / nokbd - while the app's keyboard (or its voice page) types the room's search, B is the ROOM's (no back button, nothing passed to the game), so B closes the keyboard and never the game's window; refused in a fight (bindings cannot change); p23: FORGET a main profession (ctl forget:1 / forget:2) Fork: p28 (2026-11-24): an open profession whose recipe data is not ready yet is looked at again every 0.25 s for 5 s; the app shows it, so a stale build is visible; p27 ENCHANTING FROM THE ROOM (#541, "cant enchant": every Enchanting recipe was refused, "needs an item to enchant"): ctl ench casts the selected enchant once (the game's own CraftRecipe, as Create) and the game asks for its item; the ack says pick = true and the app opens the Bags room's "Choose an item" (Bags.lua's pick: what the enchant can go on, worn first; its Replace question answered there); p26 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() keyed the books under "Name-?"): who() is Safety k6's WC.charKey(), nil until the realm is known; p25 (voice1 review, the user 2026-11-16: voice to text must be "intuitive and slick", "A opens the keyboard, X opens our own voice prompt"): while the app's search keyboard (or its voice page) is up, Start is held from the game too (the keyboard's Search key, as Bags' search holds it), so the game's own Start never opens its wheel over it; p24 (voice1, the user 2026-11-16: voice to text in ALL search boxes, "A opens the keyboard, X opens our own voice prompt"; the pick: "Professions search (which gets controller A and X)"): ctl kbd / nokbd - while the app's keyboard (or its voice page) types the room's search, B is the ROOM's (no back button, nothing passed to the game), so B closes the keyboard and never the game's window; refused in a fight (bindings cannot change); p23: FORGET a main profession (ctl forget:1 / forget:2)
+local PV = "p30"          -- bump on every change; p30 (Linux Streaming Edition, 2026-12-07; the user: "when looking at weapons or armor in tradeskill windows, i cant compare it to what i have now, we need to be able to do that"): a crafted piece of gear carries its equip slot and its stats (out.equip / out.stats, the Bags format) so the app counts the changes against what is worn; p29 THE 1.0.41 MERGE (Linux Streaming Edition, 2026-11-25): both lines kept. Upstream 1.0.41: the app shows it, so a stale build is visible; p28 GATHERING TRACKING FROM THE CARDS (issue 87's follow-up, the player 2026-11-23: "is there any to enable herb/ore tracking? Option seems greyed out in my professions tab"; the developer: "Yeah I can turn that back on"): a card button whose spell is one of the game's minimap tracking types (Find Herbs, Find Minerals, any other the character knows) is live again: two cells per tracking on the secure open row, ON and OFF, with no secure action; the tap's own click calls the game's C_Minimap.SetTracking (the call the game's minimap tracking menu makes), on the PRESS (the open row's onPress), out of a fight only; the button carries trk (1 on / 0 off) and its ton / toff columns; MINIMAP_UPDATE_TRACKING re-sends the document; p27 ENCHANTING FROM THE ROOM (#541, "cant enchant": every Enchanting recipe was refused, "needs an item to enchant"): ctl ench casts the selected enchant once (the game's own CraftRecipe, as Create) and the game asks for its item; the ack says pick = true and the app opens the Bags room's "Choose an item" (Bags.lua's pick: what the enchant can go on, worn first; its Replace question answered there); p26 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() keyed the books under "Name-?"): who() is Safety k6's WC.charKey(), nil until the realm is known; p25 (voice1 review, the user 2026-11-16: voice to text must be "intuitive and slick", "A opens the keyboard, X opens our own voice prompt"): while the app's search keyboard (or its voice page) is up, Start is held from the game too (the keyboard's Search key, as Bags' search holds it), so the game's own Start never opens its wheel over it; p24 (voice1, the user 2026-11-16: voice to text in ALL search boxes, "A opens the keyboard, X opens our own voice prompt"; the pick: "Professions search (which gets controller A and X)"): ctl kbd / nokbd - while the app's keyboard (or its voice page) types the room's search, B is the ROOM's (no back button, nothing passed to the game), so B closes the keyboard and never the game's window; refused in a fight (bindings cannot change); p23: FORGET a main profession (ctl forget:1 / forget:2) Fork: p28 (2026-11-24): an open profession whose recipe data is not ready yet is looked at again every 0.25 s for 5 s; the app shows it, so a stale build is visible; p27 ENCHANTING FROM THE ROOM (#541, "cant enchant": every Enchanting recipe was refused, "needs an item to enchant"): ctl ench casts the selected enchant once (the game's own CraftRecipe, as Create) and the game asks for its item; the ack says pick = true and the app opens the Bags room's "Choose an item" (Bags.lua's pick: what the enchant can go on, worn first; its Replace question answered there); p26 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() keyed the books under "Name-?"): who() is Safety k6's WC.charKey(), nil until the realm is known; p25 (voice1 review, the user 2026-11-16: voice to text must be "intuitive and slick", "A opens the keyboard, X opens our own voice prompt"): while the app's search keyboard (or its voice page) is up, Start is held from the game too (the keyboard's Search key, as Bags' search holds it), so the game's own Start never opens its wheel over it; p24 (voice1, the user 2026-11-16: voice to text in ALL search boxes, "A opens the keyboard, X opens our own voice prompt"; the pick: "Professions search (which gets controller A and X)"): ctl kbd / nokbd - while the app's keyboard (or its voice page) types the room's search, B is the ROOM's (no back button, nothing passed to the game), so B closes the keyboard and never the game's window; refused in a fight (bindings cannot change); p23: FORGET a main profession (ctl forget:1 / forget:2)
 local MAKE_MAX = 26      -- make:1 .. make:26 on the control row; more than that is Create All
 local SEL_COLS = 40      -- columns of the "profsel" row (TapPad's COLS)
 local BASIC = 1          -- Enum.CraftingReagentType.Basic (profession constants documentation)
@@ -394,6 +394,38 @@ local function itemBits(itemID)
         TN(function() return C_Item.GetItemQualityByID(itemID) end)
 end
 
+-- p30: a crafted item's slot and stats (the Bags room's format: { {k, n, v}, ... } sorted by key), read once per item and kept;
+-- nil for what is not gear (GetItemInfoInstant's "INVTYPE_NON_EQUIP_IGNORE", a bag), false while its link is not loaded yet
+local gear = { cache = {}, NOT = { INVTYPE_NON_EQUIP_IGNORE = true, INVTYPE_BAG = true, INVTYPE_QUIVER = true, [""] = true } }
+function gear.of(itemID)
+    local c = gear.cache[itemID]
+    if c ~= nil then return c or nil end
+    local okI, _, _, _, loc = CALL(function() return C_Item.GetItemInfoInstant(itemID) end)
+    loc = okI and S(function() return loc end) or nil
+    if type(loc) ~= "string" or gear.NOT[loc] or loc:byte(1) <= 3 then gear.cache[itemID] = false return nil end
+    local okL, _, link = CALL(function() return C_Item.GetItemInfo(itemID) end)
+    link = okL and S(function() return link end) or nil
+    if type(link) ~= "string" or link == "" then return { equip = loc } end           -- not loaded yet: the slot now, the stats later
+    local ok, t = CALL(function() return C_Item.GetItemStats(link) end)
+    local stats = {}
+    if ok and type(t) == "table" then
+        pcall(function()
+            for k, v in pairs(t) do
+                local key = S(function() return k end)
+                local val = SN(function() return v end)
+                if type(key) == "string" and key ~= "" and key:byte(1) > 3 and val then
+                    local label = S(function() return _G[key] end)
+                    stats[#stats + 1] = { k = key, v = val, n = (type(label) == "string" and label ~= "" and label:byte(1) > 3) and label or key }
+                end
+            end
+        end)
+        table.sort(stats, function(a, b) return a.k < b.k end)
+    end
+    local g = { equip = loc, stats = stats }
+    gear.cache[itemID] = g
+    return g
+end
+
 local function schematic(rid, r)
     local ok, sc = CALL(C_TradeSkillUI.GetRecipeSchematic, rid, false)
     if not ok or type(sc) ~= "table" then return end
@@ -403,6 +435,8 @@ local function schematic(rid, r)
         r.out = { item = out, name = name, icon = icon, q = q,
                   min = SN(function() return sc.quantityMin end),
                   max = SN(function() return sc.quantityMax end) }
+        local g = gear.of(out)                                       -- p30: gear's slot and stats (the app compares with what is worn)
+        if g then r.out.equip = g.equip; r.out.stats = g.stats end
     end
     local reag = {}
     local okS, slots = CALL(function() return sc.reagentSlotSchematics end)

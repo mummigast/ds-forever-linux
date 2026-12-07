@@ -778,7 +778,9 @@ class ProfessionsView(c: Context) : FrameLayout(c), BLeadsHome, RoomKeep {
             // crafting because theirs no description on them either- which honestly could just be above the reagents"): the game's
             // own tooltip lines for the item, in the game's colours, a two-sided line with its right text at the right edge. The
             // recipe's description stands in only where the game gives no tooltip (an enchant).
-            val tip = M.tipShown(r)
+            // p30: crafted gear: what it would change against what is worn, under its tooltip (the Bags room's stat changes)
+            val tip = M.tipShown(r) + M.compare(r, ProfessionsStore.equipped,
+                BagsCompare.Words(empty = Tr.t("Empty"), changes = Tr.t("Stat changes")))
             if (tip.isNotEmpty()) {
                 for (l in tip) {
                     val pl = UiKit.bodyPaint(23f, hexColour(l.c, Color.WHITE))

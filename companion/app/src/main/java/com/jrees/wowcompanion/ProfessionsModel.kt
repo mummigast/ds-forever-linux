@@ -113,7 +113,9 @@ object ProfessionsModel {
         val cards: List<Profession> get() = list.filter { it.onBook }
     }
 
-    class Output(val item: Int, val name: String?, val icon: Int, val quality: Int, val min: Int, val max: Int)
+    class Output(val item: Int, val name: String?, val icon: Int, val quality: Int, val min: Int, val max: Int,
+                 /** p30: gear's equip location ("INVTYPE_CHEST") and stats (the Bags format), for the compare with what is worn */
+                 val equip: String? = null, val stats: JSONArray? = null)
     class Reagent(val item: Int, val need: Int, val name: String?, val icon: Int, val quality: Int, val currency: Int)
     class Requirement(val name: String, val met: Boolean)
     /** one line of the game's tooltip for what a recipe makes (addon p13): [t] left text, [c] its colour "rrggbb"; [r] / [rc] the
@@ -200,7 +202,8 @@ object ProfessionsModel {
                 req.add(Requirement(q.str("name") ?: continue, q.optBoolean("met")))
             }
             val out = o.optJSONObject("out")?.let { u ->
-                Output(u.optInt("item"), u.str("name"), u.optInt("icon"), u.optInt("q", 1), u.optInt("min", 1), u.optInt("max", 1))
+                Output(u.optInt("item"), u.str("name"), u.optInt("icon"), u.optInt("q", 1), u.optInt("min", 1), u.optInt("max", 1),
+                    u.str("equip"), u.optJSONArray("stats"))
             }
             val tip = ArrayList<Tip>()
             o.optJSONArray("tip")?.let { ta ->
@@ -216,6 +219,25 @@ object ProfessionsModel {
         }
         return Book(p.optInt("id"), p.str("name") ?: "", p.optInt("rank"), p.optInt("max"), p.optInt("mod"),
             p.optBoolean("foreign"), cats, recipes, p.optBoolean("waiting"))
+    }
+
+    /**
+     * p30 (the user, 2026-12-07: "when looking at weapons or armor in tradeskill windows, i cant compare it to what i have now"): what
+     * the crafted piece would change against what is worn, as the Bags room's hover card shows it (BagsCompare: the item's stats less
+     * the worn piece's, both hands for a two-hander, an empty slot all gains, each ring / trinket / hand named). [equipped] = the bags
+     * document's `equipped` (its slots and `dw`). Not gear, or nothing worn known: empty.
+     */
+    fun compare(r: Recipe, equipped: JSONObject?, words: BagsCompare.Words): List<Tip> {
+        val o = r.out ?: return emptyList()
+        if (o.equip == null || equipped == null || !BagsCompare.isGear(o.equip)) return emptyList()
+        val row = JSONObject().put("equip", o.equip).put("stats", o.stats ?: JSONArray())
+        val worn = HashMap<Int, JSONObject>()
+        val a = equipped.optJSONArray("slots") ?: return emptyList()
+        for (i in 0 until a.length()) { val s = a.optJSONObject(i) ?: continue; worn[s.optInt("slot")] = s }
+        val cards = BagsCompare.cards(null, row, worn, equipped.optBoolean("dw"), words)
+        return BagsCompare.hover(cards).mapNotNull { l ->
+            l.optString("t").takeIf { it.isNotEmpty() }?.let { Tip(it, l.optString("c").takeIf { c -> c.isNotEmpty() }, null, null) }
+        }
     }
 
     /** the tip lines the page shows: the first line left out when it is the name the page already shows above them */
