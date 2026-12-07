@@ -93,6 +93,9 @@ World of Warcraft and Battle.net are trademarks of Blizzard Entertainment; you n
 | (1.0.41.1) The In combat diamond shows a button's normal action dimmed when it has no In combat entry; bank ZL / ZR jump bank / bags; Smart Y's fire row also on WoW Forever's "Violet Flames" campfire | `PadTabPage.kt`, `Interact.lua` (i191), `PadMap.lua` (m198) |
 | (1.0.41.2) **Second far bank** (DOWN DOWN DOWN + selector + column): the Spellbook row and the Macros room's row by keys; handler cells at columns 36-39 too | `TapPad.lua` (pad39-40, `KEY_FAR2`), `TapKeys.kt` |
 | (1.0.41.2) Delete a macro from the Macros list (Y), with the editor's Cancel / Delete ask | `Spells.lua` (s19), `MacrosView.kt` |
+| (1.0.44.2) **Live chat**: the Chat room types into the game's own chat box as real keys (one key-only row "chlive" arms the add-on's watch, the game's own Enter opens and sends; the chat type as the game's prefix; the PC's keyboard layout from the helper's welcome `kb`); typing mirrored on the top chat strip; no pad presses while the box is open | `ChatLive.kt`, `InputSink.kt`, `Chat.lua` (chat45), `TapPad.lua` (pad41), `dsf_bridge.py` |
+| (1.0.44.2) **A / B to the game's own pop-up** (soulbound / auction confirms) while a room holds the controller, out of combat; the app never presses those | `Interact.lua` (i195), `DialogPad.kt`, `DialogView.kt`, `AhPanel.kt` |
+| (1.0.44.2) The unit menu's row (Trade's /trade, Inspect, Focus, pet cells) by keys; crafted gear's stat changes in Professions | `TapPad.lua` (pad41), `Professions.lua` (p30), `ProfessionsModel.kt` |
 | Own front page; DS Forever's README follows unchanged in a fold | `README.md` |
 | One-command Linux build | `linux-build.sh` |
 
@@ -117,8 +120,11 @@ The Samsung perfsdk jar RELEASE_NOTICES.md mentions is not in this source snapsh
 
 ## Known problems
 
-- **Chat commands typed in the app's chat** (`/reload`, `/wcui ...`) are not sent: that button is a secure click, which keys can't
-  press yet. Turn on *Normal game UI* and type them in the game's own chat window. Plain chat works from the app.
+- **Chat commands typed in the app's chat** (`/reload`, `/wcui ...`): since 1.0.44.2 the app types into the game's own chat box, so
+  they go in as typed and the game's Enter runs them; not fully tested yet.
+- **The app's own press on some game pop-ups taints the game's controller code** (the next window's open or close then gets
+  "WowCompanion has been blocked"). AH purchases and soulbound equips are therefore the controller's own A; the cause in the key
+  path is not found yet.
 - **"Normal game UI" doesn't bring back a hidden player, target or party frame**; `/wcui reset` in the game's chat does.
 - Right after connecting, the camera may turn by itself until the right stick is moved (cause not settled; not being worked on).
 - **Soft targeting is the controller's only** in WoW Forever (`SoftTargetEnemy`, its range and `SoftTargetInteract` are secure, even

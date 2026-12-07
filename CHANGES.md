@@ -233,7 +233,11 @@ the Controller room and the tap-to-cast bar.
 - *In fights: Top screen* (new in 1.0.38): the buttons that move to the top screen can get the wrong layout.
 - The tap-to-cast bar by keys is tested out of combat; in a fight it is built to work the same way (as bag items do), not yet played.
 - In the first seconds of a session, before the app's keyboard link with the add-ons is up, a few setting taps still go as clicks.
-- Live typing types letters, digits and spaces (not yet å, ä, ö or symbols), in the auction house only; the chat types as before.
+- Chat (1.0.44.2): characters that need AltGr on the PC's layout (`@ { } [ ] $ € ~`) are not typed yet (Send names them); a whisper
+  to a name with letters like Ë can't be started from the app's chat. The auction house search still types letters, digits and
+  spaces only.
+- AH purchases and soulbound equips are confirmed with the controller's own A (the app's press on them got the game's "blocked" pop-up);
+  the root cause in the app's key path is not found yet.
 - A listing you post shows under "Your auctions" on the bottom screen the next time you open the auction house.
 - The quest turn-in "?" can be missing on Home's small map while the big map shows it (seen once, not looked into yet).
 - Rarely "nothing received from the game" for a moment; it recovers by itself.

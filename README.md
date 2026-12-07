@@ -17,7 +17,7 @@
   Thor has been away for a while.
 - **A different auction house.** The game's own AH window, driven from buttons and a tappable result list on the Thor.
   Search, filter, buy and sell without D-pad hunting.
-- **Real typing.** Letters go straight into the game's search, price and level boxes as you type.
+- **Real typing.** Letters go straight into the game's chat box and its search, price and level boxes as you type.
 - **Shortcuts instead of clicks.** Quests, vendors, bags, the cast bar and menus answer to keyboard shortcuts, so nothing
   misses, and the game sees far fewer automated inputs.
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
@@ -54,10 +54,12 @@ More detail, commands and troubleshooting: [the helper's guide](linux-helper/REA
 
 ## Known issues
 
-- Chat commands typed in the app's chat (`/reload`, ...) aren't sent: use the game's own chat for those.
+- Chat commands typed in the app's chat (`/reload`, ...) now go into the game's own chat box like any text; not fully tested yet.
 - A few actions still go as clicks: opening your bags, moving items between bags, picking a spell from the spellbook.
 - *In fights: Top screen* can put the moved buttons in the wrong layout.
-- Live typing works in the auction house only; typed chat and that typing have no å, ä or ö yet (they arrive as a, a, o).
+- Characters that need AltGr on the PC's keyboard (`@ { } [ ] $ € ~`) can't be typed in chat yet; the app names them. A whisper to
+  a name with letters like Ë can't be started from the app's chat yet.
+- AH purchases and soulbound equips are confirmed with the controller's A (a tap on the Thor shows the hint).
 - No position on the map inside dungeons: the game hides it from add-ons (a dungeon map with boss markers is planned).
 - The full list: [CHANGES.md](CHANGES.md#known-issues-main--the-stable-branch-bigger-changes-are-tested-on-the-beta-branch-first).
 
