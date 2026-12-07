@@ -3,6 +3,24 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-07: linux-v1.0.44.2, DS Forever 1.0.44, add-on set 478
+
+On top of linux-v1.0.44.1. Played on the Thor 2026-12-07: chat (say, whispers from the Y menu), the auction house, equipping
+soulbound gear, Professions.
+
+- **Live chat:** the Chat room types straight into the game's own chat box as real keys, the way the auction house search already
+  did. One key opens the box, the chat type goes in as the game's own command ("/w Name ", "/p "), Send is the game's own Enter.
+  Your typing shows on the top screen's chat strip. Whispers (also from the Y menu) work again; before, the app spelt every letter
+  into the add-on one key at a time and gave up after 4 s ("No answer from the add-on"), and a leftover buffer could send text you
+  had deleted. Punctuation and å / ä / ö follow the PC's keyboard layout (the helper reports it). Text the game kept in its box is
+  cleared first; leaving the room empties and closes the box. Commands and voice lines are typed at a typist's pace.
+- **No more "WowCompanion has been blocked" after buying on the AH or equipping soulbound gear:** the app's own press on those
+  pop-ups left the game's controller code tainted, and the next window's open or close was blocked. Now your A / B go straight to
+  the game's pop-up (also while a room holds the controller); the bottom screen shows the buttons with their A / B glyphs.
+- **Trade from the target wheel works** (its key was missing, so the press was a click that got lost).
+- **Professions:** crafted weapons and armour show their stat changes against what you wear.
+- **Equip's soulbound confirm** no longer waits seconds for the app's backup press.
+
 ## 2026-12-03: linux-v1.0.44.1, DS Forever 1.0.44, add-on set 470 (tested)
 
 On top of linux-v1.0.41.2 (the two betas 1.0.43.1-beta.1 and 1.0.44.1-beta.1 together). Played on the Thor 2026-11-30 and

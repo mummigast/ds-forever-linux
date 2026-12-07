@@ -23,11 +23,11 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.44.1
+## Latest: 1.0.44.2
 
-DS Forever 1.0.44 (breath bar, cooldowns on the tap-to-cast bar and ZL / ZR, a Quest log full screen) and 1.0.43
-(rebuilt hold to cast, also while streaming). New here: pick your role in a group invite on the Thor, buying commodities on the
-auction house works again, the tap-to-cast bar is back at once after a reconnect.
+Live chat: type straight into the game's own chat box (whispers from the Y menu work again, å / ä / ö too). No more
+"WowCompanion has been blocked" after AH purchases or soulbound equips, Trade from the target wheel works, and crafted gear in
+Professions shows its stat changes. Based on DS Forever 1.0.44.
 [All changes](CHANGES.md)
 
 ## What you need
