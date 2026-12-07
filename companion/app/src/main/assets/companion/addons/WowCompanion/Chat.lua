@@ -1160,7 +1160,7 @@ end
 function boxes.hide()
     if not BOX_HIDE then return end
     boxes.each(function(name, b)
-        if boxFocused(b) or not boxShows(b) then return end
+        if (boxFocused(b) and not WC.chatMirror) or not boxShows(b) then return end
         if boxes.saved[name] == nil then
             local ok, a = pcall(b.GetAlpha, b)
             boxes.saved[name] = (ok and num(a)) and a or 1
@@ -1254,8 +1254,11 @@ end
 -- the game refused a SetAlpha to an addon (from the refusal reporter)
 alphaRefused = function() giveBack("the game refused it") end
 
+-- chat45: the top strip shows what the game's chat box holds (live chat), so the game's own windows and box stay hidden meanwhile
+
 local function poll()
-    local typing = chatBoxHasFocus()
+    local typing = chatBoxHasFocus() and not WC.chatMirror     -- chat45: the top strip shows the box (live chat)
+    if typing and typing ~= lastTyping then boxes.show() end      -- a box hidden while mirrored comes back with the windows
     if typing ~= lastTyping then
         lastTyping = typing                 -- tried once, whatever comes of it
         if typing ~= chatOpen then
@@ -1513,6 +1516,14 @@ local function topMake()
         if fs.SetMaxLines then fs:SetMaxLines(4) end
         f.lines[k] = fs
     end
+    -- chat45: live chat's typing line at the bottom (what the game's chat box holds, mirrored: see WC.chatLive)
+    local ty = c:CreateFontString(nil, "OVERLAY")
+    ty:SetJustifyH("LEFT")
+    if ty.SetWordWrap then ty:SetWordWrap(true) end
+    if ty.SetNonSpaceWrap then ty:SetNonSpaceWrap(true) end
+    if ty.SetMaxLines then ty:SetMaxLines(3) end
+    ty:Hide()
+    f.typing = ty
     f:SetScript("OnUpdate", function(self, dt)
         local a = topAnim
         if not a then return end
@@ -1559,12 +1570,31 @@ local function topLayout()
         if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) end
         fs:SetWidth(topW - 2 * topX)
     end
+    local ty = topFrame.typing
+    if ty then
+        pcall(ty.SetFont, ty, font, size, "")
+        if ty.SetShadowOffset then ty:SetShadowOffset(1, -1) end
+        if ty.SetShadowColor then ty:SetShadowColor(0, 0, 0, 1) end
+        ty:SetWidth(topW - 2 * topX)
+    end
     topPlace(topY)
 end
 
 topRefresh = function()
     if not (topFrame and topShown) then return end
     local y, room, full = topBase, topH - px(8), false
+    local ty = topFrame.typing
+    local line = type(WC.chatLive) == "table" and WC.chatLive.line or nil
+    if ty then
+        if line and pcall(ty.SetText, ty, line) then
+            ty:Show()
+            ty:ClearAllPoints()
+            ty:SetPoint("BOTTOMLEFT", topFrame.content, "BOTTOMLEFT", topX, y)
+            y = y + (ty.GetStringHeight and tonumber(ty:GetStringHeight()) or 0) + topGap * 2
+        else
+            ty:SetText(""); ty:Hide()
+        end
+    end
     for k = 1, TOP_LINES do
         local fs = topFrame.lines[k]
         local r = not full and topRow(k) or nil
@@ -1588,6 +1618,7 @@ end
 local function setTop(on)
     if on == topShown then return end
     topShown = on
+    WC.chatMirror = on and type(WC.chatLive) == "table" and WC.chatLive.line ~= nil
     if on then
         if not topFrame then topFrame = topMake() end
         local fresh = not topFrame:IsShown()
@@ -1931,14 +1962,14 @@ end
 --   chatType / tellTarget / channelTarget attributes (plain strings only); len = its text's byte length. NEVER the text itself.
 -- The watch runs 10 times a second only from an open press until the box has been shut a second (or 3 s with no box at all).
 local live = { n = 0, last = nil, on = false, ticker = nil, armedAt = 0, offAt = nil }
-local function chatFn(global, util)
+function live.chatFn(global, util)
     local f = rawget(_G, global)
     if type(f) == "function" then return f end
     local u = rawget(_G, "ChatFrameUtil")
     if type(u) == "table" and type(u[util]) == "function" then return u[util] end
     return nil
 end
-local function liveBox()
+function live.liveBox()
     if type(GetCurrentKeyBoardFocus) ~= "function" then return nil end
     local ok, focus = pcall(GetCurrentKeyBoardFocus)
     if not ok or type(focus) ~= "table" then return nil end
@@ -1947,8 +1978,8 @@ local function liveBox()
     end
     return nil
 end
-local function liveSend(op, ok, why, force)
-    local b = liveBox()
+function live.liveSend(op, ok, why, force)
+    local b = live.liveBox()
     local d = { type = "chatlive", v = CHATV, op = op, on = b ~= nil }
     if b then
         d.ty = str(S(function() return b:GetAttribute("chatType") end))
@@ -1957,6 +1988,20 @@ local function liveSend(op, ok, why, force)
         d.ch = num(ch) or str(ch)
         d.len = num(S(function() return #b:GetText() end))
     end
+    -- the strip's typing line: the box's chat and its text as typed (display only: never in a report)
+    local line = nil
+    if b then
+        local text = str(S(function() return b:GetText() end)) or ""
+        local tyl = d.ty and d.ty:lower() or "say"
+        local label = ({ say = "Say", yell = "Yell", party = "Party", raid = "Raid", guild = "Guild", officer = "Officer",
+                         instance_chat = "Instance", emote = "Emote" })[tyl]
+        if tyl == "whisper" then label = "To " .. (d.tgt or "?")
+        elseif tyl == "channel" then label = tostring(d.ch or "?") end
+        local hex = TOP_COLOUR[tyl] or (tyl == "channel" and TOP_NUMBERED[tonumber(d.ch) or 0]) or "ffffff"
+        line = "|cff" .. hex .. (label or tyl) .. ": " .. text:gsub("|", "||") .. "|r|cffffd100_|r"
+    end
+    if line ~= live.line then live.line = line; if topRefresh then pcall(topRefresh) end end
+    WC.chatMirror = topOn() and line ~= nil
     local key = tostring(d.on) .. "|" .. tostring(d.ty) .. "|" .. tostring(d.tgt) .. "|" .. tostring(d.ch) .. "|" .. tostring(d.len)
     if op == "state" and key == live.last and not force then return d.on end
     live.last = key
@@ -1967,12 +2012,12 @@ local function liveSend(op, ok, why, force)
     WC.push()
     return d.on
 end
-local function liveWatch()
+function live.liveWatch()
     if live.ticker then return end
     local me
     me = C_Timer.NewTicker(0.1, function()
         if live.ticker ~= me then return end                 -- a cancelled ticker that still fires does nothing
-        local on = liveSend("state")
+        local on = live.liveSend("state")
         local t = GetTime()
         if on then live.on = true; live.offAt = nil; return end
         if live.on and not live.offAt then live.offAt = t end
@@ -1988,21 +2033,21 @@ function live.open(target)
     live.armedAt = GetTime()
     live.last = nil
     local ok, why = false, nil
-    if liveBox() then
+    if live.liveBox() then
         ok = true                                            -- already open: the app reads its state and goes on from there
     elseif target then
         local name = S(function() return UnitIsPlayer("target") and GetUnitName("target", true) or nil end)
-        local f = chatFn("ChatFrame_SendTell", "SendTell")
+        local f = live.chatFn("ChatFrame_SendTell", "SendTell")
         if not str(name) then why = "no player targeted"
         elseif not f then why = "no whisper function in this game"
         else ok = pcall(f, name); if not ok then why = "the game refused the whisper box" end end
     else
-        local f = chatFn("ChatFrame_OpenChat", "OpenChat")
+        local f = live.chatFn("ChatFrame_OpenChat", "OpenChat")
         if not f then why = "no chat box function in this game"
         else ok = pcall(f, ""); if not ok then why = "the game refused the chat box" end end
     end
-    liveWatch()
-    liveSend("open", ok, why, true)
+    live.liveWatch()
+    live.liveSend("open", ok, why, true)
 end
 WC.chatLive = live
 

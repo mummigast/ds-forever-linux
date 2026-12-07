@@ -123,4 +123,19 @@ tap(L, "chcmd", 4)
 d = docs(L, 0, "chatlive")
 ok(d[-1]["ok"] is False and "no chat box function" in d[-1]["why"], "no function at all: refused with the reason")
 
+# ---------------------------------------------------------------- 4. the top strip mirrors the box (the user: "Typing should be visible on
+# the top chat window that pops up when typing"); the game's own windows stay hidden meanwhile
+L = world()
+tap(L, "chs", 39)                                            # the app shows the top strip (its keyboard is up)
+tap(L, "chcmd", 4)
+L.execute('ChatFrame1EditBox.attrs.chatType = "WHISPER"; ChatFrame1EditBox.attrs.tellTarget = "Kaagi"; '
+          'ChatFrame1EditBox.text = "hej |då"; tick(0.1)')
+line = L.eval('WowCompanion.chatLive.line')
+ok(line is not None and "To Kaagi: hej ||då" in line and line.startswith("|cffff80ff"), "the strip's typing line, whisper pink, | escaped: %r" % line)
+ok(L.eval('WowCompanion.chatMirror') is True, "mirrored: the game's own windows and box stay hidden")
+d = docs(L, 0, "chatlive")
+ok(all("hej" not in str(x) for x in d), "the text itself never goes into a report")
+L.execute('FOCUS = nil; tick(0.1)')
+ok(L.eval('WowCompanion.chatLive.line') is None and L.eval('WowCompanion.chatMirror') is False, "the box let go: no typing line")
+
 print("test_chat_live: %d checks passed" % passed)
