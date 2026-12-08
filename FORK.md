@@ -137,7 +137,8 @@ The Samsung perfsdk jar RELEASE_NOTICES.md mentions is not in this source snapsh
 
 Built and passing the off-device tests, but **not yet tried in the game**. Reports welcome.
 - The pet frame and party frame switches; 1.0.34's Damage meter switch.
-- The controller rumble and the short buzz on queue pops, ready checks and invites (1.0.41.1).
+- The short buzz on queue pops, ready checks and invites (1.0.41.1). The game's rumble itself reached the Thor on 2026-12-08
+  (with Android's Vibration & haptics on; off, Android drops every buzz).
 - The friendly-nameplate and other switches whose column keys are punctuation (`-`, `=`, `[`, `]`): they may not arrive on non-US
   keyboard layouts.
 - Layout row by keys (RIGHT RIGHT + column): minimap, chat and tracker toggles (added 2026-11-18).
