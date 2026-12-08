@@ -112,7 +112,7 @@ object ResetPlan {
         SvKey(DB, "bagBinds", Kind.SKILLS, true),
         *listOf("compass", "hideTips", "aggroRings", "lootTop").map { SvKey(DB, it, Kind.SETTINGS, false) }.toTypedArray(),
         // Linux Edition 2026-11-19 (the 1.0.37 merge): the box under the dot's and the soft-target switches (Hub hub71-73; reset = on)
-        *listOf("dotBoxOff", "softTgtOff").map { SvKey(DB, it, Kind.SETTINGS, false) }.toTypedArray(),
+        *listOf("dotBoxOff", "softTgtOff", "buffPop").map { SvKey(DB, it, Kind.SETTINGS, false) }.toTypedArray(),
     )
 
     /** the keys a reset never touches (the inventory's NEVER rows) */

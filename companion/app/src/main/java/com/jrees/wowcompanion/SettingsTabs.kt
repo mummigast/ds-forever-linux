@@ -141,6 +141,7 @@ object SettingsTabs {
             "Game tooltips",
             // lx2 (Linux Edition, 2026-11-19): the Tooltips tile's band row
             "Ranged tooltips",      // 2026-11-21: was "Box under the dot" (the user: "doesn't really make sense")
+            "Buff pop-ups",         // bp1 (2026-12-08): the new-buff pop-up, Off / bottom left
             "Cast bar", "Player frame", "Target frame",
             // split-hud (the user, 2026-11-17: "we need to split out the Buffs controller UI and XP bar"): three tiles where one was
             "Controller UI", "Buffs", "XP bar",

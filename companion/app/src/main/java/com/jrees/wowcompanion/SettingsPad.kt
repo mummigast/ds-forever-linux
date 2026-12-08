@@ -171,7 +171,7 @@ class SettingsRoom(context: Context, private val view: SettingsView, padSource: 
         for (at in addonTiles) at.onContent = again
         view.onContent = again
         context.atHostEnd(GameUi.onChange(again)); context.atHostEnd(ThirdPartyAddons.onChange(again)); context.atHostEnd(ImportedAddons.onChange(again)); context.atHostEnd(Settings.onChange(again)); context.atHostEnd(HomeAttackSwitch.onChange(again))
-        context.atHostEnd(DotBoxSwitch.onChange(again)) /* Linux Edition 2026-11-19 */; context.atHostEnd(CompassSwitch.onChange(again)); context.atHostEnd(RingsSwitch.onChange(again)); context.atHostEnd(TipsSwitch.onChange(again)); context.atHostEnd(HomeLootSwitch.onChange(again))
+        context.atHostEnd(DotBoxSwitch.onChange(again)) /* Linux Edition 2026-11-19 */; context.atHostEnd(BuffPopSwitch.onChange(again)) /* bp1 */; context.atHostEnd(CompassSwitch.onChange(again)); context.atHostEnd(RingsSwitch.onChange(again)); context.atHostEnd(TipsSwitch.onChange(again)); context.atHostEnd(HomeLootSwitch.onChange(again))
         context.atHostEnd(FrameGen.onChange(again))
         // the layout editor's row comes with the add-on set's first "lay" document (only that change: its documents come often)
         var layAvail = LayoutModel.Live.available()

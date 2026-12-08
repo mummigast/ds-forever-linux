@@ -5703,6 +5703,8 @@ do
     -- whose owner lies inside the buff frames (reads only: GetOwner / GetParent, a few steps up)
     T.BUFF_ROOTS = { "BuffFrame", "DebuffFrame", "DeadlyDebuffFrame" }
     function T.buffTip(fr)
+        -- bp1: the new-buff pop-up is ALWAYS held now (Off = gone, On = WC.buffPop's copy in the bottom left corner)
+        if rawequal(fr, _G.BuffFrameTooltip) and type(WC.buffPop) == "table" then return true end
         if not (type(WC.gameBuffsHidden) == "function" and WC.gameBuffsHidden() == true) then return false end
         if rawequal(fr, _G.BuffFrameTooltip) then return true end
         local bf = _G.BuffFrame
@@ -5990,6 +5992,63 @@ do
     f:SetScript("OnEvent", function(_, e)
         if e == "PLAYER_LOGIN" or e == "PLAYER_ENTERING_WORLD" then pcall(T.apply) else pcall(T.shieldTick) end
     end)
+end
+
+-- ================================================================== THE NEW-BUFF POP-UP (bp1; Settings > Top screen > Tooltips > "Buff pop-ups")
+-- The user (2026-12-08): "disable buff tooltips when we get new buffs, or have a toggle ... and moved to bottom right corner of top screen", then
+-- "change to bottom left to not disturb what is in bottom right" (the game's own tooltip lives there).
+-- In the controller interface the game pops a tooltip up for 4 s at every buff or debuff gained or refreshed
+-- (Blizzard_BuffFrame BuffFrameMixin:ShowNextAuraForTooltip: BuffFrameTooltip:SetOwner(aura, "ANCHOR_BOTTOMLEFT") +
+-- :SetUnitAuraByAuraInstanceID(PlayerFrame.unit, id), then :Hide() when its time is up). Guidance: ollidiemaus/qol "Hide new buff
+-- tooltips" (PRs #12 / #148): leave the GamepadShowAutoAuraTooltip CVar alone (CVarCallbackRegistry caches it; a value set by add-on
+-- code can taint the buff frame); never reparent the tooltip.
+-- How: the game's BuffFrameTooltip is held at alpha 0 by WC.tips (T.buffTip: the same alpha-only hold tt5 has used since 11-18) -
+-- never moved, re-anchored or hidden by us. Off (the default, WowCompanionDB.buffPop ~= true): that is all. On: OUR OWN tooltip
+-- (WCBuffPopTip) copies the same aura, by post-hooks on the game's fill (SetUnitAuraByAuraInstanceID: unit + aura instance passed
+-- straight through, never read) and its Hide, in the bottom LEFT corner (bottom right = the game's tooltip). Nothing of the game's is written.
+-- With "Game tooltips" off (WC.tips.on) the copy is held like every other tooltip.
+WC.buffPop = { V = "bp1", X = 26, Y = 26, SECS = 6, hooked = false, shownAt = 0 }
+do
+    local B = WC.buffPop
+    function B.wanted() return type(WowCompanionDB) == "table" and WowCompanionDB.buffPop == true end
+    function B.hide()
+        if B.tip then pcall(B.tip.Hide, B.tip) end
+    end
+    local function show(unit, id)
+        if not B.wanted() then return end
+        if not B.tip then
+            local ok, t = pcall(CreateFrame, "GameTooltip", "WCBuffPopTip", UIParent, "GameTooltipTemplate")
+            if not ok or not t then return end
+            B.tip = t
+        end
+        local t = B.tip
+        pcall(t.SetOwner, t, UIParent, "ANCHOR_NONE")
+        pcall(t.ClearAllPoints, t)
+        pcall(t.SetPoint, t, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", B.X, B.Y)
+        if not pcall(t.SetUnitAuraByAuraInstanceID, t, unit, id) then pcall(t.Hide, t); return end
+        B.shownAt = GetTime()
+        C_Timer.After(B.SECS, function() if GetTime() - B.shownAt >= B.SECS - 0.05 then B.hide() end end)
+    end
+    function B.hook()
+        if B.hooked then return end
+        local g = _G.BuffFrameTooltip
+        if type(g) ~= "table" or type(g.SetUnitAuraByAuraInstanceID) ~= "function" then return end
+        B.hooked = true
+        hooksecurefunc(g, "SetUnitAuraByAuraInstanceID", function(_, unit, id) pcall(show, unit, id) end)
+        hooksecurefunc(g, "Hide", function() pcall(B.hide) end)
+        pcall(g.HookScript, g, "OnHide", function() pcall(B.hide) end)
+    end
+    -- the app's switch (Interact's ACT.bpop)
+    function B.set(on)
+        if type(WowCompanionDB) ~= "table" then WowCompanionDB = {} end
+        WowCompanionDB.buffPop = on and true or nil
+        if not on then B.hide() end
+        pcall(B.hook)
+        return B.wanted()
+    end
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_LOGIN")
+    f:SetScript("OnEvent", function() pcall(B.hook) end)
 end
 
 -- ================================================================== THE AGGRO TINT ON NAMEPLATES (at1; the user's "Nameplate tint plus bottom map")

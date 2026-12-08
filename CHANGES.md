@@ -3,6 +3,14 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta: 1.0.47.1-beta.3 (2026-12-08), add-on set 481
+
+- **Buff pop-ups switch:** with a controller, the game pops up a tooltip for a few seconds every time you gain or refresh a buff.
+  New row under Settings > Top screen > Tooltips: Buff pop-ups. Off (the default) hides these pop-ups. On shows them in the top
+  screen's bottom left corner, away from the game's own tooltip in the bottom right. Hovering or selecting a buff still shows its
+  tooltip as before. The game's tooltip is only made see-through, never moved, and the game's setting for it (a CVar) is left alone
+  (the approach of the "Hide new buff tooltips" option in ollidiemaus/qol).
+
 ## Beta: 1.0.47.1-beta.2 (2026-12-08), add-on set 480
 
 - **Damage meter Reset:** Home's Damage meter module has a Reset at its head's right after a fight (tap, then "Reset?" within 3 s):

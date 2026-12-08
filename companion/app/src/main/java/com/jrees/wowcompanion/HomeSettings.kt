@@ -695,6 +695,47 @@ object DotBoxSwitch {
     private const val RETRY_MS = 450L
 }
 
+/**
+ * bp1 THE NEW-BUFF POP-UP (Linux edition, the user 2026-12-08: "disable buff tooltips when we get new buffs, or have a toggle ... moved to
+ * bottom right corner", then "change to bottom left"): the "Buff pop-ups" row in the Tooltips tile's band. The CHOICE is the add-on's
+ * (Trail.lua's WC.buffPop: WowCompanionDB.buffPop, OFF by default = the game's pop-up never shows; On = our copy in the top screen's bottom
+ * left corner); the state comes from every interact document (`proof.bpopc`; absent = an older add-on: no row). As DotBoxSwitch.
+ */
+object BuffPopSwitch {
+    data class State(val show: Boolean, val colOn: Int, val colOff: Int)
+    var state: State? = null
+        private set
+    private var pad: JSONObject? = null
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun onChange(l: () -> Unit): () -> Unit { listeners.add(l); return { listeners.remove(l) } }   // its removal: HostEnds
+
+    fun note(msg: JSONObject) {
+        msg.optJSONObject("pad")?.let { pad = it }
+        val c = msg.optJSONObject("proof")?.optJSONObject("bpopc") ?: return
+        val s = State(c.optBoolean("show", false), c.optInt("on", -1), c.optInt("off", -1))
+        if (s.colOn < 0 || s.colOff < 0 || s == state) return
+        state = s
+        for (l in listeners) l()
+    }
+
+    /** the player turned the pop-up [on] (bottom left) or off: ONE tap; true = sent */
+    fun turn(ctx: Context, on: Boolean): Boolean {
+        val sent = tap(ctx, on)
+        main.removeCallbacksAndMessages(null)
+        if (sent) main.postDelayed({ val s = state; if (s != null && s.show != on) tap(ctx, on) }, RETRY_MS)
+        return sent
+    }
+
+    private fun tap(ctx: Context, on: Boolean): Boolean {
+        val s = state ?: return false
+        return TapBridge.tap(ctx, pad ?: HomeAttackSwitch.pad, "iact", if (on) s.colOn else s.colOff) { }
+    }
+
+    private const val RETRY_MS = 450L
+}
+
 object TipsSwitch {
     data class State(val hide: Boolean, val colOn: Int, val colOff: Int)
     var state: State? = null

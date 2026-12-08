@@ -5374,6 +5374,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 if (current) CompassSwitch.note(msg)
                 if (current) TipsSwitch.note(msg)
                 if (current) DotBoxSwitch.note(msg)          // Linux Edition 2026-11-19: the box under the dot's switch
+                if (current) BuffPopSwitch.note(msg)         // Linux Edition 2026-12-08 (bp1): the new-buff pop-up's switch
                 if (current) RingsSwitch.note(msg)
                 // a room keeping the controller through a fight (capture v8's `fight`): the room flashes red (Home's cue)
                 if (current) roomCue.note(msg, room != Room.HOME)
