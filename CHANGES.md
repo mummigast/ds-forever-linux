@@ -3,6 +3,13 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta: 1.0.47.1-beta.1 (2026-12-08), DS Forever 1.0.47, add-on set 479 (the rolling `linux-beta` pre-release)
+
+On top of linux-v1.0.44.2: upstream DS Forever 1.0.45, 1.0.46 and 1.0.47 merged (smoother play, cooldown numbers, the buffs and
+debuffs sheet, the damage meter, the custom map pin, the tap-to-cast bar's + and hold to move, the pause wheel's game windows). Pin
+for fights sits in the new buffs sheet above Remove; Sleep is hidden while streaming (it acts on a game on the Thor). Inside: the
+Controller room's open and switches use padtab page-4 codes 4-10, Leave Battle the pause row's column 12.
+
 ## 2026-12-07: linux-v1.0.44.2, DS Forever 1.0.44, add-on set 478
 
 On top of linux-v1.0.44.1. Played on the Thor 2026-12-07: chat (say, whispers from the Y menu), the auction house, equipping
