@@ -3,31 +3,36 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
-## Beta: 1.0.48.1-beta.1 (2026-12-08), DS Forever 1.0.48, add-on set 501
+## 2026-12-08: linux-v1.0.48.1, DS Forever 1.0.48, add-on set 501
 
-- **Upstream DS Forever 1.0.48 merged:** the fix for the freezes on 1.0.47 (the game's log is never emptied when that is refused),
-  and every action bar placement the add-ons make now goes through one gate that never acts in a fight (upstream's guess at the
-  blocked SetSize in fights). Set 501 is above upstream's 500.
+On top of linux-v1.0.44.2: upstream DS Forever 1.0.45, 1.0.46, 1.0.47 and 1.0.48 merged, plus two additions of this edition.
+Played on the Thor 2026-12-08: general play, the Controller room and its switches, the buffs sheet with Pin for fights, the damage
+meter and its Reset, buff pop-ups, binding from the Spellbook after the 1.0.48 merge.
 
-## Beta: 1.0.47.1-beta.3 (2026-12-08), add-on set 481
+**New from DS Forever 1.0.45 - 1.0.48 (upstream):**
+- Smoother play: the app and the add-ons do much less work per frame; no more rooms that stop updating.
+- Cooldown numbers on the bars (Settings > Controller > Buttons, off by default); a buffs and debuffs sheet with every aura and its
+  full tooltip.
+- Home: a damage meter, a movable Buffs module, the quest card's three looks, hold any widget to edit it.
+- A custom map pin (A on an empty spot of the map), the way back to your body drawn on the maps, the quest route back through Polestar.
+- Tap-to-cast bar: the gold + on an empty slot adds a skill, hold a slot to move it.
+- The pause wheel opens the game's Collections, Clock and Minimap settings; Mounts has its own tab in the binding chooser.
+- 1.0.48: the fix for the freezes on 1.0.47 (the game's log is never emptied when that is refused), and every action bar change the
+  add-ons make goes through one check that never acts in a fight.
+- Fixes for quest tracking, the mailbox (Open All, letters 41-50) and the Accept at your corpse.
 
+**New in this edition:**
 - **Buff pop-ups switch:** with a controller, the game pops up a tooltip for a few seconds every time you gain or refresh a buff.
-  New row under Settings > Top screen > Tooltips: Buff pop-ups. Off (the default) hides these pop-ups. On shows them in the top
-  screen's bottom left corner, away from the game's own tooltip in the bottom right. Hovering or selecting a buff still shows its
-  tooltip as before. The game's tooltip is only made see-through, never moved, and the game's setting for it (a CVar) is left alone
-  (the approach of the "Hide new buff tooltips" option in ollidiemaus/qol).
-
-## Beta: 1.0.47.1-beta.2 (2026-12-08), add-on set 480
-
+  Settings > Top screen > Tooltips > Buff pop-ups: Off (the default) hides them; On shows them in the top screen's bottom left
+  corner, away from the game's own tooltip in the bottom right. Hovering or selecting a buff still shows its tooltip. The game's
+  tooltip is only made see-through, never moved, and its CVar is left alone (the approach of ollidiemaus/qol's "Hide new buff
+  tooltips").
 - **Damage meter Reset:** Home's Damage meter module has a Reset at its head's right after a fight (tap, then "Reset?" within 3 s):
   the game's own meter reset, so the top screen's meter clears too. Refused in a fight.
+- Pin for fights now sits in upstream's new buffs sheet, above Remove. Sleep is hidden while streaming (it acts on a game on the Thor).
 
-## Beta: 1.0.47.1-beta.1 (2026-12-08), DS Forever 1.0.47, add-on set 479 (the rolling `linux-beta` pre-release)
-
-On top of linux-v1.0.44.2: upstream DS Forever 1.0.45, 1.0.46 and 1.0.47 merged (smoother play, cooldown numbers, the buffs and
-debuffs sheet, the damage meter, the custom map pin, the tap-to-cast bar's + and hold to move, the pause wheel's game windows). Pin
-for fights sits in the new buffs sheet above Remove; Sleep is hidden while streaming (it acts on a game on the Thor). Inside: the
-Controller room's open and switches use padtab page-4 codes 4-10, Leave Battle the pause row's column 12.
+Inside: the Controller room's open and switches use padtab page-4 codes 4-10, Leave Battle the pause row's column 12; set 501 is
+above upstream's 500.
 
 ## 2026-12-07: linux-v1.0.44.2, DS Forever 1.0.44, add-on set 478
 

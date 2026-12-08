@@ -96,6 +96,9 @@ World of Warcraft and Battle.net are trademarks of Blizzard Entertainment; you n
 | (1.0.44.2) **Live chat**: the Chat room types into the game's own chat box as real keys (one key-only row "chlive" arms the add-on's watch, the game's own Enter opens and sends; the chat type as the game's prefix; the PC's keyboard layout from the helper's welcome `kb`); typing mirrored on the top chat strip; no pad presses while the box is open | `ChatLive.kt`, `InputSink.kt`, `Chat.lua` (chat45), `TapPad.lua` (pad41), `dsf_bridge.py` |
 | (1.0.44.2) **A / B to the game's own pop-up** (soulbound / auction confirms) while a room holds the controller, out of combat; the app never presses those | `Interact.lua` (i195), `DialogPad.kt`, `DialogView.kt`, `AhPanel.kt` |
 | (1.0.44.2) The unit menu's row (Trade's /trade, Inspect, Focus, pet cells) by keys; crafted gear's stat changes in Professions | `TapPad.lua` (pad41), `Professions.lua` (p30), `ProfessionsModel.kt` |
+| (1.0.48.1) **Buff pop-ups switch**: the game's new-buff pop-up (BuffFrameTooltip) always held at alpha 0; On = the add-on's own tooltip copies the aura in the top screen's bottom left corner. No CVar, nothing of the game's moved | `Trail.lua` (bp1), `Interact.lua` (i197), `HomeSettings.kt` (BuffPopSwitch), `GameUiSection.kt` |
+| (1.0.48.1) **Damage meter Reset**: the game's own C_DamageMeter.ResetAllCombatSessions by a key-only row, out of combat; a two-tap Reset on Home's meter | `Auras.lua` (d6), `TapPad.lua` (pad43), `DamageMeterView.kt` |
+| (1.0.48.1) Pin for fights inside upstream's buffs sheet (above Remove); the Controller room's codes moved to page 4 (4-10) and Leave Battle to column 12 around upstream's new cells | `HomeView.kt`, `PadMapModel.kt`, `Book.lua`, `HomePauseModel.kt` |
 | Own front page; DS Forever's README follows unchanged in a fold | `README.md` |
 | One-command Linux build | `linux-build.sh` |
 

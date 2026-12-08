@@ -23,11 +23,12 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.44.2
+## Latest: 1.0.48.1
 
-Live chat: type straight into the game's own chat box (whispers from the Y menu work again, å / ä / ö too). No more
-"WowCompanion has been blocked" after AH purchases or soulbound equips, Trade from the target wheel works, and crafted gear in
-Professions shows its stat changes. Based on DS Forever 1.0.44.
+Based on DS Forever 1.0.48: smoother play, cooldown numbers, a buffs and debuffs sheet, a damage meter on Home, a custom map pin,
+an easier tap-to-cast bar, and the fix for 1.0.47's freezes. New in this edition: a switch for the game's buff pop-ups (off, or
+in the bottom left corner) and a quick Reset for the damage meter. Live chat, the auction house remote and everything else from
+1.0.44.2 stay.
 [All changes](CHANGES.md)
 
 ## What you need
