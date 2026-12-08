@@ -1,5 +1,8 @@
 {
 "plain": {
+"Reset?": "Réinitialiser ?",
+"This game has no meter reset": "Ce jeu ne permet pas de réinitialiser le compteur",
+"Not reset": "Non réinitialisé",
 "Press A to confirm, B to cancel": "Appuyez sur A pour confirmer, B pour annuler",
 "The game's chat box closed: Send opens it again": "La zone de chat du jeu s'est fermée : Envoyer la rouvre",
 "The game's chat box closed": "La zone de chat du jeu s'est fermée",

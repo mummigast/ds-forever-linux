@@ -5360,6 +5360,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             // Home's damage meter (a player, 2026-11-08; the block at the end of Character's Auras.lua): a replayed fight line is not
             // taken (DamageMeterLive), a replayed result is
             "dmeter" -> homeView.onDamageMeter(msg, current)
+            "dmeterack" -> if (current) homeView.onMeterAck(msg)       // Linux Streaming Edition: the meter's reset answer (Auras d6)
             "interact" -> {
                 interactView.update(msg, current)
                 if (current) ahPanel.update(msg)          // i181: the game's auction house: its search typed from here, read only

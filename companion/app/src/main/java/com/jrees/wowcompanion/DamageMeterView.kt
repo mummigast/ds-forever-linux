@@ -28,6 +28,16 @@ class DamageMeterView(context: Context, private val live: DamageMeterLive) : Vie
     var onTap: (() -> Unit)? = null
     /** Home's: the fold (HomeSettings.meterMin), read at draw time */
     var folded: () -> Boolean = { false }
+    /** Home's: the meter's Reset (the game's own ResetAllCombatSessions, Auras d6), after the second tap of [resetBox] */
+    var onReset: (() -> Unit)? = null
+    /** RESET (Linux Streaming Edition, 2026-12-08, the user: "is there a quick way to reset it?"): a small Reset at the head's right after a
+     *  fight; the first tap arms it ("Reset?" for [ARM_MS]), the second resets - one stray tap never wipes the list */
+    private val resetBox = RectF()
+    private var armedAt = 0L
+    private var resetNote: String? = null
+    private var resetNoteAt = 0L
+    /** the add-on's answer to a reset ({type "dmeterack"}): a refusal is shown in the head for a moment */
+    fun resetAnswer(ok: Boolean, why: String?) { if (!ok) { resetNote = why ?: "Not reset"; resetNoteAt = System.currentTimeMillis() }; invalidate() }
 
     private val pTitle by themed { UiKit.titlePaint(28f) }
     private val pBody by themed { UiKit.bodyPaint(25f, Color.WHITE) }
@@ -71,6 +81,19 @@ class DamageMeterView(context: Context, private val live: DamageMeterLive) : Vie
             val clock = DamageMeter.clock(s)
             c.drawText(clock, x, baseline(pDim, cy), pDim); x += pDim.measureText(clock) + 14f
         }
+        // the Reset chip at the far right (out of a fight, the list there to clear)
+        resetBox.setEmpty()
+        val now = System.currentTimeMillis()
+        val armed = now - armedAt < ARM_MS
+        val note = resetNote?.takeIf { now - resetNoteAt < ARM_MS }
+        val chip = Tr.t(note ?: if (armed) "Reset?" else "Reset")
+        val pChip = UiKit.bodyPaint(22f, if (armed || note != null) Theme.unusable else Theme.textDim).apply { textAlign = Paint.Align.RIGHT }
+        val cw = pChip.measureText(chip) + 20f
+        resetBox.set(right - cw, cy - DamageMeter.LINE / 2f + 4f, right + 8f, cy + DamageMeter.LINE / 2f - 4f)
+        pFill.color = Theme.raised; c.drawRoundRect(resetBox, 8f, 8f, pFill)
+        c.drawText(chip, right - 2f, baseline(pChip, cy), pChip)
+        if (armed || note != null) postInvalidateDelayed(500L)
+        val headRight = right - cw - 14f
         val rightWords = when {
             fold -> summary(doc)
             doc.hidden > 0 -> Tr.t("${doc.hidden} hidden")
@@ -78,7 +101,7 @@ class DamageMeterView(context: Context, private val live: DamageMeterLive) : Vie
         }
         if (rightWords.isNotEmpty()) {
             pDim.textAlign = Paint.Align.RIGHT
-            c.drawText(fit(pDim, rightWords, right - x), right, baseline(pDim, cy), pDim)
+            c.drawText(fit(pDim, rightWords, headRight - x), headRight, baseline(pDim, cy), pDim)
         }
         if (fold) return
         val rows = DamageMeter.shown(DamageMeter.list(doc, page)).take(DamageMeter.rowsFit(h))
@@ -158,12 +181,20 @@ class DamageMeterView(context: Context, private val live: DamageMeterLive) : Vie
         if (live.doc == null) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y }
-            MotionEvent.ACTION_UP -> if (abs(e.x - downX) <= SLOP && abs(e.y - downY) <= SLOP) onTap?.invoke()
+            MotionEvent.ACTION_UP -> if (abs(e.x - downX) <= SLOP && abs(e.y - downY) <= SLOP) {
+                val grow = 16f
+                if (!resetBox.isEmpty && RectF(resetBox).apply { inset(-grow, -grow) }.contains(e.x, e.y)) {
+                    val now = System.currentTimeMillis()
+                    if (now - armedAt < ARM_MS) { armedAt = 0L; onReset?.invoke() } else armedAt = now
+                    invalidate()
+                } else onTap?.invoke()
+            }
         }
         return true
     }
 
     private companion object {
         const val SLOP = 24f
+        const val ARM_MS = 3000L
     }
 }

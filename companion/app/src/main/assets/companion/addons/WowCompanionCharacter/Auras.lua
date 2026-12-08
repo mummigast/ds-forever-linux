@@ -642,7 +642,10 @@ WC.auras = { version = AV, emit = emit, tips = tipCache, armed = function() retu
 -- no top-level local (this file has 43 of Lua's 200) and none of its names meets the buff list's; it shares only WC, CALL,
 -- isPlain and RIDE from the top of this file.
 do
-    local DV = "d5"            -- bump on every change; the app logs it, so a stale build is visible
+    local DV = "d6"            -- bump on every change; the app logs it, so a stale build is visible
+    -- d6 (Linux Streaming Edition, 2026-12-08, the user: "is there a quick way to reset it?"): the key-only row "dmeter" (TapPad pad43:
+    -- the second far bank's selector 4, keys only), column 0 = the game's own C_DamageMeter.ResetAllCombatSessions() (not protected,
+    -- no restriction in its documentation), out of a fight only; answered {type "dmeterack", ok, why}; DAMAGE_METER_RESET then sends "none"
                                -- d5 (2026-11-28, onto 1.0.43): in a fight your own row's numbers read secret too (the Thor), so the
                                -- fight line carries your place (found by isLocalPlayer alone) and the fight's length (`dur`);
                                -- d4 (2026-11-27, onto 1.0.42): a client with no meter says 'off' at a fight's start and runs no
@@ -905,6 +908,19 @@ do
         else
             dmSoon()             -- DAMAGE_METER_*: ignored in a fight (the ticker reads), one coalesced read out of it
         end
+    end
+    -- d6: the reset, by key (the app's Reset on the meter, asked twice there)
+    if type(WC.pad) == "table" and type(WC.pad.keyRow) == "function" then
+        WC.pad.keyRow("dmeter", 1, function()
+            local ok, why = false, nil
+            local api = type(C_DamageMeter) == "table" and C_DamageMeter.ResetAllCombatSessions or nil
+            if inCombat() then why = "In combat"
+            elseif type(api) ~= "function" then why = "This game has no meter reset"
+            else ok = pcall(api); if not ok then why = "The game refused it" end end
+            WC.send(WC.encode({ type = "dmeterack", v = DV, op = "reset", ok = ok and true or false, why = why }))
+            WC.push()
+            if ok then dmSoon() end
+        end)
     end
     local dmFrame = CreateFrame("Frame")
     dmFrame:SetScript("OnEvent", function(_, e, a1) pcall(onEvent, e, a1) end)

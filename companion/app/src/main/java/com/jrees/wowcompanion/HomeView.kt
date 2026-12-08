@@ -227,6 +227,8 @@ class HomeView(
         buffsView.auras = auras
         buffsView.onTap = { debuff, k -> auraPane.show(debuff, k) }
         meterView.onTap = { meterTap() }
+        // Linux Streaming Edition: the meter's Reset = the add-on's key-only row "dmeter" (Auras d6: the game's ResetAllCombatSessions)
+        meterView.onReset = { if (!GameInput.tap(context, auras.pad, "dmeter", 0)) meterView.resetAnswer(false, "The game has not published its tap pad") }
         meterView.folded = { HomeSettings.meterMin }
         // the card's CONTENT is the map's (its focus, its default focus): a change there re-lays Home when the card comes or goes
         // (p-card-invisible: it only redrew, and a pane laid without a card stayed GONE until a later quests document)
@@ -2087,6 +2089,9 @@ class HomeView(
         HomeSettings.meterMin = folded                 // kept across restarts, as the quest card's fold (its listener re-lays Home)
         meterChanged()
     }
+
+    /** Auras d6's `dmeterack`: a refused reset says why on the meter */
+    fun onMeterAck(msg: JSONObject) = meterView.resetAnswer(msg.optBoolean("ok"), if (msg.has("why")) msg.optString("why") else null)
 
     /** character's `auraack`: the pick's ok fires the cancel tap; a refusal says why */
     fun auraAck(msg: JSONObject) {
