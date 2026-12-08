@@ -12,6 +12,11 @@ Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANG
   pops and ready checks, invites and duels, summons and resurrects, whispers. On out of the box: low health and the three pop-up
   kinds. The add-on only reads the game; nothing is pressed. Android's own "Vibration & haptics" switch must be on (off, Android drops
   every buzz).
+- **Add-ons card shows your PC:** the add-ons' buttons said "Next start" although the add-on was installed on the PC (that word was
+  about the Thor's own game copy, which this edition never starts). They now say "Installed on your PC", "Goes in on your PC when
+  WoW is closed", or why it is not there. Needs the helper from this build.
+- **Old Spoken folders tidied on the PC:** the helper moves folders an older version of an add-on brought and the new one no longer
+  has (Spoken 3.4's Spoken Player, Spoken Books, Spoken Zones) to the backup folder, never deleted, only its own, with WoW closed.
 
 ## 2026-12-08: linux-v1.0.48.1, DS Forever 1.0.48, add-on set 501
 

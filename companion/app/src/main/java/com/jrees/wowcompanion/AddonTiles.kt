@@ -84,7 +84,8 @@ object AddonCards {
 
     /** the well dims while the add-on is not in and staying (Off: not installed, on its way in, or moving out at the next start) -
      *  the design's 0.2 "Off = a 165-alpha ink dim over the well", the same rule on every card and in every state */
-    fun dimmed(a: ThirdPartyAddons.Addon): Boolean = !(ThirdPartyAddons.coreInstalled(a) && ThirdPartyAddons.coreWanted(a))
+    fun dimmed(a: ThirdPartyAddons.Addon): Boolean = !((if (StartMode.STREAM_ONLY) state(a) == State.INSTALLED else ThirdPartyAddons.coreInstalled(a))
+        && ThirdPartyAddons.coreWanted(a))                                   // streaming (2026-12-08): installed = on the PC (status)
 
     /** the card's value word (Tr.t'd by the drawer): Installed, its size, its download's %, Waiting, Next start, Failed */
     fun value(a: ThirdPartyAddons.Addon): String = when (state(a)) {

@@ -181,6 +181,48 @@ object PcAddonsWant {
         }.getOrElse { err(it.javaClass.simpleName) }
     }
 
+    // ---------------------------------------------------------------- the PC's state per package (Linux Streaming Edition, 2026-12-08)
+    /**
+     * The user (2026-12-08): the Add-ons card said "Next start" on Spoken's buttons while Spoken was installed on the PC. That word is the
+     * Thor's OWN game copy, which this edition never starts. The helper's "addons_pc" done message names each item's package ("id",
+     * "key", "tag"; linux-helper pc_addons 12-08); the last one is kept here, so the card shows the PC's state instead.
+     */
+    data class Pc(val state: String, val why: String, val tag: String)
+    @Volatile var pc: Map<String, Pc> = emptyMap(); private set
+
+    /** a done "addons_pc": its items by "id/key" (an older helper's items carry no id: nothing kept, the card stays as before) */
+    fun notePc(o: JSONObject): Boolean {
+        if (o.optString("state") != "done") return false
+        val items = o.optJSONArray("items") ?: return false
+        val next = HashMap<String, Pc>()
+        for (i in 0 until items.length()) {
+            val it = items.optJSONObject(i) ?: continue
+            val id = it.optString("id"); val key = it.optString("key")
+            if (id.isEmpty() || key.isEmpty()) continue
+            next["$id/$key"] = Pc(it.optString("state"), it.optString("why"), it.optString("tag"))
+        }
+        if (next.isEmpty() || next == pc) return false
+        pc = next
+        return true
+    }
+
+    /**
+     * the card's word for package [key] of [id] from the PC (null = the PC has not said: the Thor's own word stays). [tag] = the pin
+     * the Thor wants: a PC answer about another version is not this one's.
+     */
+    fun pcStatus(id: String, key: String, tag: String, wanted: Boolean): ThirdPartyAddons.Status? {
+        val p = pc["$id/$key"] ?: return null
+        if (wanted && p.tag.isNotEmpty() && p.tag != tag) return null
+        return when (p.state) {
+            "ok", "installed", "updated" -> ThirdPartyAddons.Status(ThirdPartyAddons.Kind.INSTALLED, "Installed on your PC")
+            "deferred", "waiting" -> ThirdPartyAddons.Status(ThirdPartyAddons.Kind.DOWNLOADED, "Goes in on your PC when WoW is closed")
+            "yours" -> ThirdPartyAddons.Status(ThirdPartyAddons.Kind.INSTALLED, "Your own copy on your PC")
+            "failed", "refused", "space" -> ThirdPartyAddons.Status(ThirdPartyAddons.Kind.FAILED, "Not on your PC: ${p.why.ifEmpty { p.state }}")
+            "removed" -> if (wanted) null else ThirdPartyAddons.Status(ThirdPartyAddons.Kind.NONE, "Removed from your PC (kept in a backup)")
+            else -> null
+        }
+    }
+
     // ---------------------------------------------------------------- Desktop's "addons_pc": the Thor's line
     /**
      * The status line for Desktop's add-on run, null = nothing to say (all up to date). Terse: progress while it works; when done, only

@@ -132,4 +132,23 @@ class PcAddonsWantTest {
         assertEquals("PC add-ons: QuestieDB not installed (offline) (+1 more)",
             PcAddonsWant.statusLine(JSONObject("""{"state":"done","items":[{"name":"Manners","state":"deferred","why":"WoW is running"},{"name":"QuestieDB","state":"failed","why":"offline"}]}""")))
     }
+
+    /** 2026-12-08 (the user: the card said "Next start" on Spoken while it was on the PC): the PC's state per package */
+    @Test fun pcStatePerPackage() {
+        val done = JSONObject("""{"state":"done","items":[
+            {"name":"Spoken","id":"spoken","key":"core","tag":"spoken/v3.13.2","state":"ok"},
+            {"name":"Spoken","id":"spoken","key":"quests","tag":"quests-audio/v2.5.0","state":"deferred","why":"WoW is running"},
+            {"name":"Manners","id":"manners","key":"core","tag":"1.11.0","state":"failed","why":"offline"},
+            {"name":"Old","state":"ok"}]}""")
+        assertTrue(PcAddonsWant.notePc(done))
+        assertFalse("the same again: no change", PcAddonsWant.notePc(done))
+        assertEquals(ThirdPartyAddons.Kind.INSTALLED, PcAddonsWant.pcStatus("spoken", "core", "spoken/v3.13.2", true)?.kind)
+        assertEquals("Installed on your PC", PcAddonsWant.pcStatus("spoken", "core", "spoken/v3.13.2", true)?.line)
+        assertEquals(ThirdPartyAddons.Kind.DOWNLOADED, PcAddonsWant.pcStatus("spoken", "quests", "quests-audio/v2.5.0", true)?.kind)
+        assertEquals("Not on your PC: offline", PcAddonsWant.pcStatus("manners", "core", "1.11.0", true)?.line)
+        assertNull("another pin than the one wanted: the PC's word is not about it", PcAddonsWant.pcStatus("spoken", "core", "spoken/v3.14.0", true))
+        assertNull("never said: the Thor's own word stays", PcAddonsWant.pcStatus("polestar", "core", "v1", true))
+        assertFalse("working: nothing kept", PcAddonsWant.notePc(JSONObject("""{"state":"working","line":"x"}""")))
+        assertFalse("an older helper (no ids): nothing kept", PcAddonsWant.notePc(JSONObject("""{"state":"done","items":[{"name":"Spoken","state":"ok"}]}""")))
+    }
 }

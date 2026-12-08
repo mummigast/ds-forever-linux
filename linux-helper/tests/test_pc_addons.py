@@ -83,6 +83,33 @@ class PcAddons(unittest.TestCase):
         self.assertEqual(r["items"][0]["state"], "deferred")
         self.assertFalse((self.game / "Interface/AddOns/Manners").exists())
 
+    def test_items_name_their_package(self):
+        r = self.go({"managed": [self.m]})
+        i = r["items"][0]
+        self.assertEqual((i["id"], i["key"], i["tag"], i["name"]), ("manners", "core", "1.11.0", "Manners"))
+        r = self.go({"managed": [self.m]}, running=True)
+        self.assertEqual((r["items"][0]["id"], r["items"][0]["state"]), ("manners", "deferred"))
+
+    def test_former_folders_of_ours_go_to_the_backup(self):
+        # an older version of the package (ours) brought a folder the new one does not have; a look-alike of the player's is never touched
+        self.go({"managed": [dict(self.m, folders=["Manners"])]})
+        old = self.game / "Interface/AddOns/MannersOld"
+        old.mkdir()
+        (old / "x.lua").write_text("old")
+        rec = json.loads((self.tmp / "rec.json").read_text())
+        rec["ours"]["MannersOld"] = {"id": "manners", "key": "core", "in": "1.0.0"}
+        (self.tmp / "rec.json").write_text(json.dumps(rec))
+        mine = self.game / "Interface/AddOns/MannersExtra"
+        mine.mkdir()
+        r = self.go({"managed": [self.m]})
+        self.assertEqual(r["items"][0]["state"], "ok")
+        self.assertFalse(old.exists())
+        self.assertTrue(mine.exists())                   # not in our record: the player's, left alone
+        self.assertTrue((self.game / "Interface/AddOns/Manners").is_dir())
+        backups = [p.name for p in (self.game / "Interface" / pc_addons.BACKUP).iterdir()]
+        self.assertTrue(any(b.startswith("MannersOld-") for b in backups))
+        self.assertNotIn("MannersOld", json.loads((self.tmp / "rec.json").read_text())["ours"])
+
     def test_zip_must_hold_the_pinned_folders(self):
         bad = make_zip({"Other/x.lua": "x"})
         self.zip = bad

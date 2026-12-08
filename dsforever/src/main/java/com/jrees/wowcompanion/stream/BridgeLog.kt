@@ -267,6 +267,8 @@ class BridgeLog(
                 }
                 is BridgeMsg.AddonsPc -> {
                     com.jrees.wowcompanion.PcAddonsWant.statusLine(m.o)?.let { onStatus(it) }
+                    // 2026-12-08: the PC's state per package for the Add-ons card (this edition never starts the Thor's own game copy)
+                    if (com.jrees.wowcompanion.PcAddonsWant.notePc(m.o)) com.jrees.wowcompanion.ThirdPartyAddons.pcChanged()
                     if (m.o.optString("state") == "done") svLog("pc add-ons: ${m.o.optString("line").take(300)}")
                 }
                 is BridgeMsg.AddonFileGet -> runCatching {

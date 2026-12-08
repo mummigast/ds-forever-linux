@@ -362,6 +362,8 @@ object ThirdPartyAddons {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
     fun onChange(l: () -> Unit): () -> Unit { listeners.add(l); return { listeners.remove(l) } }   // its removal: HostEnds
     private fun changed() { for (l in listeners) runCatching { l() } }
+    /** the PC's add-on state came (PcAddonsWant.notePc): the cards draw again */
+    fun pcChanged() = changed()
 
     /**
      * A BASE ADD-ON'S CHOICE (the user, 2026-11-12; Polestar: [PolestarGuide]): true / false, null = not asked yet. The off-device
@@ -776,6 +778,9 @@ object ThirdPartyAddons {
     /** the row's word on package [key] of [a] */
     fun status(a: Addon, key: String): Status {
         val p = pkgOf(a, key) ?: return Status(Kind.NONE, "")
+        // Linux Streaming Edition (2026-12-08): the game that counts is the PC's; the Thor's own copy never starts, so its "next start"
+        // never comes. The PC's last word for this package, when the helper said it (PcAddonsWant.pc)
+        if (StartMode.STREAM_ONLY) PcAddonsWant.pcStatus(a.id, key, p.tag, runCatching { wanted(a, key) }.getOrDefault(false))?.let { return it }
         val inst = !due(a, key)                                               // the version that counts now is in
         val want = wanted(a, key)
         // what the worker is doing, while it is wanted and not in yet (an installed package is installed, whatever it did before)

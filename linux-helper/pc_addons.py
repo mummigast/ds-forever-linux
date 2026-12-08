@@ -11,7 +11,10 @@ the Linux helper's side, the same rules as DS Forever Desktop's PcAddons, kept s
 - nothing is deleted: a replaced or no longer wanted copy of ours goes to Interface/AddOns-backup-dsforever;
 - unpacked into Interface/AddOns-staging-dsforever first, moved in folder by folder, the zip's licence files into every folder;
 - never while WoW runs (deferred: the bridge runs it again before it starts WoW and when WoW closes);
-- the Thor's on / off for OUR folders goes into the PC's AddOns.txt files.
+- the Thor's on / off for OUR folders goes into the PC's AddOns.txt files;
+- (2026-12-08) a folder WE put in for a package that its current version no longer has (Spoken 3.4's SpokenPlayer, Spoken_Books,
+  Spoken_Zones after 3.13) goes to the backup too (never deleted; a folder of the player's own is never touched);
+- (2026-12-08) every item names its package ("id", "key", "tag") so the Thor's Add-ons card shows the PC's state per package.
 Not here (Desktop only): QuestieDB updates, the Thor's imported add-ons (they need a pinned file transfer)."""
 import hashlib, json, re, shutil, time, urllib.request, zipfile
 from pathlib import Path
@@ -162,6 +165,26 @@ def addons_txt(game_dir, enabled, ours, log=print):
         log(f"pc add-ons: AddOns.txt updated in {n} account(s)")
 
 
+def _tag(m):
+    """an item's package: its name (as before) and which package it is, so the Thor can show the PC's state per package"""
+    return {"name": m.get("title") or m.get("id") or "?", "id": str(m.get("id") or ""), "key": str(m.get("key") or ""),
+            "tag": str(m.get("tag") or "")}
+
+
+def _former(m, folders, addons, iface, ours):
+    """Folders WE put in for this package (same id and key) that its pinned version no longer has: moved to the backup, forgotten.
+    Returns their names. Only ours: a folder the record does not name is never touched."""
+    gone = []
+    for f, r in list(ours.items()):
+        if f in folders or r.get("id") != m.get("id") or r.get("key") != m.get("key") or not SAFE.match(str(f)):
+            continue
+        if (addons / f).exists():
+            _backup(addons / f, iface)
+        ours.pop(f, None)
+        gone.append(f)
+    return gone
+
+
 def run(want, game_dir, record_path, cache, wow_running, log=print, opener=None):
     """One pass over the Thor's "addons_want". Returns the "addons_pc" done message."""
     game_dir = Path(game_dir)
@@ -169,7 +192,7 @@ def run(want, game_dir, record_path, cache, wow_running, log=print, opener=None)
     items = []
     if wow_running:
         return {"t": "addons_pc", "state": "done", "ok": True, "line": "Add-ons wait until WoW is closed on your PC",
-                "items": [{"name": m.get("title") or m.get("id"), "state": "deferred", "why": "WoW is running"}
+                "items": [dict(_tag(m), state="deferred", why="WoW is running")
                           for m in want.get("managed") or [] if isinstance(m, dict) and m.get("want")]}
     rec = _record(record_path)
     ours = rec.setdefault("ours", {})
@@ -177,6 +200,7 @@ def run(want, game_dir, record_path, cache, wow_running, log=print, opener=None)
         if not isinstance(m, dict):
             continue
         name = m.get("title") or m.get("id") or "?"
+        tag = _tag(m)
         folders = [f for f in m.get("folders") or [] if SAFE.match(str(f))]
         mine = [f for f in folders if f in ours and ours[f].get("id") == m.get("id")]
         try:
@@ -186,21 +210,24 @@ def run(want, game_dir, record_path, cache, wow_running, log=print, opener=None)
                         _backup(addons / f, iface)
                     ours.pop(f, None)
                 if mine:
-                    items.append({"name": name, "state": "removed"})
+                    items.append(dict(tag, state="removed"))
                 continue
+            gone = _former(m, folders, addons, iface, ours)
+            if gone:
+                log(f"pc add-ons: {name}: {len(gone)} old folder(s) moved to the backup")
             theirs = [f for f in folders if (addons / f).exists() and f not in mine]
             if theirs:
-                items.append({"name": name, "state": "yours", "why": f"{theirs[0]} of yours is there: left as it is"}); continue
+                items.append(dict(tag, state="yours", why=f"{theirs[0]} of yours is there: left as it is")); continue
             if mine and len(mine) == len(folders) and all(ours[f].get("in") == m.get("tag") and (addons / f).is_dir() for f in mine):
-                items.append({"name": name, "state": "ok"}); continue
+                items.append(dict(tag, state="ok")); continue
             if not source_url(m):
-                items.append({"name": name, "state": "refused", "why": "not from its own source"}); continue
+                items.append(dict(tag, state="refused", why="not from its own source")); continue
             zp = fetch(m, Path(cache), log, opener)
             _install(zp, m, addons, iface, ours)
-            items.append({"name": name, "state": "updated" if mine else "installed"})
+            items.append(dict(tag, state="updated" if mine else "installed"))
             log(f"pc add-ons: {name} {m.get('tag')} {'updated' if mine else 'installed'}")
         except Exception as e:
-            items.append({"name": name, "state": "failed", "why": str(e)[:120]})
+            items.append(dict(tag, state="failed", why=str(e)[:120]))
             log(f"pc add-ons: {name}: {e}")
     if want.get("imported"):
         items.append({"name": "Imported add-ons", "state": "skipped", "why": "only with DS Forever Desktop"})
