@@ -3,6 +3,11 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta: 1.0.47.1-beta.2 (2026-12-08), add-on set 480
+
+- **Damage meter Reset:** Home's Damage meter module has a Reset at its head's right after a fight (tap, then "Reset?" within 3 s):
+  the game's own meter reset, so the top screen's meter clears too. Refused in a fight.
+
 ## Beta: 1.0.47.1-beta.1 (2026-12-08), DS Forever 1.0.47, add-on set 479 (the rolling `linux-beta` pre-release)
 
 On top of linux-v1.0.44.2: upstream DS Forever 1.0.45, 1.0.46 and 1.0.47 merged (smoother play, cooldown numbers, the buffs and
