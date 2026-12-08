@@ -3,6 +3,12 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta: 1.0.48.1-beta.1 (2026-12-08), DS Forever 1.0.48, add-on set 501
+
+- **Upstream DS Forever 1.0.48 merged:** the fix for the freezes on 1.0.47 (the game's log is never emptied when that is refused),
+  and every action bar placement the add-ons make now goes through one gate that never acts in a fight (upstream's guess at the
+  blocked SetSize in fights). Set 501 is above upstream's 500.
+
 ## Beta: 1.0.47.1-beta.3 (2026-12-08), add-on set 481
 
 - **Buff pop-ups switch:** with a controller, the game pops up a tooltip for a few seconds every time you gain or refresh a buff.
