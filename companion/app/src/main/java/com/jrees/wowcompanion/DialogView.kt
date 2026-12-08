@@ -299,18 +299,8 @@ class DialogView(context: Context) : View(context) {
     /** false while the document is one replayed from the backlog (MainActivity's `current`): it may draw, never tap */
     private var docCurrent = true
 
-    /** Q10: the pop-ups whose arrival taps the motor once (Dialogs d36 / d38's which names, plus the plain party invite) */
-    private val CUE = setOf("PARTY_INVITE", "LFG_INVITE", "PVP_READY", "LFG_READY", "READY_CHECK", "LFG_READYCHECK", "LFD_ROLECHECK",
-        "PVP_ROLECHECK", "LFGLIST_INVITE", "RESURRECT", "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER", "CONFIRM_SUMMON", "DUEL_REQUESTED")
+    /** Q10 / rb1: the pop-ups already buzzed (Rumble.POPUPS: a pop-up buzzes once, when it newly shows) */
     private var cuedWhich: Set<String> = emptySet()
-    private fun cue() {
-        runCatching {
-            val v = if (android.os.Build.VERSION.SDK_INT >= 31)
-                context.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
-            else @Suppress("DEPRECATION") context.getSystemService(android.os.Vibrator::class.java)
-            if (v?.hasVibrator() == true) v.vibrate(android.os.VibrationEffect.createOneShot(60L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    }
 
     fun update(msg: JSONObject, current: Boolean = true) {
         docCurrent = current
@@ -351,8 +341,9 @@ class DialogView(context: Context) : View(context) {
         // Q10 (2026-11-24, the research: haptic cues for ready checks, PvP pops): one short tap when such a pop-up NEWLY shows (current
         // documents only: a replayed one is old news)
         if (current) {
-            val now = out.map { it.which }.filter { it in CUE }.toSet()
-            if ((now - cuedWhich).isNotEmpty()) cue()
+            // rb1: each new pop-up buzzes its own trigger's pattern (Rumble.POPUPS: invites, queue pops, summons)
+            val now = out.map { it.which }.filter { it in Rumble.POPUPS }.toSet()
+            for (w in now - cuedWhich) Rumble.POPUPS[w]?.let { Rumble.fire(context, it) }
             cuedWhich = now
         }
         list = out

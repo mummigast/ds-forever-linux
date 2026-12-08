@@ -246,7 +246,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // no write of its puts the pre-reset record back. Fix round 2: BEFORE the reset touches the prefs
         if (ResetPlan.Kind.LAYOUTS in kinds && ::homeView.isInitialized) homeView.editCancel()
         val r = resetRun.run(b, who, all, localGame)
-        if (ResetPlan.Kind.SETTINGS in kinds) { Theme.use("classic"); Tr.setChoice(this, "auto"); Settings.resetDone(); FrameGen.resetDone(); CastSettings.resetDone() }
+        if (ResetPlan.Kind.SETTINGS in kinds) { Theme.use("classic"); Tr.setChoice(this, "auto"); Settings.resetDone(); FrameGen.resetDone(); CastSettings.resetDone(); Rumble.reset() }
         HomeSettings.resetDone(ResetPlan.Kind.LAYOUTS in kinds); GameUi.resetDone()
         if (ResetPlan.Kind.SKILLS in kinds) { RadialMeta.reload(); if (::combatKeep.isInitialized) combatKeep.resetDone(if (all) null else who) }
         if (ResetPlan.Kind.LAYOUTS in kinds && ::settings.isInitialized) settings.homeSection.dpadChanged()
@@ -691,6 +691,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         }
         castView.onCastState = { strip.castChanged() }
         ItemCd.init(this)                                   // r20: the Hearthstone's kept end time (per character)
+        Rumble.init(this)                                   // rb1: rumble patterns (Settings > Controller > Rumble)
         CastSettings.init(this)                             // hold to cast (PadMap m190 / m194): the hold time
         // m194: Settings' Hold time to the add-on (Book b82's codes 29-31); the host held weakly (a replaced host is never kept by it)
         run { val me = java.lang.ref.WeakReference(this); HoldCast.onTicksWanted = { me.get()?.let { h -> h.ui.post { h.lastPadMap?.let { m -> h.holdTicksCheck(m) } } } } }
@@ -5181,6 +5182,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             // the game's world notice (Chat chat21: the shard transfer's countdown) over Home's chat: current only (a replayed one is old)
             "notice" -> if (current) homeView.onNotice(msg)
             "chatlive" -> if (current) chatView.onDoc(msg)       // chat45 live chat: the game's own chat box (ChatLive)
+            // rb1: the add-on's rumble events (Haptics.lua): a held state ("on") or a one-shot
+            "hap" -> if (current) Rumble.note(this, msg.optString("ev"), if (msg.has("on")) msg.optBoolean("on") else null)
             "chatt", "chatq", "chatlink" -> {
                 chatView.onDoc(msg)      // Chat's rework: typed / quick chat answers, link tooltips
                 if (current && ::interactView.isInitialized) interactView.onChatAnswer(msg)     // 1.0.8: an NPC window's field (chat22)

@@ -54,6 +54,9 @@ object SettingsTabs {
         WINDOWS(Tab.TOP, "Game windows"),
         BUTTONS(Tab.CONTROLLER, "Buttons"), WHEELS(Tab.CONTROLLER, "Wheels"), SMART_Y(Tab.CONTROLLER, "Smart Y"),
         COMBAT(Tab.CONTROLLER, "Combat helpers"),
+        // rb1 (Linux Streaming Edition, the user 2026-12-08: "rumble settings ... patterns ... toggle for low hp, low mana, attacked in
+        // pvp"): the master switch + strength, then one tile per trigger (Rumble.Trigger), each Off or one of six patterns
+        RUMBLE(Tab.CONTROLLER, "Rumble"),
         // the user, 2026-11-16: "Import addons should be a single button at the top of the list": first on the tab, no heading
         IMPORT(Tab.ADDONS, "Import add-ons", headless = true),
         // the beautify pass (2026-11-17, the design's section 5): the third-party add-ons are ONE row of picture cards (AddonTiles), a
@@ -169,6 +172,8 @@ object SettingsTabs {
         COMBAT(Group.COMBAT, "Combat", listOf("Party mode", "Smart Res", "Start attack on hostile target"), Drawer.GAME_UI),
         ATTACK_CAST(Group.COMBAT, "Start the attack when a spell is cast", listOf("Start the attack when a spell is cast"), Drawer.HOME),
         AUTO_SHOT(Group.COMBAT, "Combat Auto Shot", listOf("Combat Auto Shot"), Drawer.GAME_UI),
+        // rb1: ControllerTiles' Rumble group (the words are Rumble.Trigger's labels)
+        RUMBLE(Group.RUMBLE, "Rumble", listOf("Rumble") + Rumble.Trigger.values().map { it.label }),
         // ---- Add-ons: one group per third-party add-on (ThirdPartyAddons); Polestar's carries Quest tracking (it was under Map)
         // Import (a .zip through Android's picker): ONE full-width button first on the tab (so first in this enum's Add-ons part), its status line and confirm card under it
         // (the user, 2026-11-16: "Import addons should be a single button at the top of the list"; SettingsView.drawImport)

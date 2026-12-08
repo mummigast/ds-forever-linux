@@ -890,6 +890,7 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
     private fun teardown() {
         seen = false
         runCatching { com.jrees.wowcompanion.HoldCast.streamEnd() }       // hold to cast: the road off, nothing pending
+        com.jrees.wowcompanion.Rumble.stopAll()             // rb1: a held low-health beat ends with the stream
         ThorRumble.stop()                                   // Q10b: a rumble running when the stream ends would buzz on forever
         if (streamFps >= 100) StreamRate.release(activity, surface.holder.surface)
         streamFps = 0

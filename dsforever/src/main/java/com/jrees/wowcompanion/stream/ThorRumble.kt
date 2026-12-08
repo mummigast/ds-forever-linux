@@ -59,6 +59,9 @@ object ThorRumble {
         runCatching { v?.cancel() }
     }
 
+    /** rb1: the game's own rumble runs now (Rumble's patterns wait for it) */
+    fun busy(): Boolean = lastLevel != 0
+
     /** one short tap (never while the game's own rumble runs) */
     fun cue(ctx: Context) {
         if (lastLevel != 0) return

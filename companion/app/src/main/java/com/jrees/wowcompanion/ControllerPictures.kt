@@ -38,11 +38,13 @@ object ControllerPictures {
         val on: Boolean = true, val tap: Boolean = true, val pickA: Boolean = true, val gameWheel: Boolean = false,
         val shot: Int = 1, val smartIcons: List<Int> = emptyList(), val smartDim: List<Boolean> = emptyList(),
         val items: List<UiKit.RadialItem?> = emptyList(), val t: Float = 0f,
+        /** rb1: the Rumble tiles' pattern (Rumble.Pattern's ordinal, -1 = Off) */
+        val pattern: Int = -1,
     )
 
     /** the ids with a picture of their own (every Controller tile) */
     val IDS = setOf(ABXY, GLYPHS, PET_B, SMART_Y, PAUSE, ITEM, SPELL, CLASS_L, CLASS_R, GameUi.PMODE_ID, GameUi.SRES_ID, GameUi.ATK_ID,
-        ATTACK_CAST, GameUi.SHOT_ID, HOLD_TIME, CD_NUMBERS)
+        ATTACK_CAST, GameUi.SHOT_ID, HOLD_TIME, CD_NUMBERS) + RumblePictures.IDS
 
     const val ABXY = "abxy"; const val GLYPHS = "glyphs"; const val PET_B = "petb"; const val SMART_Y = "smarty"
     const val PAUSE = "pause"; const val ITEM = "item"; const val SPELL = "spell"; const val CLASS_L = "classL"; const val CLASS_R = "classR"
@@ -117,6 +119,7 @@ object ControllerPictures {
             GameUi.SHOT_ID -> autoShot(c, look)
             HOLD_TIME -> holdTime(c, look)
             CD_NUMBERS -> cdNumbers(c, look)
+            in RumblePictures.IDS -> RumblePictures.picture(c, id, w, H, look.pattern, look.on, look.t)
         }
     }
 

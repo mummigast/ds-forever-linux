@@ -61,6 +61,8 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
             Slot(GameUi.SRES_ID).takeIf { GameUi.sresClass(GameUi.playerClass) != false },
             Slot(GameUi.ATK_ID), Slot(ControllerPictures.ATTACK_CAST),
             Slot(GameUi.SHOT_ID).takeIf { shotClass(GameUi.playerClass) })
+        // rb1: the switch + strength, then one tile per trigger
+        SettingsTabs.Group.RUMBLE -> listOf(Slot(RB_MAIN)) + Rumble.Trigger.values().map { Slot(it.id) }
         else -> emptyList()
     }
 
@@ -78,6 +80,8 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
         ControllerPictures.ATTACK_CAST -> HomeAttackSwitch.state?.let { onOff(it.on) } ?: WAIT
         GameUi.SHOT_ID -> if (rowOf(id) == null) WAIT else GameUi.SHOT_WORDS[GameUi.shotMode().coerceIn(0, 2)]
         in WHEEL_IDS -> "${if (wheelTap(id)) "Tap" else "Hold"} · ${if (wheelPickA(id)) Glyphs.name("a") else "Release"}"
+        RB_MAIN -> if (Rumble.on) "On · ${Rumble.strength.label}" else "Off"
+        in RB_IDS -> Rumble.Trigger.of(id)?.let { Rumble.pattern(it)?.label } ?: "Off"
         else -> rowOf(id)?.let { onOff(it.mode != UiMode.OFF) } ?: WAIT
     }
 
@@ -98,6 +102,11 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
             Line(OPEN, "Open", listOf("Tap", "Hold"), if (wheelTap(id)) 0 else 1),
             Line(PICK, "Pick", listOf("", "Release"), if (wheelPickA(id)) 0 else 1, glyphs = listOf("a", null)),
             if (id == ControllerPictures.PAUSE) Line(OVER, "Over windows", PauseOver.SEGMENTS, if (HomeSettings.pauseOverGame) 1 else 0) else null)
+        RB_MAIN -> listOf(onOffLine(id, Rumble.on, true),
+            Line(RB_STRENGTH, "Strength", STRENGTHS.map { it.label }, STRENGTHS.indexOf(Rumble.strength), Rumble.on))
+        in RB_IDS -> Rumble.Trigger.of(id)?.let { t ->
+            listOf(Line(id, null, listOf("Off") + PATTERNS.map { it.label }, Rumble.pattern(t)?.let { PATTERNS.indexOf(it) + 1 } ?: 0, Rumble.on)) }
+            ?: emptyList()
         else -> rowOf(id).let { r -> listOf(onOffLine(id, r?.mode == UiMode.ON, r != null).let {
             if (r == null) Line(it.key, null, it.words, -1, false, it.modes) else it }) }
     }
@@ -121,6 +130,8 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
     fun dimmed(id: String): Boolean = waiting(id) || when (id) {
         ControllerPictures.PET_B -> !HomeSettings.petRecall(GameUi.character)
         ControllerPictures.CD_NUMBERS -> !CastSettings.cdNumbers
+        RB_MAIN -> !Rumble.on
+        in RB_IDS -> !Rumble.on || Rumble.Trigger.of(id)?.let { Rumble.pattern(it) } == null
         ControllerPictures.SMART_Y -> hub.smartDoc()?.on != true
         ControllerPictures.ATTACK_CAST -> HomeAttackSwitch.state?.let { !it.on || it.paused } ?: true
         GameUi.SHOT_ID -> GameUi.shotMode() == 0
@@ -131,6 +142,8 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
     /** the band's one status line: state only (sent, refused, waiting, paused), never an explanation; null = none */
     fun status(id: String): String? = when (id) {
         ControllerPictures.CD_NUMBERS -> CD_NUMBERS_LINE                      // its short description line (the brief's one)
+        RB_MAIN -> RB_MAIN_LINE
+        in RB_IDS -> RB_LINES[id]
         ControllerPictures.SMART_Y -> if (hub.smartDoc() == null) "Waiting for the game" else smartNote
         ControllerPictures.ATTACK_CAST -> HomeAttackSwitch.state.let { s -> when {
             s == null -> "Waiting for the game"; s.paused -> "Coming back later"; s.pending -> "Sent"; else -> null } }
@@ -151,7 +164,14 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
             OPEN -> setWheelTap(id, k == 0)
             PICK -> setWheelPickA(id, k == 0)
             OVER -> HomeSettings.pauseOverGame = k == 1
+            RB_STRENGTH -> STRENGTHS.getOrNull(k)?.let { Rumble.strength = it; Rumble.tryOut(context, Rumble.Pattern.DOUBLE) }
             else -> when (id) {
+                RB_MAIN -> { Rumble.on = k == 0; if (k == 0) Rumble.tryOut(context, Rumble.Pattern.TAP) }
+                in RB_IDS -> Rumble.Trigger.of(id)?.let { t ->
+                    val p = if (k == 0) null else PATTERNS.getOrNull(k - 1)
+                    Rumble.setPattern(t, p)
+                    if (p != null) Rumble.tryOut(context, p)                 // the pick plays it once: the try
+                }
                 ControllerPictures.ABXY -> LOCATIONS.getOrNull(k)?.let { if (CastSettings.abxyLocation != it) { glideFrom = CastSettings.faceSwap
                     glideAt = SystemClock.uptimeMillis(); CastSettings.abxyLocation = it } }
                 ControllerPictures.GLYPHS -> LAYOUTS.getOrNull(k)?.let { if (CastSettings.buttonLayout != it) CastSettings.buttonLayout = it }
@@ -228,6 +248,8 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
                     .getOrDefault(emptyList()) else emptyList(), t = t)
             ControllerPictures.ATTACK_CAST -> ControllerPictures.Look(on = HomeAttackSwitch.state?.on ?: true, t = t)
             GameUi.SHOT_ID -> ControllerPictures.Look(shot = if (rowOf(id) == null) 1 else GameUi.shotMode(), t = t)
+            RB_MAIN -> ControllerPictures.Look(on = Rumble.on, pattern = Rumble.Pattern.DOUBLE.ordinal, t = t)
+            in RB_IDS -> ControllerPictures.Look(on = Rumble.on, pattern = Rumble.Trigger.of(id)?.let { Rumble.pattern(it)?.ordinal } ?: -1, t = t)
             else -> ControllerPictures.Look(on = rowOf(id)?.mode != UiMode.OFF, t = t)
         }
     }
@@ -256,6 +278,7 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
     init {
         context.atHostEnd(HomeSettings.onChange(changed)); context.atHostEnd(CastSettings.onChange(changed)); context.atHostEnd(GameUi.onChange(changed)); context.atHostEnd(HomeAttackSwitch.onChange(changed))
         context.atHostEnd(Theme.onChange { postInvalidate() })
+        context.atHostEnd(Rumble.onChange(changed))                          // rb1
     }
 
     /** the tiles' shape as last measured: a change asks for a new layout */
@@ -587,7 +610,26 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
         /** the add-on's switches (their badges are the game's state, as on Top screen) */
         private val GAME_ROWS = setOf(GameUi.PMODE_ID, GameUi.SRES_ID, GameUi.ATK_ID, GameUi.SHOT_ID)
         /** the band pictures that move */
-        private val ANIMATED = WHEEL_IDS + setOf(ControllerPictures.PET_B, ControllerPictures.ATTACK_CAST, GameUi.SHOT_ID, ControllerPictures.CD_NUMBERS)
+        // rb1: the Rumble group's ids
+        const val RB_MAIN = "rb_main"; const val RB_STRENGTH = "rb_strength"
+        val RB_IDS: Set<String> = Rumble.Trigger.values().map { it.id }.toSet()
+        private val PATTERNS = Rumble.Pattern.values().toList()
+        private val STRENGTHS = Rumble.Strength.values().toList()
+        const val RB_MAIN_LINE = "Picking a pattern plays it once"
+        /** each trigger's one status line: what sets it off (the terse rule's one sentence) */
+        val RB_LINES: Map<String, String> = mapOf(
+            Rumble.Trigger.LOW_HP.id to "At 35% health or less, again every few seconds",
+            Rumble.Trigger.PVP.id to "A hit while a hostile player targets you",
+            Rumble.Trigger.DEATH.id to "You or your pet died",
+            Rumble.Trigger.BREATH.id to "Under water, the breath bar running low",
+            Rumble.Trigger.LOSS_OF_CONTROL.id to "Stunned, feared, silenced or rooted",
+            Rumble.Trigger.LOW_MANA.id to "A spell on your bars runs short of mana",
+            Rumble.Trigger.COMBAT.id to "A fight starts",
+            Rumble.Trigger.QUEUE.id to "A queue pops, a ready check or role check",
+            Rumble.Trigger.INVITE.id to "A group invite or a duel request",
+            Rumble.Trigger.SUMMON.id to "A summon or a resurrect waits for you",
+            Rumble.Trigger.WHISPER.id to "Someone whispers you")
+        private val ANIMATED = RB_IDS + RB_MAIN + WHEEL_IDS + setOf(ControllerPictures.PET_B, ControllerPictures.ATTACK_CAST, GameUi.SHOT_ID, ControllerPictures.CD_NUMBERS)
 
         /** the Cooldown numbers band's one line (what the switch does: the terse rule's one sentence) */
         const val CD_NUMBERS_LINE = "Seconds left on cooling buttons, both bars"
@@ -598,11 +640,12 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
             ControllerPictures.SMART_Y to "Smart Y", ControllerPictures.PAUSE to "Pause menu", ControllerPictures.ITEM to "Item wheel",
             ControllerPictures.SPELL to "Spell wheel", ControllerPictures.CLASS_L to "Left class wheel", ControllerPictures.CLASS_R to "Right class wheel",
             GameUi.PMODE_ID to "Party mode", GameUi.SRES_ID to "Smart Res", GameUi.ATK_ID to "Start attack on hostile target",
-            ControllerPictures.ATTACK_CAST to "Attack on cast", GameUi.SHOT_ID to "Auto Shot")
+            ControllerPictures.ATTACK_CAST to "Attack on cast", GameUi.SHOT_ID to "Auto Shot", RB_MAIN to "Rumble") +
+            Rumble.Trigger.values().associate { it.id to it.label }
 
         /** the Controller tab's part for group [g] (Smart Y's own group is gone: its tile is in Buttons), null = none */
         fun forGroup(context: Context, g: SettingsTabs.Group, hub: SettingsView): ControllerTiles? = when (g) {
-            SettingsTabs.Group.BUTTONS, SettingsTabs.Group.WHEELS, SettingsTabs.Group.COMBAT -> ControllerTiles(context, g, hub)
+            SettingsTabs.Group.BUTTONS, SettingsTabs.Group.WHEELS, SettingsTabs.Group.COMBAT, SettingsTabs.Group.RUMBLE -> ControllerTiles(context, g, hub)
             else -> null
         }
 

@@ -6051,6 +6051,103 @@ do
     f:SetScript("OnEvent", function() pcall(B.hook) end)
 end
 
+-- ================================================================== RUMBLE EVENTS (rb1; the app's Settings > Controller > Rumble)
+-- The user (2026-12-08): "rumble settings ... patterns ... toggle for low hp, low mana, attacked in pvp, or any other stuff". This only
+-- READS the game and tells the app ({ type = "hap", ev, on? }); the app picks the pattern (Rumble.kt). Nothing is pressed, no CVar,
+-- no Blizzard frame touched or hooked: our own event frame and reads (IsShown, plain booleans) only.
+--   lowhp     HELD: the game's own low-health flash is up (LowHealthFrame, Blizzard_FrameXML: shown at <= 35 % health while the
+--             doNotFlashLowHealthWarning CVar is off). The player's health is a SECRET number on this client (Safety's self-test), so
+--             the game's frame is the one plain answer; its fullscreen-panel state (a fight with a full-screen window open) is told
+--             apart by the pulse's top alpha (low health 1.0, fullscreen 0.75).
+--   combat    a fight starts (PLAYER_REGEN_DISABLED).
+--   death     you died (PLAYER_DEAD); petdeath: your pet alive -> dead (plain UnitIsDead reads only).
+--   loc       stunned / feared / silenced / rooted (LOSS_OF_CONTROL_ADDED).
+--   whisper   a whisper or a Battle.net whisper came (the event only: its text is never read).
+--   pvp       a hit taken (UNIT_COMBAT on "player", not a heal) while a hostile PLAYER (a nameplate or the target) targets you; reads
+--             that come back secret count as "no" (WC.hap.st says how often, for a device run).
+-- Breath and low mana are the app's own (the "mirror" and "nomana" documents it already gets).
+WC.hap = { V = "rb1", HZ = 0.25, PVP_S = 1.5, lowhp = nil, petDead = nil, pvpAt = 0, st = { sec = 0, pvp = 0 } }
+do
+    local H = WC.hap
+    local function plain(v)
+        if type(issecretvalue) == "function" then local ok, s = pcall(issecretvalue, v); if not ok or s then return nil end end
+        return v
+    end
+    local function yes(f, ...)
+        local ok, v = pcall(f, ...)
+        if not ok then return false end
+        v = plain(v)
+        if v == nil then H.st.sec = H.st.sec + 1; return false end
+        return v == true or v == 1
+    end
+    local function send(t)
+        t.type = "hap"; t.v = H.V
+        pcall(function() WC.send(WC.encode(t)) end)
+    end
+    -- the game's low-health flash, in its low-health state (not its fullscreen one)
+    function H.lowNow()
+        local f = _G.LowHealthFrame
+        if type(f) ~= "table" or not yes(f.IsShown, f) then return false end
+        local anim = f.pulseAnim and f.pulseAnim.AlphaAnim
+        if anim and type(anim.GetToAlpha) == "function" then
+            local ok, a = pcall(anim.GetToAlpha, anim)
+            a = ok and plain(a) or nil
+            if type(a) == "number" and a < 0.95 then return false end     -- the fullscreen state (0.75)
+        end
+        return true
+    end
+    -- a hostile player targets you: the target, then every nameplate
+    function H.pvpTargeted()
+        local function hostilePlayerOnMe(u)
+            return yes(UnitExists, u) and yes(UnitIsPlayer, u) and yes(UnitCanAttack, "player", u) and yes(UnitIsUnit, u .. "target", "player")
+        end
+        if hostilePlayerOnMe("target") then return true end
+        local np = C_NamePlate and C_NamePlate.GetNamePlates
+        if type(np) ~= "function" then return false end
+        local ok, plates = pcall(np)
+        if not ok or type(plates) ~= "table" then return false end
+        for _, p in ipairs(plates) do
+            local tok = type(p) == "table" and plain(p.namePlateUnitToken)
+            if type(tok) == "string" and hostilePlayerOnMe(tok) then return true end
+        end
+        return false
+    end
+    function H.tick()
+        local low = H.lowNow()
+        if low ~= H.lowhp then H.lowhp = low; send({ ev = "lowhp", on = low }) end
+        local dead = nil
+        if yes(UnitExists, "pet") then dead = yes(UnitIsDead, "pet") end
+        if dead == true and H.petDead == false then send({ ev = "petdeath" }) end
+        H.petDead = dead
+    end
+    local f = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_DEAD", "LOSS_OF_CONTROL_ADDED", "CHAT_MSG_WHISPER",
+                         "CHAT_MSG_BN_WHISPER" }) do pcall(f.RegisterEvent, f, e) end
+    pcall(f.RegisterUnitEvent, f, "UNIT_COMBAT", "player")
+    f:SetScript("OnEvent", function(_, e, a1, a2)
+        if e == "PLAYER_ENTERING_WORLD" then H.lowhp = nil; pcall(H.tick)               -- the app hears the state again after a load
+        elseif e == "PLAYER_REGEN_DISABLED" then send({ ev = "combat" })
+        elseif e == "PLAYER_DEAD" then send({ ev = "death" })
+        elseif e == "LOSS_OF_CONTROL_ADDED" then send({ ev = "loc" })
+        elseif e == "CHAT_MSG_WHISPER" or e == "CHAT_MSG_BN_WHISPER" then send({ ev = "whisper" })
+        elseif e == "UNIT_COMBAT" then
+            local action = plain(a2)
+            if action == "HEAL" or action == "ENERGIZE" then return end
+            local now = GetTime()
+            if now - H.pvpAt < H.PVP_S then return end
+            local ok, on = pcall(H.pvpTargeted)
+            if ok and on then H.pvpAt = now; H.st.pvp = H.st.pvp + 1; send({ ev = "pvp" }) end
+        end
+    end)
+    local acc = 0
+    f:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        if acc < H.HZ then return end
+        acc = 0
+        pcall(H.tick)
+    end)
+end
+
 -- ================================================================== THE AGGRO TINT ON NAMEPLATES (at1; the user's "Nameplate tint plus bottom map")
 -- The ground rings (ar1 / ar2) are GONE: an add-on cannot draw on the terrain (E:/safepath-work/research/ground: every add-on drawing
 -- is a layer over the finished 3D frame), so they floated in front of everything and through walls. Instead each unpulled hostile's

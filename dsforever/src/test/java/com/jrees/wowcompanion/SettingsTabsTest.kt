@@ -64,7 +64,7 @@ class SettingsTabsTest {
         // the layout editor (the user, 2026-11-16: "we need to make a way to basically edit the UI locations on the top screen from our UI
         // menu"; the design's pick): a first group "Layout" on Top screen
         assertEquals(listOf("Layout", "Your HUD", "Target", "Party", "Navigation", "Game windows"), SettingsTabs.groups(T.TOP).map { it.heading })
-        assertEquals(listOf("Buttons", "Wheels", "Smart Y", "Combat helpers"), SettingsTabs.groups(T.CONTROLLER).map { it.heading })
+        assertEquals(listOf("Buttons", "Wheels", "Smart Y", "Combat helpers", "Rumble"), SettingsTabs.groups(T.CONTROLLER).map { it.heading })   // rb1 (2026-12-08)
         // QuestTrail: not installed. First the Import button's headless group (the user, 2026-11-16: "Import addons should be a single
         // button at the top of the list"; its heading is never drawn)
         // the beautify pass (2026-11-17): the third-party add-ons are ONE headless group of picture cards (AddonTiles)
@@ -109,6 +109,8 @@ class SettingsTabsTest {
                 "Spell wheel: pick", "Left class radial: open", "Left class radial: pick", "Right class radial: open", "Right class radial: pick"),
             G.SMART_Y to listOf("Smart Y"),
             G.COMBAT to listOf("Party mode", "Smart Res", "Start attack on hostile target", "Start the attack when a spell is cast", "Combat Auto Shot"),
+            // rb1 (the user, 2026-12-08: "rumble settings ... patterns"): the switch, then one row per trigger
+            G.RUMBLE to listOf("Rumble", "Low health", "Attacked by a player", "Death", "Breath running out", "Lost control", "Low mana", "Pulled into combat", "Queue pops and ready checks", "Invites and duels", "Summons and resurrects", "Whispers"),
             G.CARDS to ThirdPartyAddons.POLESTAR.rowWords() + "Quest tracking" + ThirdPartyAddons.SPOKEN.rowWords() +
                 ThirdPartyAddons.MANNERS.rowWords() + ThirdPartyAddons.SPARKLES.rowWords() +
                 // Forever Smart Graphics (the owner, 2026-12-01: a test add-on; its card only in a test build or while a copy is there)
@@ -126,7 +128,7 @@ class SettingsTabsTest {
         for (g in G.values()) assertEquals(g.heading, want[g], B.values().filter { it.group == g }.flatMap { it.rows })
         // and each group's tab
         val tabOf = mapOf(T.GENERAL to listOf(G.LOOK, G.ACCOUNT, G.GRAPHICS, G.HELP, G.RESET, G.SUPPORT), T.BOTTOM to listOf(G.HOME, G.PARTY_LIST, G.CAST_BAR, G.MAP, G.CHAT),
-            T.TOP to listOf(G.LAYOUT, G.HUD, G.TARGET, G.PARTY, G.NAVIGATION, G.WINDOWS), T.CONTROLLER to listOf(G.BUTTONS, G.WHEELS, G.SMART_Y, G.COMBAT),
+            T.TOP to listOf(G.LAYOUT, G.HUD, G.TARGET, G.PARTY, G.NAVIGATION, G.WINDOWS), T.CONTROLLER to listOf(G.BUTTONS, G.WHEELS, G.SMART_Y, G.COMBAT, G.RUMBLE),
             T.ADDONS to listOf(G.IMPORT, G.CARDS, G.VOICE, G.IMPORTED), T.PERFORMANCE to listOf(G.FRAMES))
         for ((t, gs) in tabOf) assertEquals(t.label, gs, G.values().filter { it.tab == t })
         // who draws the rows that left their old view: Home's section still draws its attack row, GameUiSection the Top screen rows
@@ -219,7 +221,9 @@ class SettingsTabsTest {
             // "just consolidate that into one setting")
             listOf("Grows", "Size in fights") +
             // Sleep (the user's ruling 2026-12-05): Performance, after Stream settings
-            listOf("Sleep", "Rested area", "Elsewhere")
+            listOf("Sleep", "Rested area", "Elsewhere") +
+            // rb1 (the user, 2026-12-08): Controller > Rumble
+            listOf("Rumble", "Low health", "Attacked by a player", "Death", "Breath running out", "Lost control", "Low mana", "Pulled into combat", "Queue pops and ready checks", "Invites and duels", "Summons and resurrects", "Whispers")
         val now = B.values().flatMap { it.rows }
         // split-hud (the user, 2026-11-17: "we need to split out the Buffs controller UI and XP bar"): one row is three
         val split = before - "Controller bars, buffs and XP" + listOf("Controller UI", "Buffs", "XP bar")
@@ -373,7 +377,7 @@ class SettingsTabsTest {
         assertEquals(listOf(B.MAP, B.CHAT), SettingsTabs.viewBlocks(T.BOTTOM))                            // under Home's section
         // hub61: every Top screen block is GameUiSection's tiles now (Edit layout too; Polestar's included)
         assertEquals(emptyList<B>(), SettingsTabs.viewBlocks(T.TOP))
-        assertEquals(listOf(B.CONTROLLER, B.PET_RECALL, B.PAUSE_WHEEL, B.ITEM_WHEEL, B.SPELL_WHEEL, B.CLASS_LEFT, B.CLASS_RIGHT, B.SMART_Y),
+        assertEquals(listOf(B.CONTROLLER, B.PET_RECALL, B.PAUSE_WHEEL, B.ITEM_WHEEL, B.SPELL_WHEEL, B.CLASS_LEFT, B.CLASS_RIGHT, B.SMART_Y, B.RUMBLE),
             SettingsTabs.viewBlocks(T.CONTROLLER))
         // only the wheels keep a sub-heading of their own inside their group
         assertEquals(setOf(B.PAUSE_WHEEL, B.ITEM_WHEEL, B.SPELL_WHEEL, B.CLASS_LEFT, B.CLASS_RIGHT), B.values().filter { it.subHead }.toSet())

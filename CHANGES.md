@@ -3,6 +3,16 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta: 1.0.48.1-beta.2 (2026-12-08), add-on set 502
+
+- **Rumble patterns:** Settings > Controller > Rumble. Six patterns (Tap, Double, Triple, Long, Heartbeat, Rising) and a strength
+  (Low / Medium / High); each trigger is Off or one pattern, and picking one plays it so you can feel it. Triggers: low health (the
+  game's own red flash at 35 % or less; Heartbeat, repeating until you are above it), attacked by a player, death (you or your pet),
+  breath running out, lost control (stun, fear, silence, root), low mana (a spell on your bars runs short), pulled into combat, queue
+  pops and ready checks, invites and duels, summons and resurrects, whispers. On out of the box: low health and the three pop-up
+  kinds. The add-on only reads the game; nothing is pressed. Android's own "Vibration & haptics" switch must be on (off, Android drops
+  every buzz).
+
 ## 2026-12-08: linux-v1.0.48.1, DS Forever 1.0.48, add-on set 501
 
 On top of linux-v1.0.44.2: upstream DS Forever 1.0.45, 1.0.46, 1.0.47 and 1.0.48 merged, plus two additions of this edition.
