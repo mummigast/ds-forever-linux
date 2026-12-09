@@ -23,12 +23,12 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.48.1
+## Latest: 1.0.48.2
 
-Based on DS Forever 1.0.48: smoother play, cooldown numbers, a buffs and debuffs sheet, a damage meter on Home, a custom map pin,
-an easier tap-to-cast bar, and the fix for 1.0.47's freezes. New in this edition: a switch for the game's buff pop-ups (off, or
-in the bottom left corner) and a quick Reset for the damage meter. Live chat, the auction house remote and everything else from
-1.0.44.2 stay.
+Rumble patterns: six patterns (Tap, Double, Triple, Long, Heartbeat, Rising) for low health, a player's attack, death, breath, loss
+of control, low mana, combat, pop-ups and whispers (Settings > Controller > Rumble). The Add-ons card now shows what is installed
+on your PC. Based on DS Forever 1.0.48, with everything from 1.0.48.1: buff pop-ups, the damage meter Reset, live chat and the
+auction house remote.
 [All changes](CHANGES.md)
 
 ## What you need

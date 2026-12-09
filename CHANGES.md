@@ -3,7 +3,9 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
-## Beta: 1.0.48.1-beta.2 (2026-12-08), add-on set 502
+## 2026-12-09: linux-v1.0.48.2, DS Forever 1.0.48, add-on set 502
+
+On top of linux-v1.0.48.1. Played on the Thor 2026-12-08 / 09: the rumble patterns, the Add-ons card, Spoken on the PC.
 
 - **Rumble patterns:** Settings > Controller > Rumble. Six patterns (Tap, Double, Triple, Long, Heartbeat, Rising) and a strength
   (Low / Medium / High); each trigger is Off or one pattern, and picking one plays it so you can feel it. Triggers: low health (the
