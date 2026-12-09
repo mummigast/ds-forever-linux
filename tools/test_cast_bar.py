@@ -122,7 +122,7 @@ L.execute('QSOON = 0; WowCompanion.questsSoon = function() QSOON = QSOON + 1 end
 edit(L, 403)
 check(int(L.eval('QSOON')) == 1, "cb2b: the row registered mid-session asks for the quests document again once (Home's pad copy)", L.eval('QSOON'))
 row = L.eval('WowCompanion.pad.rows.castbar')
-check(row is not None and bool(row.secure) and int(row.n) == 3 * N + 1 + 2, "cb6 / cb14 / cb15 / cb17: the first edit registers the row 'castbar': 27 secure cells (+ the two pins) (8 + the pick + the 8 fight + the 8 party cells)", row and (row.secure, row.n))
+check(row is not None and bool(row.secure) and int(row.n) == 4 * N + 1 + 2, "cb6 / cb14 / cb15 / cb17 / cb21: the first edit registers the row 'castbar': 35 secure cells (+ the two pins, + the pouch 8) (8 + the pick + the 8 fight + the 8 party cells)", row and (row.secure, row.n))
 # (TapPad pad26: a ranked row takes its own row - ORDER - so the pad's nrows need not grow; the count of rows does, by one)
 check(row is not None and int(row.row) < int(L.eval('WowCompanion.pad.nrows')) <= 56 and int(L.eval(NREG)) == nreg0 + 1
       and (L.eval('WowCompanion.pad.SLOT') is None or int(row.row) == int(L.eval('WowCompanion.pad.SLOT.castbar'))),

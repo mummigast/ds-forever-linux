@@ -84,7 +84,13 @@ class BagsPinPicker(c: Context) : View(c) {
 
     // ------------------------------------------------------------------ Home's API
 
-    fun open(pinnedIds: Set<Int>, onPick: (itemId: Int, action: PinAction) -> Unit, onClose: () -> Unit) {
+    /** cb21: the window's title ("Pin an item" for the radial, "Add to pouch" for the tap-to-cast bar's pouch) */
+    private var title = "Pin an item"
+    /** cb21: an already-chosen item's two choices (the radial's Move / Unpin; the pouch's Move here / Remove) */
+    private var menuLabels = listOf("Move", "Unpin")
+    fun open(pinnedIds: Set<Int>, onPick: (itemId: Int, action: PinAction) -> Unit, onClose: () -> Unit, title: String = "Pin an item",
+             menuLabels: List<String> = listOf("Move", "Unpin")) {
+        this.title = title; this.menuLabels = menuLabels
         pinned = pinnedIds.toSet(); this.onPick = onPick; this.onClose = onClose
         shown = true; menu = -1
         visibility = VISIBLE
@@ -293,7 +299,7 @@ class BagsPinPicker(c: Context) : View(c) {
             else -> UiKit.Button.UP
         })
         UiKit.button(c, backR, "Back", UiKit.backGlyph(), if (pressed === backR) UiKit.Button.DOWN else UiKit.Button.UP)
-        UiKit.windowFrame(c, r, "Pin an item", UiKit.tex("ricon_bags"), close = false)
+        UiKit.windowFrame(c, r, title, UiKit.tex("ricon_bags"), close = false)
     }
 
     /** the Friends list's gold pin over the tile's top-right corner (the count keeps the bottom-right) */
@@ -315,7 +321,7 @@ class BagsPinPicker(c: Context) : View(c) {
         val title = android.text.TextUtils.ellipsize(Tr.t(nameOf(e)), android.text.TextPaint(np), inner.width() - 32f,
             android.text.TextUtils.TruncateAt.END).toString()
         c.drawText(Tr.t(title), inner.left + 16f, inner.top + 34f, np)
-        for ((i, label) in listOf("Move", "Unpin").withIndex()) {
+        for ((i, label) in menuLabels.withIndex()) {
             val rr = RectF(inner.left, inner.top + 56f + i * 96f, inner.right, inner.top + 56f + i * 96f + 92f)
             UiKit.menuRow(c, rr, label, menu == i, size = 28f)
             rows.add(rr to i)

@@ -41,7 +41,7 @@ class ResetPlanTest {
         named.getOrPut("WowCompanionSpellsDB") { HashSet() } += listOf("faceBy", "fightBy", "formFightBy", "formSlotsBy", "cmdBy", "binds",
             "stickBy", "attackBy", "dpad", "dpadZL", "ccOff", "genUse", "lowPickBy", "srGone", "smartOn", "smartBuffs", "smartModel",
             "partyBy", "petDeadBy", "petSpellBy", "macroRoom", "radialPins", "cdLearn", "sradials", "castBar", "padLayout",
-            "castBarFight", "castBarShow", "castBarParty", "castBarPShow", "rbm", "ctop")  // cb14 / cb15: reached as db[field] / rawget(db, ...)
+            "castBarFight", "castBarShow", "castBarParty", "castBarPShow", "castBarPouch", "rbm", "ctop")  // cb14 / cb15 / cb21: reached as db[field] / rawget(db, ...)
         named.getOrPut("WowCompanionDB") { HashSet() } += listOf("prdW")
         for ((v, keys) in named) {
             val known = ResetPlan.SV_KEYS.filter { it.variable == v }.map { it.top }.toSet() + ResetPlan.SV_NEVER[v].orEmpty()
@@ -59,7 +59,7 @@ class ResetPlanTest {
         assertEquals("the toolbar back ON, never 'not asked'", true, ResetPlan.SV_KEYS.first { it.top == "dpad" }.default)
         // Skills: binds, fight spells, radials, Smart Y, pet wheels' picks, macros on buttons
         for (k in listOf("faceBy", "fightBy", "formFightBy", "cmdBy", "binds", "stickBy", "smartOn", "smartBuffs", "sradials", "sradial",
-                "radialPins", "castBar", "castBarFight", "castBarParty", "partyBy")) assertEquals(k, ResetPlan.Kind.SKILLS, kind(sp, k))
+                "radialPins", "castBar", "castBarFight", "castBarParty", "castBarPouch", "partyBy")) assertEquals(k, ResetPlan.Kind.SKILLS, kind(sp, k))
         // cb15 (the user, 2026-11-20, Option C): Party mode's bar layer resets with Skills; Bar in Party mode is a home LAYOUTS key, the
         // add-on's copy never (the app tells it again)
         assertTrue("castBarPShow" in ResetPlan.SV_NEVER.getValue(sp))

@@ -315,6 +315,7 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
             // cb14: a fight's override in its place; cb15: Party mode's first; q9: a spell radial's command wears its picked spell
             val s = if (i == lifted) null else CastStripModel.radialFaced(CastStripModel.shownSlot(b, i, fightNow, partyNow))   // cb20: lifted: its place empty
             val live = CastStripModel.tapCell(b, i, fightNow, partyNow) != null || (b !== bar && s?.filled == true)   // cb20: a sent edit shows lit
+                || (s?.kind == CastStripModel.Kind.POUCH && !s.queued)                                                // cb21: the pouch opens
             val itemId = s?.takeIf { it.kind == CastStripModel.Kind.ITEM }?.id
             val spent = itemId != null && (s?.count == 0 || ItemCd.dim(itemId))       // cb9: none left, or held till the fight ends
             val alpha = when { s?.filled != true -> 110; live && !spent -> 255; else -> DIM }
@@ -329,7 +330,8 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
                     round(c, r.centerX(), r.centerY(), minOf(r.width(), r.height()) / 2f, pWell)
                 } else c.drawRoundRect(r, 4f, 4f, pWell)
                 // the spell's icon from icons.pak ([Icons], as the Spellbook draws it); the kit's fid_ art only for what the pack lacks
-                val icon = if (s?.kind == CastStripModel.Kind.COMMAND && PadMapModel.kitArt(s.key) != null) UiKit.tex(PadMapModel.kitArt(s.key)!!)
+                val icon = if (s?.kind == CastStripModel.Kind.POUCH) UiKit.tex(CastBarPouch.ICON)                      // cb21: the kit's bags picture
+                    else if (s?.kind == CastStripModel.Kind.COMMAND && PadMapModel.kitArt(s.key) != null) UiKit.tex(PadMapModel.kitArt(s.key)!!)
                     else (s?.icon ?: MACRO_QMARK.takeIf { s?.kind == CastStripModel.Kind.MACRO })?.let { Icons.get(it) ?: UiKit.icon(it) }   // cb13: a macro without a picture: the game's question mark
                 val inset = r.width() * 0.07f
                 iconBox.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
@@ -659,7 +661,7 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
                     if (act is CastBarArrange.Act.Cast) {
                         feedback.tapped(i, SystemClock.elapsedRealtime())                // cb18: the game's word on it flashes the slot
                         onTap(i)
-                    } else if (act is CastBarArrange.Act.Add || act == CastBarArrange.Act.Fight) onEdit?.invoke(act)
+                    } else if (act is CastBarArrange.Act.Add || act is CastBarArrange.Act.Pouch || act == CastBarArrange.Act.Fight) onEdit?.invoke(act)
                 }
                 downAt = -1; moved = false; caught = false
                 return true

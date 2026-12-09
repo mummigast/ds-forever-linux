@@ -50,6 +50,8 @@ object CastBarArrange {
         data class Move(val from: Int, val to: Int) : Act()
         /** a lifted slot dropped off the bar: it comes off */
         data class Remove(val from: Int) : Act()
+        /** cb21: the pouch's slot tapped: Home opens the pouch (in a fight too; nothing sent) */
+        data class Pouch(val i: Int) : Act()
         /** an edit tried in a fight: the hint only */
         object Fight : Act()
         object None : Act()
@@ -78,6 +80,7 @@ object CastBarArrange {
 
     /** a tap on slot [i]: its cast when it has a cell (in a fight too), else a + tap: the chooser, or the hint in a fight */
     fun tap(bar: CastStripModel.Bar?, i: Int, fight: Boolean, party: Boolean, locked: Boolean): Act = when {
+        CastStripModel.shownSlot(bar, i, fight, party)?.let { it.kind == CastStripModel.Kind.POUCH && !it.queued } == true -> Act.Pouch(i)   // cb21
         CastStripModel.tapCell(bar, i, fight, party) != null -> Act.Cast(i)
         plus(bar, i, fight, party) -> if (locked) Act.Fight else Act.Add(i)
         else -> Act.None
@@ -92,6 +95,38 @@ object CastBarArrange {
     }
 
     /** the taps that send [a] to the add-on (Book b100); null = nothing to send */
+    // ---------------------------------------------------------------- cb21: the item pouch's edits (Book b103: after [P4_EDIT])
+
+    /** Book b103: code [P4_EDIT]'s next column 9 = the pouch onto a bar slot (the column after it 21-28) */
+    const val POUCH_ON_BAR = 9
+    /** Book b103: 21-28 = pouch slot 1-8 emptied */
+    const val POUCH_CLEAR0 = 20
+    /** Book b103: 31-38 = an item onto pouch slot 1-8, then its id as six hex digits */
+    const val POUCH_PUT0 = 30
+    const val POUCH_DIGITS = 6
+
+    /** cb21: the pouch onto bar slot [i] (0..7) */
+    fun pouchOnBar(i: Int): List<Pair<String, Int>>? {
+        if (i !in 0 until CastStripModel.SLOTS) return null
+        val p = CastStripModel.PADTAB
+        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_ON_BAR, p to TO0 + i + 1)
+    }
+
+    /** cb21: pouch slot [i] (0..7) emptied */
+    fun pouchClear(i: Int): List<Pair<String, Int>>? {
+        if (i !in 0 until CastStripModel.SLOTS) return null
+        return PadMapModel.page4(P4_EDIT) + listOf(CastStripModel.PADTAB to POUCH_CLEAR0 + i + 1)
+    }
+
+    /** cb21: item [itemId] onto pouch slot [i] (0..7): its id as six hex digits, alternately on columns 0-15 and 16-31 (Book b91's
+     *  digits: never the same column twice in a row, so TapPad's repeat guard swallows none) */
+    fun pouchPut(i: Int, itemId: Int): List<Pair<String, Int>>? {
+        if (i !in 0 until CastStripModel.SLOTS || itemId <= 0 || itemId > 0xFFFFFF) return null
+        val p = CastStripModel.PADTAB
+        val digits = (0 until POUCH_DIGITS).map { n -> p to (((itemId shr (4 * (POUCH_DIGITS - 1 - n))) and 15) + if (n % 2 == 1) 16 else 0) }
+        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_PUT0 + i + 1) + digits
+    }
+
     fun cells(a: Act): List<Pair<String, Int>>? {
         val (from, to) = when (a) {
             is Act.Move -> a.from to TO0 + a.to + 1

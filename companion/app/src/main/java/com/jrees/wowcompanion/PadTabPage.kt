@@ -628,10 +628,12 @@ class PadTabPage(
             CastStripModel.Kind.SPELL -> PadMapModel.Kind.SPELL; CastStripModel.Kind.ITEM -> PadMapModel.Kind.ITEM
             CastStripModel.Kind.MOUNT -> PadMapModel.Kind.OTHER; CastStripModel.Kind.COMMAND -> PadMapModel.Kind.COMMAND
             CastStripModel.Kind.MACRO -> PadMapModel.Kind.MACRO                                          // cb13 (#553)
+            CastStripModel.Kind.POUCH -> PadMapModel.Kind.OTHER                                          // cb21: the item pouch
         }
         val name = s.name ?: if (s.kind == CastStripModel.Kind.SPELL) lastBook?.let { b -> SpellsModel.tabSpells(b)
             .firstOrNull { it.spellId == s.id || it.actionId == s.id }?.name } else null
-        return PadMapModel.Slot(p, p, kind, s.id, name ?: if (s.kind == CastStripModel.Kind.SPELL) "Spell" else null, s.icon ?: 0, key = s.key)
+        return PadMapModel.Slot(p, p, kind, s.id, name ?: if (s.kind == CastStripModel.Kind.SPELL) "Spell"
+            else if (s.kind == CastStripModel.Kind.POUCH) "Item pouch" else null, s.icon ?: 0, key = s.key)
     }
     /** the slot as the page shows it (the cast bar's, else the bar's) */
     private fun at(m: PadMapModel.Map, s: Int, p: Int): PadMapModel.Slot? = if (castBar()) cbSlot(p) else PadMapModel.slot(m, s, p)

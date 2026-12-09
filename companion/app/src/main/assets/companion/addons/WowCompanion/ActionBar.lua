@@ -1190,7 +1190,7 @@ end
 -- party set is never armed and a party-layer edit is refused "cb-phidden"; the party slots are KEPT (the D5 rule). The document says
 -- `p` (the party slots, their cells 17-24 while built), `ps` = 1 while Bar in Party mode is on, `pl` = 1 (this add-on has the layer).
 do
-local CBV = "cb20"   -- cb20 THE 1.0.47 MERGE (Linux Streaming Edition, 2026-12-07): both lines kept. Fork: bump on every change; cb19 THE 1.0.44 MERGE (Linux Streaming Edition, 2026-12-01): both lines kept. Upstream 1.0.44: cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID | Fork:      -- cb17: cells 25 / 26 cancel the two pinned buffs (Auras pins), by keys in fights too; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID || Upstream 1.0.47: cb19 A SPELL RADIAL ON THE BAR WEARS ITS PICK (PadMap m210, Radial q9): a radial command's slot carries its shown spell (`ms`), and CB.cdSpell gives it (its cooldown, its state); cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID
+local CBV = "cb21"   -- cb21 THE ITEM POUCH (Linux Streaming Edition, 2026-12-09): a bar slot may hold the pouch (k "pouch", no cell); the pouch's 8 (castBarPouch, layer "u") on cells 27-34, the document's `u` / `ul`; cb20 THE 1.0.47 MERGE (Linux Streaming Edition, 2026-12-07): both lines kept. Fork: bump on every change; cb19 THE 1.0.44 MERGE (Linux Streaming Edition, 2026-12-01): both lines kept. Upstream 1.0.44: cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID | Fork:      -- cb17: cells 25 / 26 cancel the two pinned buffs (Auras pins), by keys in fights too; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID || Upstream 1.0.47: cb19 A SPELL RADIAL ON THE BAR WEARS ITS PICK (PadMap m210, Radial q9): a radial command's slot carries its shown spell (`ms`), and CB.cdSpell gives it (its cooldown, its state); cb18 THE CAST FEEDBACK (the 1545 hunter: Rapid Fire showed no cooldown, no sign of a cast, no low mana): the tooltip's length (CB.tip, out of a fight, prefetched) in castcd's estimate as trigcd's; `castev` (start / ok / fail / cut / stop, the slots cast now); the bar's spells in hudS.fs (WC.castBarStateSpells); a macro slot's `ms`; cb17 EVERY KIND'S COOLDOWN (issues 602 / 630): castcd for a macro's spell, a mount's summon spell and a pet's spell (the pet bar's plain read; its cast landing on the pet's UNIT_SPELLCAST_SUCCEEDED) as for a spell; cb16 NO PARTIAL CHARACTER KEY (the 11-20 hunter, test build 1513: an empty GetRealmName() put castBar / castBarFight / castBarParty under "Name-?"): cbWho() is Safety k6's WC.charKey(), nil until the realm is known; cb15 THE PARTY MODE LAYER (header: castBarParty, 25 cells, the secure Party > In combat > own swap, unit = Party mode's pick, `p` / `ps` / `pl`); cb14 THE IN-COMBAT LAYER (header: castBarFight, 17 cells, the secure [combat] swap, `f` / `show`); cb13 A PLAYER'S MACRO (#553): { k = "macro", n } by name, its own text as our cell's macrotext (Book b69 puts it, WC.castBarMacro); cb12 PET RECALL ONLY (header: cb11's Smart pet casts removed, cb10's cells again); cb10 PET SPELLS (#234, the user: "build it"): a pet's spell on the bar (the Bind box's Cast bar tab, the Controller room's chooser) is cast by its NAME (CastSpellByName, the game's own /cast; WC.spellsPetName from Spells s10), never CastSpellByID
 local CB_PADTAB_PICK = { 39, 19 }        -- cb2: padtab 39 (the one-shot pick) then 19 (its cast bar code): Book b55 -> WC.castBarPick
 local CB_N, CB_PICK_COL, CB_PICK_S = 8, 8, 2   -- cb6: 8 slots (cells 0-7), the pick cell 8
 local CB_OLD_N = 12                      -- cb3: the slots a cb1 / cb2 store may hold (cb6: migrated to the first 8)
@@ -1202,7 +1202,16 @@ local CB_P0 = CB_N + CB_N                -- cb15: party slot i's cell = CB_P0 + 
 -- is the game's own allowed way). No layer wrap on them.
 local CB_PIN0, CB_PINS = CB_N + 1 + CB_N + CB_N, 2
 local CB_CELLS = CB_PIN0 + CB_PINS       -- cb17: 27 cells (cb15's 25 + the two pins)
-local CB_FIELD = { f = "castBarFight", p = "castBarParty" }  -- cb14 / cb15: the layer's store (nil = the out-of-combat bar, castBar)
+-- cb21 THE ITEM POUCH (Linux Streaming Edition, 2026-12-09, the user: "Tap to cast bar with items on, like toys, food etc, bindable by
+-- the user"; the picks: "Start with 8, one shared pouch. Only for tap to cast bar."): a bar slot (any layer) may hold THE POUCH
+-- ({ k = "pouch" }: no cell, no action - the app opens the pouch's 8 on the press, nothing reaches the game), and the character's pouch
+-- is a fourth store of 8, WowCompanionSpellsDB.castBarPouch[name-realm] (layer "u", the same entries; the one pouch every Home layout
+-- shares), its things on the row's free cells 27-34 (CB_U0 + i - 1): no new pad row and no new key (the castbar is already a secure far
+-- row, so a pouch item is used by keys in a fight too). Set out of combat only, as every cell; a fight's edit waits in the queue. No
+-- layer wrap on the pouch's cells. The document says `u` (the pouch's 8, cells while built) and `ul` = 1 (this add-on has the pouch).
+local CB_U0 = CB_CELLS                   -- cb21: pouch thing i's cell = CB_U0 + i - 1 (27-34)
+CB_CELLS = CB_CELLS + CB_N               -- cb21: 35 cells (the row's 40 columns hold them)
+local CB_FIELD = { f = "castBarFight", p = "castBarParty", u = "castBarPouch" }  -- cb14 / cb15: the layer's store (nil = the out-of-combat bar, castBar)
 local CB_PAD = "WowCompanionPartyPad"    -- cb15: Party mode's pad (PadMap m77): "wc-party" on / off, "wc-u" the pick
 local S, SN, CALL = WC.S, WC.SN, WC.CALL
 local CB = { want = {}, frozen = {}, row = nil, sig = nil, pick = nil, queue = {}, ready = false, cd = {}, learned = {}, last = nil,
@@ -1227,6 +1236,7 @@ local function cbEntry(v)
         if type(key) == "string" and key ~= "" then return { k = "command", key = key } end
         return nil
     end
+    if k == "pouch" then return { k = "pouch" } end                     -- cb21: the pouch (no id: one per slot list)
     if k == "macro" then                                                 -- cb13: a player's macro, by its name
         local n = rawget(v, "n")
         if type(n) == "string" and n ~= "" then return { k = "macro", n = n } end
@@ -1489,6 +1499,18 @@ local function cbWrap(btn)
     if h and pcall(SecureHandlerWrapScript, btn, "OnClick", h, CB.SWAP) then CB.wrapped[btn] = true end
 end
 local function cbInit(btn, col)
+    if col >= CB_U0 then                                               -- cb21: a pouch thing, its own attributes only (no layer wrap)
+        local w = CB.want[col]
+        local t, sp, it, mt = cbAttrs(w and w.ue, w and w.uline)
+        btn:SetAttribute("type", t); btn:SetAttribute("spell", sp); btn:SetAttribute("item", it); btn:SetAttribute("macrotext", mt)
+        btn:SetAttribute("unit", nil)
+        CB.frozen[col] = t and w.sig or nil
+        if not CB.resend and C_Timer and type(C_Timer.After) == "function" then
+            CB.resend = true
+            C_Timer.After(0, function() CB.resend = nil; if type(CB.send) == "function" then pcall(CB.send) end end)
+        end
+        return
+    end
     if col >= CB_PIN0 then                                             -- cb17: a pinned buff's cancel
         local name = type(WC.auraPinName) == "function" and WC.auraPinName(col - CB_PIN0 + 1) or nil
         btn:SetAttribute("type", name and "macro" or nil)
@@ -1542,6 +1564,7 @@ WC.castBarPinsArm = function()
 end
 -- the thing's signature on its cell (a macro kind's line in it: a changed line builds again)
 local function cbSig(e, line)
+    if e.k == "pouch" then return "P" end                                -- cb21: the pouch has no cell of its own
     if e.k == "command" then return "c" .. e.key .. "|" .. (line or "") end
     if e.k == "mount" then return "m" .. e.id .. "|" .. (line or "") end
     if e.k == "macro" then return "M" .. e.n .. "|" .. (line or "") end      -- cb13: an edited macro builds again
@@ -1569,6 +1592,16 @@ function CB.sync()
             parts[#parts + 1] = (i - 1) .. "=" .. sig
             if fe then want[CB_F0 + i] = w end                          -- cb14: the fight cell, the same things
             if pe then want[CB_P0 + i] = w; anyP = true end             -- cb15: the party cell, the same things
+        end
+    end
+    local uslots = cbSlots("u")                                          -- cb21: the pouch's things on their own cells (27-34)
+    for i = 1, CB_N do
+        local ue = uslots[i]
+        if ue and ue.k ~= "pouch" then
+            local uline = lineOf(ue)
+            local usig = "u" .. cbSig(ue, uline)
+            want[CB_U0 + i - 1] = { ue = ue, uline = uline, sig = usig }
+            parts[#parts + 1] = (CB_U0 + i - 1) .. "=" .. usig
         end
     end
     -- cb15: Party mode's pad made since the last build (PadMap makes it out of combat, maybe after this row): built again for its ref
@@ -1601,10 +1634,13 @@ local function cbEntries(layer)
     local e = {}
     for i = 1, CB_N do
         local x = v[i]
-        local col = layer == "f" and (CB_F0 + i) or layer == "p" and (CB_P0 + i) or (i - 1)        -- cb15: the party cells 17-24
+        local col = layer == "f" and (CB_F0 + i) or layer == "p" and (CB_P0 + i) or layer == "u" and (CB_U0 + i - 1) or (i - 1)   -- cb15 / cb21
         local w = CB.want[col]
-        local built = x ~= nil and w ~= nil and cbSame(layer == "f" and w.fe or layer == "p" and w.pe or w.e, x) and CB.frozen[col] == w.sig
-        if x then
+        local built = x ~= nil and w ~= nil and cbSame(layer == "f" and w.fe or layer == "p" and w.pe or layer == "u" and w.ue or w.e, x)
+            and CB.frozen[col] == w.sig
+        if x and x.k == "pouch" then
+            e[#e + 1] = { s = i, k = "pouch", q = q[i] and 1 or nil }      -- cb21: the pouch: no cell (the app opens it)
+        elseif x then
             local r = { s = i, c = (built and not q[i]) and col or nil, q = (q[i] or not built) and 1 or nil }
             if x.k == "spell" then
                 r.id, r.i = x.id, SN(function() return cbSpellApi("GetSpellTexture")(x.id) end)
@@ -1637,7 +1673,7 @@ function CB.doc()
     -- mode on), `ps` = 1 while it is on, `pl` = 1 this add-on has the party layer
     return { type = "castbar", v = CBV, n = CB_N, any = 1, mac = 1, pick = CB.row and CB_PICK_COL or nil, fight = cbFight() or nil,
              nopad = (not CB.row) and 1 or nil, pp = CB_PADTAB_PICK, e = cbEntries(nil), f = cbEntries("f"), show = cbShow() and 1 or nil,
-             fl = 1, p = cbEntries("p"), ps = cbPShow() and 1 or nil, pl = 1 }
+             fl = 1, p = cbEntries("p"), ps = cbPShow() and 1 or nil, pl = 1, u = cbEntries("u"), ul = 1 }     -- cb21: the pouch
 end
 function CB.send(force)
     if type(WC.encode) ~= "function" or type(WC.send) ~= "function" then return end
@@ -1707,7 +1743,7 @@ local function cbLocked(layer)
     if layer == "p" and not cbPShow() then return "cb-phidden" end
     return nil
 end
-local CB_LAYERS = { f = true, p = true }
+local CB_LAYERS = { f = true, p = true, u = true }        -- cb21: "u" = the pouch
 function CB.put(slot, kind, v, layer)
     if layer ~= nil and not CB_LAYERS[layer] then layer = nil end
     if not cbSlotOk(slot) then return cbAck(false, "slot", "put", nil, nil, layer) end
@@ -1729,6 +1765,8 @@ function CB.put(slot, kind, v, layer)
     elseif kind == "macro" then                                          -- cb13: the player's macro by name (it must exist, with text)
         if not cbMacro(v) then return cbAck(false, "missing", "put", slot, nil, layer) end
         e = { k = "macro", n = v }
+    elseif kind == "pouch" and layer ~= "u" then                         -- cb21: the pouch onto a bar slot (never inside itself)
+        e = { k = "pouch" }
     else
         return cbAck(false, "kind", "put", slot, nil, layer)
     end
@@ -1794,7 +1832,7 @@ function CB.flushQueue()
         for _, ed in ipairs(q) do if edLayer(ed) == nil then cbApply(v, ed) end end
         for i = 1, CB_N do s[i] = cbKeep(v[i]) end
     end
-    for _, L in ipairs({ "f", "p" }) do                   -- cb14 / cb15: the in-combat and the Party mode layers' queued edits
+    for _, L in ipairs({ "f", "p", "u" }) do              -- cb14 / cb15 / cb21: the in-combat, Party mode and pouch layers' queued edits
         local lq = {}
         for _, ed in ipairs(q) do if edLayer(ed) == L then lq[#lq + 1] = ed end end
         local ls = #lq > 0 and cbStore(true, L) or nil

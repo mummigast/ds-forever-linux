@@ -62,6 +62,10 @@ import org.json.JSONObject
  * cb20 + TO ADD, HOLD TO MOVE (the user, 2026-12-06: "The tap + add skill and hold to move a skill"; Book b100): Home's bar edits its
  * own slots by touch - an empty slot's + opens the Controller room's chooser on that slot, a slot held 0.5 s lifts and swaps where it
  * is dropped or comes off the bar off it; out of combat only. The rules: [CastBarArrange].
+ * cb21 THE ITEM POUCH (Linux Streaming Edition, 2026-12-09, the user: "Tap to cast bar with items on, like toys, food etc, bindable by
+ * the user"; the picks: "Start with 8, one shared pouch. Only for tap to cast bar."; ActionBar cb21, Book b103): a slot may hold THE
+ * POUCH ([Kind.POUCH]: no cell; a tap opens [CastBarPouch] on Home, nothing is sent), and the document's `u` is the pouch's 8
+ * ([Bar.pouch], cells 27-34: [POUCH_CELL0]); `ul` = 1 this add-on has it ([Bar.pouchLayer]). The edits: [CastBarArrange.pouchCells].
  * The logic, without the look (unit-tested in dsforever: CastStripModelTest).
  */
 object CastStripModel {
@@ -87,7 +91,7 @@ object CastStripModel {
     enum class Side(val label: String) { OFF("Off"), LEFT("Left"), RIGHT("Right"), BOTH("Both") }
 
     /** cb9: what a slot holds */
-    enum class Kind { SPELL, ITEM, MOUNT, COMMAND, MACRO }
+    enum class Kind { SPELL, ITEM, MOUNT, COMMAND, MACRO, POUCH }     // cb21: POUCH = the item pouch's slot (no cell: the app opens it)
 
     /** one slot: [index] 0..7, the spell [id] (cb9: the item's / mount's for those kinds), its [icon] file id, the pad [cell] while the
      *  add-on's cell casts it (null = do not tap), [queued] = a fight's edit waits for the fight's end (drawn dimmed); cb9: [kind], a
@@ -99,7 +103,7 @@ object CastStripModel {
                     /** cb18: the spell a mount / macro slot casts (the add-on's `sid` / `ms`), for its state by spell id */
                     val castId: Int? = null) {
         /** something is on the slot (any kind; cb13: a macro by its [name]) */
-        val filled: Boolean get() = id != null || key != null || (kind == Kind.MACRO && name != null)
+        val filled: Boolean get() = id != null || key != null || (kind == Kind.MACRO && name != null) || kind == Kind.POUCH
         /** the slot's spell id (a spell slot only) */
         val spellId: Int? get() = if (kind == Kind.SPELL) id else null
         /** cb18: the spell whose state (usable / power / range: hudS.fs) this slot wears - a spell's own, a mount's / macro's cast;
@@ -129,7 +133,13 @@ object CastStripModel {
                    /** cb15: the add-on arms Party mode's layer (the app's Bar in Party mode on, `ps` = 1) */
                    val pshow: Boolean = false,
                    /** cb15: this add-on has Party mode's layer (`pl` = 1) */
-                   val partyLayer: Boolean = false) {
+                   val partyLayer: Boolean = false,
+                   /** cb21: the item pouch's 8 (`u`); [Slot.cell] = its cell (27-34) */
+                   val pouch: List<Slot> = List(SLOTS) { Slot(it, null, null, null, false) },
+                   /** cb21: this add-on has the pouch (`ul` = 1) */
+                   val pouchLayer: Boolean = false) {
+        /** cb21: the pouch is on the out-of-combat bar (one per bar: its slot, or -1) */
+        val pouchSlot: Int get() = slots.indexOfFirst { it.kind == Kind.POUCH }
         /** a pick can be sent: the padtab pick (cb2) or the row's own pick cell */
         val pickable: Boolean get() = padPick != null || pick != null
         /** cb3: the add-on takes a pick for one slot (the Bind box's Cast bar tab, Book b56) */
@@ -159,7 +169,18 @@ object CastStripModel {
             ?.takeIf { l -> l.isNotEmpty() && l.size <= 4 && l.all { it in 0 until 40 } }
         return Bar(slots, pick, msg.optBoolean("fight", false), msg.optString("v", ""), pp, msg.optInt("n", 12), msg.optInt("any", 0) == 1,
             msg.optInt("mac", 0) == 1, fslots, msg.optInt("show", 0) == 1, msg.optInt("fl", 0) == 1,
-            pslots, msg.optInt("ps", 0) == 1, msg.optInt("pl", 0) == 1)
+            pslots, msg.optInt("ps", 0) == 1, msg.optInt("pl", 0) == 1,
+            slotsOf(msg.optJSONArray("u"), POUCH_CELL0 + 1..POUCH_CELL0 + SLOTS), msg.optInt("ul", 0) == 1)      // cb21: cells 27-34
+    }
+
+    /** cb21: pouch slot i (0..7) = cell [POUCH_CELL0] + 1 + i (27-34: after the party cells 17-24 and the two pins 25 / 26) */
+    const val POUCH_CELL0 = 26
+
+    /** cb21: a finger on pouch slot [i]: its ONE tap (row, cell), or null (empty, waiting, not built) */
+    fun pouchCell(bar: Bar?, i: Int): Pair<String, Int>? {
+        val s = bar?.pouch?.getOrNull(i) ?: return null
+        if (!s.filled || s.queued || s.missing) return null
+        return s.cell?.let { ROW to it }
     }
 
     /** cb14: a fight slot's cell is the pick cell's next: fight slot i (0..7) = cell [FIGHT_CELL0] + 1 + i */
@@ -175,13 +196,14 @@ object CastStripModel {
                 val o = a.optJSONObject(k) ?: continue
                 val s = o.optInt("s", 0)
                 if (s !in 1..SLOTS) continue
-                val kind = when (o.optString("k", "")) { "item" -> Kind.ITEM; "mount" -> Kind.MOUNT; "command" -> Kind.COMMAND; "macro" -> Kind.MACRO; else -> Kind.SPELL }
+                val kind = when (o.optString("k", "")) { "item" -> Kind.ITEM; "mount" -> Kind.MOUNT; "command" -> Kind.COMMAND; "macro" -> Kind.MACRO
+                    "pouch" -> Kind.POUCH; else -> Kind.SPELL }                                     // cb21: the pouch
                 val key = o.optString("key", "").takeIf { kind == Kind.COMMAND && it.isNotEmpty() }
-                val id = if (kind == Kind.COMMAND || kind == Kind.MACRO) null else o.optInt("id", 0).takeIf { it > 0 }
+                val id = if (kind == Kind.COMMAND || kind == Kind.MACRO || kind == Kind.POUCH) null else o.optInt("id", 0).takeIf { it > 0 }
                 val macName = o.optString("n", "").takeIf { kind == Kind.MACRO && it.isNotEmpty() }
                 val missing = macName != null && o.optInt("miss", 0) == 1
                 val cell = if (o.has("c") && !missing) o.optInt("c", -1).takeIf { it in cells } else null
-                val filled = id != null || key != null || macName != null
+                val filled = id != null || key != null || macName != null || kind == Kind.POUCH
                 bySlot[s - 1] = Slot(s - 1, id, o.optInt("i", 0).takeIf { it > 0 }, cell.takeIf { filled }, o.optInt("q", 0) == 1,
                     if (filled) kind else Kind.SPELL, key, o.optString("n", "").takeIf { filled && it.isNotEmpty() },
                     if (kind == Kind.ITEM && o.has("ct")) o.optInt("ct", 0).coerceAtLeast(0) else null, kind == Kind.ITEM && o.optInt("cons", 0) == 1,

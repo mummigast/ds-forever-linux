@@ -208,7 +208,7 @@ check(m and m[0].get("ms") == 8042, "c3 the castbar document names a macro slot'
 check(len(L.eval('SPY')) == 0, "d1 no SetBinding / macro / CVar / Blizzard window call", list(L.eval('SPY').values()))
 check(len(L.eval('VIOL')) == 0, "d1 nothing secure touched in the fight", list(L.eval('VIOL').values()))
 check(len(L.eval('ERRS')) == 0, "d1 no error (no secret compared)", list(L.eval('ERRS').values()))
-check('local CBV = "cb20"' in BLOCK, "d2 the tag cb18")
+check('local CBV = "cb21"' in BLOCK, "d2 the tag cb18")
 
 print('\n%d passed, %d failed' % (passes[0], len(fails)))
 sys.exit(1 if fails else 0)

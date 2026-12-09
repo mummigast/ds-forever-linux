@@ -2679,25 +2679,38 @@ class HomeView(
     /** a finger on slot [i]: the slot's cell on the "castbar" row (nothing for an empty / waiting slot) */
     private fun castStripTap(i: Int) {
         val cell = CastStripModel.tapCell(CastStripModel.Live.bar, i, castStrip.fightNow, castStrip.partyNow) ?: return   // cb14 / cb15: the layer's cell
+        castCellTap(cell, "slot ${i + 1}")
+    }
+
+    /** cb21: a pouch item's ONE use (its cell on the castbar row, 27-34): the bar slot's own route (TapAim's placement included) */
+    fun pouchTap(i: Int) {
+        val cell = CastStripModel.pouchCell(CastStripModel.Live.bar, i) ?: return
+        castCellTap(cell, "pouch ${i + 1}")
+    }
+
+    private fun castCellTap(cell: Pair<String, Int>, what: String) {
         // TapAim (TapPad pad28, the user 2026-12-05: "the second click is what places it and it's not working 90% of the time"): the
         // game aims a placement this slot's last tap started: this tap is a plain click on the 3D world at the park point, not the cell
         val now = System.currentTimeMillis()
         TapAim.placeAt(cell, now)?.let { (gx, gy) ->
             val placed = pad != null && TapBridge.tapGame(context, pad, gx, gy, "place ${cell.first}:${cell.second}") { }
-            Log.i(TAG, "cast bar: slot ${i + 1} places the aim at $gx,$gy ${if (placed) "tapped" else "not sent"}")
+            Log.i(TAG, "cast bar: $what places the aim at $gx,$gy ${if (placed) "tapped" else "not sent"}")
             return
         }
         TapAim.tapped(cell, now)
         val sent = pad != null && TapBridge.tap(context, pad, cell.first, cell.second) { }
-        Log.i(TAG, "cast bar: slot ${i + 1} -> ${cell.first} ${cell.second} ${if (sent) "tapped" else "not sent"}")
+        Log.i(TAG, "cast bar: $what -> ${cell.first} ${cell.second} ${if (sent) "tapped" else "not sent"}")
     }
 
     /** cb20 THE BAR'S OWN EDITS (CastBarArrange): a + tap = the Controller room's chooser on that slot (the host: [onCastAdd]); a
      *  lifted slot's drop = the add-on's move / clear (Book b100's fourth-page code); in a fight only the short hint */
     var onCastAdd: ((Int) -> Unit)? = null
+    /** cb21: the pouch's slot tapped (the host opens the pouch's card) */
+    var onCastPouch: ((Int) -> Unit)? = null
     private fun castEdit(from: CastStripView, a: CastBarArrange.Act) {
         when (a) {
             is CastBarArrange.Act.Add -> { Log.i(TAG, "cast bar: + on slot ${a.i + 1} - the chooser"); onCastAdd?.invoke(a.i) }
+            is CastBarArrange.Act.Pouch -> { Log.i(TAG, "cast bar: the pouch on slot ${a.i + 1}"); onCastPouch?.invoke(a.i) }
             CastBarArrange.Act.Fight -> castHint(from, CastBarArrange.FIGHT_HINT)
             is CastBarArrange.Act.Move, is CastBarArrange.Act.Remove -> {
                 val cells = CastBarArrange.cells(a) ?: return

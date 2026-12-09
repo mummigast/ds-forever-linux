@@ -136,6 +136,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
     private fun tradOpen() = ::targetRadial.isInitialized && targetRadial.isOpen
     /** Bags' pin picker (the radial's "+"), hung over the room; Home's radial drives it */
     private lateinit var pinPicker: BagsPinPicker
+    /** cb21: the tap-to-cast bar's item pouch card (and the + 's choice while the pouch is not on the bar) */
+    private lateinit var pouchView: CastBarPouch
     // our own Battle.net sign-in (LATER 29): the prompt, the login screen's watcher, and the line the start screen showed before it
     private lateinit var loginPrompt: HomeLoginPrompt
     /** the launcher's setup on the bottom screen (Track C): Play + one pop-up at a time ([SetupBridge]) */
@@ -1399,6 +1401,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         spellsOverlay.visibility = View.GONE
         radialView = HomeRadialView(this, strip, { questsPad }) { cells -> guestTap(cells) }
         pinPicker = BagsPinPicker(this)
+        pouchView = CastBarPouch(this)
         radialView.picker = pinPicker
         PreviewStage.wheelItems = { spell -> radialView.previewItems(spell) }        // f-settings-previews: the wheels' pictures
         ends.own(PreviewStage::wheelItems, { emptyList() })
@@ -1485,9 +1488,34 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         homeView.onEditSlots = { t -> controllerView.openOnCastBar(t.bar); pickRoom(Room.CONTROLLER) }
         // cb20 (the user, 2026-12-06: "Tap an empty slot's +"): the Controller room's chooser on that slot (WoW Defaults > Tap to cast);
         // the room's put lands there and Home comes back once the add-on says so ([castAddSlot], the castbarack)
+        // cb21 THE ITEM POUCH: while the pouch is not on the bar, the + first asks what goes there (the chooser, or the pouch)
+        val castChooser = { i: Int -> castAddSlot = i + 1; controllerView.openOnCastBar("castbar", i + 1, chooser = true); pickRoom(Room.CONTROLLER) }
         homeView.onCastAdd = { i ->
+            val bar = CastStripModel.Live.bar
             if (homeView.inFight()) homeView.castHint(null, CastBarArrange.FIGHT_HINT)
-            else { castAddSlot = i + 1; controllerView.openOnCastBar("castbar", i + 1, chooser = true); pickRoom(Room.CONTROLLER) }
+            else if (bar?.pouchLayer == true && bar.pouchSlot < 0) pouchView.openChoice(i)
+            else castChooser(i)
+        }
+        homeView.onCastPouch = { pouchView.openPouch() }
+        val pouchTaps = { what: String, cells: List<Pair<String, Int>>? ->
+            val sent = cells != null && TapBridge.taps(this, questsPad, cells) { }
+            Log.i("WCHOME", "pouch: $what ${if (sent) "tapped" else "not sent"}")
+        }
+        pouchView.onChoose = { slot, pouch -> if (pouch) pouchTaps("onto bar slot ${slot + 1}", CastBarArrange.pouchOnBar(slot)) else castChooser(slot) }
+        pouchView.onUse = { i -> homeView.pouchTap(i) }
+        pouchView.onRemove = { i -> pouchTaps("slot ${i + 1} emptied", CastBarArrange.pouchClear(i)) }
+        pouchView.onAdd = { i ->
+            val inPouch = CastStripModel.Live.bar?.pouch.orEmpty().mapNotNull { it.id }.toSet()
+            pinPicker.open(inPouch, { id, action ->
+                when (action) {
+                    BagsPinPicker.PinAction.PICK, BagsPinPicker.PinAction.MOVE -> pouchTaps("item $id onto slot ${i + 1}", CastBarArrange.pouchPut(i, id))
+                    BagsPinPicker.PinAction.UNPIN -> {
+                        val at = CastStripModel.Live.bar?.pouch.orEmpty().indexOfFirst { it.id == id }
+                        if (at >= 0) pouchTaps("item $id off slot ${at + 1}", CastBarArrange.pouchClear(at))
+                    }
+                }
+                pinPicker.close()
+            }, { pinPicker.close() }, title = "Add to pouch", menuLabels = listOf("Move here", "Remove"))
         }
         homeView.onEditFilters = { show(Room.CHAT); chatView.post { chatView.openFilters() } }
         // 1518 (the autosave): the add-on hears the record's D-pad sides and fight bar only once edit mode is not live (Done, Discard,
@@ -1661,6 +1689,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
             addView(lbView, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            // cb21: the item pouch's card, over the room only, under the pin picker (its + opens the picker over it)
+            addView(pouchView, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { bottomMargin = Strip.HEIGHT })
             // the radial's pin picker: over the room only (the bar stays below it)
             addView(pinPicker, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { bottomMargin = Strip.HEIGHT })
@@ -2119,6 +2150,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
     private fun show(r: Room, byB: Boolean = false, motion0: Boolean = true, adopt: Boolean = false) {
         MemWatch.room = r.name.lowercase()                                // WCMEM: what is on show
         if (r != Room.CONTROLLER) castAddSlot = 0                         // cb20: the + 's room left: its put no longer brings Home back
+        if (r != Room.HOME && ::pouchView.isInitialized) pouchView.close()  // cb21: the pouch's card is Home's
         if (!adopt) restoreRoom = null                                    // BottomSync: a pick meanwhile wins over the restore
         // the 1536 DS menu: a room on the stage is pictured as it leaves (it folds into its disc / slides out); the rooms' own open /
         // close motion is the menu's there
@@ -5770,7 +5802,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             }
             // GitHub #43 THE TAP-TO-CAST BAR (ActionBar cb1): the slots (a state: a replayed one counts, the last one wins); its cooldowns
             // current only (as facecd); the edit's answer only logged (the next castbar document shows it)
-            "castbar" -> CastStripModel.parse(msg)?.let { CastStripModel.Live.set(it); homeView.onCastBar(it); if (current) desktopOlderCheck() }
+            "castbar" -> CastStripModel.parse(msg)?.let { CastStripModel.Live.set(it); homeView.onCastBar(it); pouchView.refresh(); if (current) desktopOlderCheck() }
             "castcd" -> if (current) CastStripModel.parseCd(msg)?.let { homeView.onCastCd(it) }
             // cb18: the game's word on a cast of a bar slot's thing (a replayed one is the past: never flashed)
             "castev" -> if (current) CastStripModel.parseCastEv(msg)?.let { homeView.onCastEv(it) }
