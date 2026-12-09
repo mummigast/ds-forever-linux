@@ -63,7 +63,7 @@ class BagsPinPicker(c: Context) : View(c) {
     // what the last frame drew, for the finger
     private val tiles = ArrayList<Pair<RectF, Int>>()        // tile, entry index
     private val rows = ArrayList<Pair<RectF, Int>>()         // menu row, 0 Move / 1 Unpin
-    private var chooseR = RectF(); private var backR = RectF(); private var gridR = RectF()
+    private val chooseR = RectF(); private val backR = RectF(); private val gridR = RectF()
     private var rowsFit = 1
 
     init { visibility = GONE }
@@ -88,9 +88,12 @@ class BagsPinPicker(c: Context) : View(c) {
     private var title = "Pin an item"
     /** cb21: an already-chosen item's two choices (the radial's Move / Unpin; the pouch's Move here / Remove) */
     private var menuLabels = listOf("Move", "Unpin")
+    /** cb21: the A / B pictures on Choose / Back (off for the pouch: no controller reaches the picker there, the user: "only have Choose
+     *  and Back text") */
+    private var glyphs = true
     fun open(pinnedIds: Set<Int>, onPick: (itemId: Int, action: PinAction) -> Unit, onClose: () -> Unit, title: String = "Pin an item",
-             menuLabels: List<String> = listOf("Move", "Unpin")) {
-        this.title = title; this.menuLabels = menuLabels
+             menuLabels: List<String> = listOf("Move", "Unpin"), glyphs: Boolean = true) {
+        this.title = title; this.menuLabels = menuLabels; this.glyphs = glyphs
         pinned = pinnedIds.toSet(); this.onPick = onPick; this.onClose = onClose
         shown = true; menu = -1
         visibility = VISIBLE
@@ -249,7 +252,7 @@ class BagsPinPicker(c: Context) : View(c) {
         c.drawText(Tr.t("Usable items in your bags"), inner.left + 150f, inner.top + 42f, UiKit.bodyPaint(24f, Theme.textDim))
         val gx = inner.left + 150f; val gy = inner.top + 76f
         val gBottom = strip.top - 12f
-        gridR = RectF(gx - 20f, gy - 20f, gx + COLS * S + (COLS - 1) * GAP + 20f, gBottom)
+        gridR.set(gx - 20f, gy - 20f, gx + COLS * S + (COLS - 1) * GAP + 20f, gBottom)
         rowsFit = maxOf(1, ((gBottom - gy + GAP + 8f) / STEP).toInt())
         val rowCount = ceil(entries.size / COLS.toDouble()).toInt()
         val curRow = cur / COLS
@@ -291,14 +294,23 @@ class BagsPinPicker(c: Context) : View(c) {
         }
 
         val bt = strip.top + 13f
-        chooseR = RectF(inner.right - 8f - 340f - 24f - 340f, bt, inner.right - 8f - 340f - 24f, bt + 111f)
-        backR = RectF(inner.right - 8f - 340f, bt, inner.right - 8f, bt + 111f)
-        UiKit.button(c, chooseR, "Choose", "rev_a", when {
+        // cb21 (the user on the pouch build: "still cant choose"): set in place, never a new RectF - a press keeps the rect it hit and
+        // its release compares by identity (`was === chooseR`), and the press's own redraw made a new one, so no touch ever chose
+        chooseR.set(inner.right - 8f - 340f - 24f - 340f, bt, inner.right - 8f - 340f - 24f, bt + 111f)
+        backR.set(inner.right - 8f - 340f, bt, inner.right - 8f, bt + 111f)
+        val chooseSt = when {
             e == null -> UiKit.Button.DISABLED
             pressed === chooseR -> UiKit.Button.DOWN
             else -> UiKit.Button.UP
-        })
-        UiKit.button(c, backR, "Back", UiKit.backGlyph(), if (pressed === backR) UiKit.Button.DOWN else UiKit.Button.UP)
+        }
+        val backSt = if (pressed === backR) UiKit.Button.DOWN else UiKit.Button.UP
+        if (glyphs) {
+            UiKit.button(c, chooseR, "Choose", "rev_a", chooseSt)
+            UiKit.button(c, backR, "Back", UiKit.backGlyph(), backSt)
+        } else {
+            UiKit.button(c, chooseR, "Choose", chooseSt)
+            UiKit.button(c, backR, "Back", backSt)
+        }
         UiKit.windowFrame(c, r, title, UiKit.tex("ricon_bags"), close = false)
     }
 
