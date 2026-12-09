@@ -1654,8 +1654,32 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         shell.setHostContent(boxAll(object : FrameLayout(this) {
             // b-release-spirit (test16: a bottom-screen dialog press reached nothing, not even the dialog's own view): while a dialog
             // shows, a finger's DOWN says which view on top took it, so one log read tells "covered" from "pressed"
+            /** cb21: the gesture that went to an open card ([pinPicker] / [pouchView]) straight, past whatever lies over it */
+            private var cardTouch: View? = null
             override fun dispatchTouchEvent(e: MotionEvent): Boolean {
                 FramePace.touched(android.os.SystemClock.uptimeMillis())          // 1529: a touch = full rate for a moment
+                // cb21 (the user on the pouch build, 2026-12-09: "choose and back does not work after bringing up the pouch and trying to
+                // set an item"): an open pin picker / pouch card takes the finger first, inside its own box (the bar below stays the bar's)
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    cardTouch = listOf<View>(pinPicker, pouchView).firstOrNull { v ->
+                        v.visibility == View.VISIBLE && e.x >= v.left && e.x < v.right && e.y >= v.top && e.y < v.bottom &&
+                            ((v === pinPicker && pinPicker.isOpen) || (v === pouchView && pouchView.isOpen))
+                    }
+                    cardTouch?.let { v ->
+                        val above = (indexOfChild(v) + 1 until childCount).map { getChildAt(it) }
+                            .filter { it.visibility == View.VISIBLE }.map { it.javaClass.simpleName.ifEmpty { "view" } }
+                        android.util.Log.i("WCHOME", "pouch: finger down on ${v.javaClass.simpleName} at ${e.x.toInt()},${e.y.toInt()}; visible above it: " +
+                            above.joinToString().ifEmpty { "none" })
+                    }
+                }
+                cardTouch?.let { v ->
+                    val ev = MotionEvent.obtain(e)
+                    ev.offsetLocation(-v.left.toFloat(), -v.top.toFloat())
+                    v.dispatchTouchEvent(ev)
+                    ev.recycle()
+                    if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) cardTouch = null
+                    return true
+                }
                 val r = super.dispatchTouchEvent(e)
                 if (e.actionMasked == MotionEvent.ACTION_DOWN && ::dialogView.isInitialized && dialogView.visibility == View.VISIBLE) {
                     val above = (indexOfChild(dialogView) + 1 until childCount).map { getChildAt(it) }
@@ -7585,6 +7609,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
      *  ago - they all start with the same prefix cells, and TapPad's 0.25 s repeat guard would swallow this batch's first 39. Every page-3
      *  sender reads this one guard (1531: the mirror / top / cast / swing checks never waited for the hold time's batch) */
     private fun page3Busy(now: Long, mine: String): Boolean =
+        // the spellbook-at-login fix (2026-12-09): no settings click before the stream's tap calibration (TapCal.waiting); a click aimed
+        // with the old fit lands a row off (the spells row below padtab: one of its cells opens the game's Spellbook)
+        (DeskClicks.route() == DeskClicks.Route.STREAM_TOUCH && TapCal.waiting(questsPad, true, System.currentTimeMillis())) ||
         listOf("mirror" to mirrorSentAt, "top" to topSentAt, "cast" to castSentAt, "swing" to swingSentAt, "pv" to pvSentAt, "hold" to holdSentAt,
             "ss" to ssSentAt, "bump" to bumpSentAt, "ricon" to riconSentAt, "wp" to wpSentAt, "mu" to muSentAt, "fsg" to fsgSentAt, "cn" to cnSentAt,
             "aw" to awSentAt)

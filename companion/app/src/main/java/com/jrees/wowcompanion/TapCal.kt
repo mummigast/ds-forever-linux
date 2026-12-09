@@ -166,6 +166,23 @@ object TapCal {
         return pts
     }
 
+    /** the stream still has its fit to take for [pad]'s layout (a measurement under way, or none yet with tries left), for at most
+     *  [GATE_MS] after it was first asked here: the settings' page-3 / page-4 sends wait meanwhile (the user, 2026-12-09: "the spellbook
+     *  always open on login" - taps.log: padtab 39, 38, 0, 36 sent at world entry as clicks landed one row off, on spells:39 / 38 / 0 /
+     *  36, before the strip's measurement 3 s later). Read only: nothing is marked under way. */
+    @Synchronized fun waiting(pad: JSONObject?, streaming: Boolean, now: Long): Boolean {
+        if (busy(now)) return true
+        if (!streaming || strip(pad) == null) return false
+        val k = key(pad, boot) ?: return false
+        if (fit?.key == k) return false
+        if (triesKey == k && tries >= MAX_TRIES) return false
+        if (gateKey != k) { gateKey = k; gateSince = now }
+        return now - gateSince < GATE_MS
+    }
+    private var gateKey: Any? = null
+    private var gateSince = 0L
+    private const val GATE_MS = 15_000L
+
     /** the strip taps were not sent after all */
     @Synchronized fun cancel() { pend = null; if (tries > 0) tries-- }
 
