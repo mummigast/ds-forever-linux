@@ -180,6 +180,11 @@ check(not spied, "nothing spied: no SetBinding, SetCVar, macro, ShowUIPanel / To
 check(list(L.eval('ERRS').values()) == [], "no Lua error", list(L.eval('ERRS').values())[:2])
 
 # an older client with no micro button: has says no, no cell armed
+# pad45 (2026-12-09: "i cannot open collections"): the radial row goes by keys (second far bank, its click cells mirrored)
+_tp = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "companion", "app", "src", "main", "assets", "companion", "addons",
+                        "WowCompanion", "TapPad.lua"), encoding="utf-8").read()
+check('"dmeter", "radial" }' in _tp and 'mac = true, radial = true }' in _tp, "pad45: radial is a far row by keys (KEY_FAR2) with its clicks mirrored (KEY_SFX)")
+
 # ---------------------------------------------------------------- w2 THE LEGACY WINDOW (found by name)
 LG = world(r'''
 mkwin("LegacyFrame", false)
