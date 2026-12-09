@@ -112,7 +112,7 @@ object HomePauseModel {
         // page 1 (LEFT)
         kitOrder(listOf(
             room("lfd", "Group Finder", "GROUPFINDER"),
-            later("legacy", "Legacy"),
+            window(GameWindows.LEGACY, "Legacy"),                // Radial.lua w2: the game's own Legacy window (no longer "Coming later")
             later("store", "Shop"),
             room("guild", "Communities", "SOCIAL", tab = "guild"),
             room("social", "Social", "SOCIAL", tab = "friends"),

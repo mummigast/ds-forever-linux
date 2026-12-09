@@ -22,7 +22,9 @@ object GameWindows {
     const val COLLECTIONS = "collections"
     const val CLOCK = "time"
     const val TRACKING = "tracking"
-    val KEYS = setOf(COLLECTIONS, CLOCK, TRACKING)
+    /** Radial.lua w2 (Linux Streaming Edition, 2026-12-09): the game's Legacy window, by its own micro button (after the fight, as Collections) */
+    const val LEGACY = "legacy"
+    val KEYS = setOf(COLLECTIONS, CLOCK, TRACKING, LEGACY)
     /** the pause row's column that asks for a fresh `gwin` (Radial.lua pr4) */
     const val INFO_CMD = "wininfo"
     const val INFO_COL = 11

@@ -114,11 +114,12 @@ for bad in ("SetBinding", "SetCVar", "CreateMacro", "ToggleCollectionsJournal", 
 # ---------------------------------------------------------------- (1) the row with no item, the document
 L = world()
 n = L.eval('WowCompanion.pad.rows.radial and WowCompanion.pad.rows.radial.n')
-check(n == 28, "the radial row exists with no item in the bags: 24 item cells + 4 window cells", n)
+check(n == 30, "the radial row exists with no item in the bags: 24 item cells + 6 window cells (w2: Legacy's two)", n)
 ds = gwin(L)
 check(ds, "a gwin document is sent at login", len(ds))
 d = ds[-1] if ds else {}
-check(d.get('row') == 'radial' and d.get('cols') == {'collections': 24, 'time': 25}, "it names the row and the open cells", d)
+check(d.get('row') == 'radial' and d.get('cols') == {'collections': 24, 'time': 25, 'legacy': 28}, "it names the row and the open cells", d)
+check(not (d.get('has') or {}).get('legacy'), "w2: no Legacy button in this game: Legacy not offered", d.get('has'))
 check((d.get('has') or {}).get('collections') and (d.get('has') or {}).get('time') and (d.get('has') or {}).get('tracking'),
       "it says the game has all three (the micro button, the clock button, the tracking button)", d.get('has'))
 check((d.get('x') or {}).get('time') == 27 and 'collections' not in (d.get('x') or {}),
@@ -179,6 +180,17 @@ check(not spied, "nothing spied: no SetBinding, SetCVar, macro, ShowUIPanel / To
 check(list(L.eval('ERRS').values()) == [], "no Lua error", list(L.eval('ERRS').values())[:2])
 
 # an older client with no micro button: has says no, no cell armed
+# ---------------------------------------------------------------- w2 THE LEGACY WINDOW (found by name)
+LG = world(r'''
+mkwin("LegacyFrame", false)
+micro("LegacyMicroButton", function() toggle(LegacyFrame) end)
+''')
+dg = gwin(LG)[-1]
+check((dg.get('has') or {}).get('legacy') is True and 'LegacyMicroButton' in (dg.get('lg') or []), "w2: the game's Legacy micro button found by name: Legacy offered, `lg` lists it", dg)
+check(cell(LG, 28) == ('click', 'LegacyMicroButton'), "w2: cell 28 = a secure click on LegacyMicroButton", cell(LG, 28))
+LG.execute('LegacyMicroButton._enabled = false; WowCompanion.gameWin.doc("t")')
+check(not (gwin(LG)[-1].get('has') or {}).get('legacy'), "w2: the game disabled its button (no Legacy point yet): not offered")
+
 L2 = world('CollectionsMicroButton = nil')
 d = (gwin(L2) or [{}])[-1]
 check(not (d.get('has') or {}).get('collections') and cell(L2, 24)[0] is None,

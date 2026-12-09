@@ -5340,7 +5340,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "gamewheel" -> if (current) gameWheelAgain(msg)
             "pauseack" -> if (current && ::pauseView.isInitialized) pauseView.onAck(msg)
             // feat/wheel-game-windows (Spells Radial r31): the game windows' cells, what the game has and shows, the tracking box
-            "gwin" -> if (current) { if (::pauseView.isInitialized) pauseView.onGameWinDoc(msg) else GameWindows.onDoc(msg, SystemClock.uptimeMillis()) }
+            "gwin" -> if (current) { msg.optJSONArray("lg")?.let { Log.i("WCHOME", "gwin: Legacy frames found: $it, has ${msg.optJSONObject("has")}") }   // Radial w2
+                if (::pauseView.isInitialized) pauseView.onGameWinDoc(msg) else GameWindows.onDoc(msg, SystemClock.uptimeMillis()) }
             // the Game Menu on the bottom screen (Spells r12): the game's list + its countdown, and the cells' answers
             "gamemenu" -> {
                 if (current) lastGameMenu = msg

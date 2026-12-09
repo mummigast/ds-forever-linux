@@ -37,7 +37,7 @@ class WheelGameWindowsTest {
     // ---------------------------------------------------------------- the wheel: three slices are the game's windows now
 
     @Test fun theThreeSlicesAreGameWindowsNotComingLater() {
-        for (k in listOf(GameWindows.COLLECTIONS, GameWindows.CLOCK, GameWindows.TRACKING)) {
+        for (k in listOf(GameWindows.COLLECTIONS, GameWindows.CLOCK, GameWindows.TRACKING, GameWindows.LEGACY)) {
             val s = slice(k)
             assertEquals("$k is a game window", HomePauseModel.Kind.WINDOW, s.kind)
             assertTrue("$k can be picked", s.enabled)
@@ -45,9 +45,9 @@ class WheelGameWindowsTest {
         assertEquals("Collections", slice("collections").label)
         assertEquals("Clock", slice("time").label)
         assertEquals("Minimap Settings", slice("tracking").label)
-        // Shop and Legacy stay grey (the ruling names three)
+        assertEquals("Legacy", slice("legacy").label)                    // Radial w2 (2026-12-09): the game's Legacy window too
+        // Shop stays grey
         assertEquals(HomePauseModel.Kind.LATER, slice("store").kind)
-        assertEquals(HomePauseModel.Kind.LATER, slice("legacy").kind)
     }
 
     @Test fun theirPlacesOnTheWheelAreTheGamesOwn() {
@@ -141,7 +141,7 @@ class WheelGameWindowsTest {
         val rad = lua("Radial.lua")
         assertTrue(Regex("""local RV = "r(\d+)"""").find(rad)!!.groupValues[1].toInt() >= 31)
         assertTrue("the pause row's wininfo", rad.contains("[11] = \"wininfo\"") && GameWindows.INFO_COL == 11)
-        assertTrue("the four cells after the 24 items", rad.contains("GW.COL = { collections = CELLS, time = CELLS + 1 }")
+        assertTrue("the four cells after the 24 items", rad.contains("GW.COL = { collections = CELLS, time = CELLS + 1, legacy = CELLS + 4 }")
             && rad.contains("local ROW, CELLS = \"radial\", 24"))
         assertTrue("the game's own buttons", rad.contains("collections = \"CollectionsMicroButton\", time = \"TimeManagerClockButton\""))
         val code = rad.lines().joinToString("\n") { it.substringBefore("--") }
