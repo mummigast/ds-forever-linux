@@ -1515,7 +1515,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                     }
                 }
                 pinPicker.close()
-            }, { pinPicker.close() }, title = "Add to pouch", menuLabels = listOf("Move here", "Remove"), glyphs = false)
+            }, { pinPicker.close() }, title = "Add to pouch", menuLabels = listOf("Move here", "Remove"), glyphs = false,
+                extra = radialView.toys())                                   // cb22: the toys too (the radial's document lists them)
         }
         homeView.onEditFilters = { show(Room.CHAT); chatView.post { chatView.openFilters() } }
         // 1518 (the autosave): the add-on hears the record's D-pad sides and fight bar only once edit mode is not live (Done, Discard,

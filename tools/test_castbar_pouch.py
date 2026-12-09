@@ -67,7 +67,7 @@ def cell_attr(L, col, attr):
 
 def part_a(W):
     print("\n-- A the pouch on the bar")
-    chk("A0. ActionBar cb21 / Book b103 and their notes", 'local CBV = "cb21"' in AB and "cb21 THE ITEM POUCH" in AB
+    chk("A0. ActionBar cb21 / Book b103 and their notes", 'local CBV = "cb22"' in AB and "cb21 THE ITEM POUCH" in AB
         and 'local BV = "b103"' in SRC["book"] and "b103 THE ITEM POUCH" in SRC["book"])
     padtab(W, 39, 38, 0, 15, 9, 23)
     chk("A1. 15, 9, 23: the pouch on bar slot 3", store(W).get(3, (None,))[0] == 'pouch', store(W))
@@ -138,6 +138,26 @@ def part_c(W):
     chk("C4. the fight's end: it lands", pouch(W) == {1: ('item', 118), 4: ('item', 6948)}, pouch(W))
 
 
+def part_t(W):
+    print("\n-- T toys (cb22)")
+    W.execute('PlayerHasToy = function(id) return id == 54452 end; '
+              'C_ToyBox = { GetToyInfo = function(id) if id == 54452 then return 54452, "Ethereal Portal", 1337 end end }')
+    padtab(W, 39, 38, 0, 15, *item_cols(6, 54452))
+    chk("T1. a toy (not in the bags, no cached name) onto pouch slot 6: kept as a toy", pouch(W).get(6) == ('toy', 54452), pouch(W))
+    W.execute('runTimers(NOW + 1)')
+    u = {x['s']: x for x in last_doc(W).get('u', [])}
+    chk("T2. the document: k toy, its name and icon from the toy box, cell 32, no count",
+        u.get(6, {}).get('k') == 'toy' and u.get(6, {}).get('n') == 'Ethereal Portal' and u.get(6, {}).get('i') == 1337
+        and u.get(6, {}).get('c') == U0 + 6 and 'ct' not in u.get(6, {}), u.get(6))
+    chk("T3. the cell: type toy, toy = the id, no item", cell_attr(W, U0 + 6, "type") == "toy" and cell_attr(W, U0 + 6, "toy") == 54452
+        and cell_attr(W, U0 + 6, "item") is None, (cell_attr(W, U0 + 6, "type"), cell_attr(W, U0 + 6, "toy")))
+    tp = open(os.path.join(ADDONS, "WowCompanion", "TapPad.lua"), encoding="utf-8").read()
+    chk("T4. the key router copies a cell's toy (pad44)", 'self:SetAttribute("*toy-wcsec", t:GetAttribute("toy"))' in tp and 'local PADV = "pad44"' in tp)
+    W.execute('WowCompanion.castBar.put(1, "item", 54452)')
+    padtab(W, 39, 38, 0, 15, 26)                                              # pouch slot 6 emptied again (C counts from here)
+    chk("T5. on the bar itself an item put stays an item kind check (no toy outside the pouch)", store(W).get(1, (None,))[0] != 'toy', store(W))
+
+
 def part_d(W):
     print("\n-- D no trace")
     chk("D1. no SetCVar / binding / macro call", W.eval('SPYN') == 0, W.eval('SPYN'))
@@ -149,6 +169,7 @@ W = boot()
 part_a(W)
 W2 = boot()
 part_b(W2)
+part_t(W2)
 part_d(W2)                 # before the fight (PadMap's own fight carry sets its override bindings: not ours)
 part_c(W2)
 print("\n%d passed, %d failed" % (passes, len(fails)))

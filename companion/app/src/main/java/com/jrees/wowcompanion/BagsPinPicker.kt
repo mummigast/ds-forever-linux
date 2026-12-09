@@ -91,9 +91,13 @@ class BagsPinPicker(c: Context) : View(c) {
     /** cb21: the A / B pictures on Choose / Back (off for the pouch: no controller reaches the picker there, the user: "only have Choose
      *  and Back text") */
     private var glyphs = true
+    /** cb22: toys after the bag items (the pouch's picker; the radial passes none) */
+    private var extra: List<RadialModel.Toy> = emptyList()
+    private var lastBags: JSONObject? = null
     fun open(pinnedIds: Set<Int>, onPick: (itemId: Int, action: PinAction) -> Unit, onClose: () -> Unit, title: String = "Pin an item",
-             menuLabels: List<String> = listOf("Move", "Unpin"), glyphs: Boolean = true) {
+             menuLabels: List<String> = listOf("Move", "Unpin"), glyphs: Boolean = true, extra: List<RadialModel.Toy> = emptyList()) {
         this.title = title; this.menuLabels = menuLabels; this.glyphs = glyphs
+        if (extra.map { it.id } != this.extra.map { it.id }) { this.extra = extra; lastJson = ""; lastBags?.let { update(it) } }
         pinned = pinnedIds.toSet(); this.onPick = onPick; this.onClose = onClose
         shown = true; menu = -1
         visibility = VISIBLE
@@ -111,6 +115,7 @@ class BagsPinPicker(c: Context) : View(c) {
 
     /** every bags doc (the same one the Bags room gets); cheap while closed */
     fun update(bags: JSONObject) {
+        lastBags = bags
         bags.optJSONObject("pad")?.let { pad = it }
         docTips = bags.has("ptips")
         if (wantTips && tapAt != 0L && SystemClock.uptimeMillis() - tapAt > RETAP_MS) { tries = 0; forceNext = true; syncTips() }
@@ -131,7 +136,10 @@ class BagsPinPicker(c: Context) : View(c) {
             val had = byId[id]
             byId[id] = if (had == null) r to n else had.first to had.second + n
         }
-        entries = byId.map { (id, p) -> Entry(id, p.first, p.second) }
+        entries = byId.map { (id, p) -> Entry(id, p.first, p.second) } +
+            // cb22: the toys (not in the bags): a row of their own shape (name, icon, "Toy"), one each, after the bag items
+            extra.filter { it.id !in byId }.map { t -> Entry(t.id, JSONObject().put("id", t.id).put("name", t.name).put("icon", t.icon)
+                .put("itype", "Toy").put("use", true), 1) }
         ptips.clear()
         bags.optJSONArray("ptips")?.let { a ->
             for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> o.optJSONArray("lines")?.let { ptips[o.optInt("id")] = it } }
@@ -249,7 +257,7 @@ class BagsPinPicker(c: Context) : View(c) {
         val r = RectF(0f, 0f, width.toFloat(), height.toFloat())
         val inner = UiKit.windowGround(c, r)
         val strip = UiKit.strip(c, inner)
-        c.drawText(Tr.t("Usable items in your bags"), inner.left + 150f, inner.top + 42f, UiKit.bodyPaint(24f, Theme.textDim))
+        c.drawText(Tr.t(if (extra.isEmpty()) "Usable items in your bags" else "Usable items in your bags, then your toys"), inner.left + 150f, inner.top + 42f, UiKit.bodyPaint(24f, Theme.textDim))
         val gx = inner.left + 150f; val gy = inner.top + 76f
         val gBottom = strip.top - 12f
         gridR.set(gx - 20f, gy - 20f, gx + COLS * S + (COLS - 1) * GAP + 20f, gBottom)

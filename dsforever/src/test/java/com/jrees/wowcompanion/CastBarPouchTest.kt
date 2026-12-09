@@ -72,4 +72,18 @@ class CastBarPouchTest {
             assertTrue(c.zipWithNext().none { (a, b) -> a == b })
         }
     }
+
+    /** cb22: a toy in the pouch reads as an item with no count; the radial's document lists the toys for the picker */
+    @Test fun toys() {
+        val b = bar("""{"type":"castbar","v":"cb22","n":8,"any":1,"pick":8,"pp":[39,19],"ul":1,"e":[],
+            "u":[{"s":6,"k":"toy","id":54452,"n":"Ethereal Portal","i":1337,"c":32}]}""")
+        val t = b.pouch[5]
+        assertEquals(CastStripModel.Kind.ITEM, t.kind)
+        assertEquals(54452, t.id)
+        assertNull("no count on a toy", t.countShown)
+        assertEquals(CastStripModel.ROW to 32, CastStripModel.pouchCell(b, 5))
+        val r = RadialModel.parse(JSONObject("""{"type":"radial","v":"r40","r":{"items":[],"row":"radial","cells":8,
+            "cand":[{"id":118,"src":"bag","n":"Potion","i":1},{"id":54452,"src":"toy","n":"Ethereal Portal","i":1337}]}}"""))!!
+        assertEquals(listOf(RadialModel.Toy(54452, "Ethereal Portal", 1337)), r.toys)
+    }
 }

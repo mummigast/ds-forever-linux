@@ -197,7 +197,7 @@ object CastStripModel {
                 val s = o.optInt("s", 0)
                 if (s !in 1..SLOTS) continue
                 val kind = when (o.optString("k", "")) { "item" -> Kind.ITEM; "mount" -> Kind.MOUNT; "command" -> Kind.COMMAND; "macro" -> Kind.MACRO
-                    "pouch" -> Kind.POUCH; else -> Kind.SPELL }                                     // cb21: the pouch
+                    "pouch" -> Kind.POUCH; "toy" -> Kind.ITEM; else -> Kind.SPELL }                  // cb21: the pouch; cb22: a toy (an item, no count)
                 val key = o.optString("key", "").takeIf { kind == Kind.COMMAND && it.isNotEmpty() }
                 val id = if (kind == Kind.COMMAND || kind == Kind.MACRO || kind == Kind.POUCH) null else o.optInt("id", 0).takeIf { it > 0 }
                 val macName = o.optString("n", "").takeIf { kind == Kind.MACRO && it.isNotEmpty() }

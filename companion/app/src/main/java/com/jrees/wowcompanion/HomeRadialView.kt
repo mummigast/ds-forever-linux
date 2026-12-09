@@ -88,6 +88,8 @@ class HomeRadialView(
      * The guest "radial" holds the controller the whole way, so this view's reader drives the picker too.
      */
     var picker: BagsPinPicker? = null
+    /** cb22: the player's toys as the consumables radial's last document lists them (the cast bar's pouch offers them) */
+    fun toys(): List<RadialModel.Toy> = docs["radial"]?.toys.orEmpty()
 
     /**
      * f-radial-middle (1.0.9, the user: "The Dpad up radial, and spell radial should slideup between the middle of the modules like the

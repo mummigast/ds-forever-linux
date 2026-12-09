@@ -104,6 +104,8 @@ object RadialModel {
 
     /** a pinnable item (Spells r7 cand[]): its column [k] on the pin row, its name and icon (the chooser shows it) */
     data class Cand(val k: Int, val name: String, val icon: Int)
+    /** cb22: a toy the player has (cand[] with src "toy", column or not): the cast bar's pouch offers it */
+    data class Toy(val id: Int, val name: String, val icon: Int)
 
     /** the "+" slice (the user's pin sheet: the bottom wedge of page 1; UiKit.CR_PLUS) */
     const val PLUS = 4
@@ -120,6 +122,8 @@ object RadialModel {
                    val cand: Map<Int, Cand> = emptyMap(),
                    /** the pin row ("radialpin"), null = no row: no "+", no pinning (an r6 add-on) */
                    val prow: String? = null,
+                   /** cb22: the player's toys (cand[] src "toy"), for the cast bar's pouch */
+                   val toys: List<Toy> = emptyList(),
                    /** the SPELL radial (`sradial`, Spells' contract 2026-10-07): items at fixed places 0-23 (the doc's s - 1), gaps
                     *  allowed; null = the consumables radial, filled in order */
                    val places: Map<Int, Item>? = null,
@@ -277,11 +281,13 @@ object RadialModel {
             }
         }
         val cand = HashMap<Int, Cand>()
+        val toys = ArrayList<Toy>()
         r.optJSONArray("cand")?.let { a ->
             for (k in 0 until a.length()) {
                 val o = a.optJSONObject(k) ?: continue
                 val col = o.optInt("k", -1)
                 if (o.optInt("id", 0) > 0 && col > UNPIN_COL) cand[o.optInt("id")] = Cand(col, o.optString("n", ""), o.optInt("i", 0))
+                if (o.optInt("id", 0) > 0 && o.optString("src") == "toy") toys.add(Toy(o.optInt("id"), o.optString("n", ""), o.optInt("i", 0)))
             }
         }
         // q2: several spell radials; this one call gives the first (the view reads them all through [parseSpellRadials])
@@ -300,7 +306,7 @@ object RadialModel {
         }
         return Doc(items, r.optInt("more", 0), dead, r.optBoolean("fight", false), r.optString("row", "radial"),
             cells = r.optBoolean("pad", false), noPad = r.optBoolean("nopad", false),
-            pins = if (prow != null) pins else emptyMap(), cand = cand, prow = prow)
+            pins = if (prow != null) pins else emptyMap(), cand = cand, prow = prow, toys = toys)
     }
 
     /** the "+" stands on page 1 (the add-on has the pin row) */
