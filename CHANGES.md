@@ -3,13 +3,19 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
-## Beta (not released yet): item pouch on the tap-to-cast bar, add-on set 503
+## 2026-12-09: linux-v1.0.48.3, DS Forever 1.0.48, add-on set 503
+
+On top of linux-v1.0.48.2. Played on the Thor 2026-12-09: the pouch, the login fix.
 
 - **Item pouch:** one tap-to-cast bar slot can hold a pouch of 8 items (food, potions, Hearthstone, anything usable in your bags).
   Tap an empty slot's + and pick "Item pouch" (the + asks only while the pouch is not on the bar). Tap the pouch to open it; tap an
   item to use it (in fights too), + to add one from your bags, hold an item to remove it. One pouch per character, the same in every
   Home layout. The pouch's items ride the bar's own key row (no new keys, nothing of your binds or macros touched). Changes made in a
   fight wait for its end. Toys not yet (they are not in your bags).
+- **The Spellbook no longer opens at login:** a setting the app re-sends at world entry went out as a click before the app had
+  measured where the stream's taps land, and hit the Spellbook row. Those clicks now wait for that measurement.
+- **Bag picker by touch:** Choose and Back in the "Pin an item" / "Add to pouch" picker answer a finger (they only worked with the
+  controller before).
 
 ## 2026-12-09: linux-v1.0.48.2, DS Forever 1.0.48, add-on set 502
 
