@@ -152,7 +152,7 @@ def part_t(W):
     chk("T3. the cell: type toy, toy = the id, no item", cell_attr(W, U0 + 6, "type") == "toy" and cell_attr(W, U0 + 6, "toy") == 54452
         and cell_attr(W, U0 + 6, "item") is None, (cell_attr(W, U0 + 6, "type"), cell_attr(W, U0 + 6, "toy")))
     tp = open(os.path.join(ADDONS, "WowCompanion", "TapPad.lua"), encoding="utf-8").read()
-    chk("T4. the key router copies a cell's toy (pad44)", 'self:SetAttribute("*toy-wcsec", t:GetAttribute("toy"))' in tp and 'local PADV = "pad45"' in tp)
+    chk("T4. the key router copies a cell's toy (pad44)", 'self:SetAttribute("*toy-wcsec", t:GetAttribute("toy"))' in tp and 'local PADV = "pad46"' in tp)
     W.execute('WowCompanion.castBar.put(1, "item", 54452)')
     padtab(W, 39, 38, 0, 15, 26)                                              # pouch slot 6 emptied again (C counts from here)
     chk("T5. on the bar itself an item put stays an item kind check (no toy outside the pouch)", store(W).get(1, (None,))[0] != 'toy', store(W))
