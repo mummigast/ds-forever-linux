@@ -2050,6 +2050,11 @@ local function onMapShown()
     local own = now() - mr.ownOpenAt < 0.5
     local ownFor = mr.ownOpenFor
     mr.ownOpenAt, mr.ownOpenFor = -1000, nil
+    -- mr8 (Linux Streaming Edition, 2026-12-10, the user: "quest button ... brings up questie, switches to map, then closes"): the
+    -- open cell pressed BY KEYS (TapPad pad36: mapw's click cells mirrored onto the proxy) clicks QuestLogMicroButton straight from
+    -- the proxy, so the cell's PreClick mark above never runs and the Quests room's own open looked like M (openN -> the Map room).
+    -- The open cell is armed only for the room that holds: armed + the Quests room holding = the Quests room's own open.
+    if not own and mr.openArmed and holderNow() == QUESTS_HOLDER then own, ownFor = true, QUESTS_HOLDER end
     -- the open cell disarms at once (this may run inside its own click); the row is refreshed one frame later
     local o = mr.cells[MRC.open]
     if o and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then pcall(o.SetAttribute, o, "type", nil) end
