@@ -3,6 +3,18 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## Beta 1.0.49.1-beta.1 (rolling linux-beta, 2026-12-10): upstream DS Forever 1.0.49 merged, add-on set 516
+
+Everything from linux-v1.0.48.4 plus upstream 1.0.49: dungeons in the Map room (maps, bosses, entrances), the Questie and Journal
+tabs in the Quests room, a Bags widget for Home, the Collections and Legacy rooms, the Shop on the pause wheel, autocorrect, scrolling
+long tooltips, disenchant / professions / bags / macro / tap-to-cast fixes ([upstream's notes](https://github.com/Jreese702/DS-Forever/releases/tag/v1.0.49)).
+Merge notes for this edition:
+- **Legacy** on the Start wheel now opens upstream's own Legacy room (replaces 1.0.48.4's game window); **Shop** opens the game's Shop.
+- **Leave Battle** shares the Start wheel's "Previous step" place on page 3 (it shows there in a battleground).
+- The Controller room's switches (DS toolbar, Combat controls, Start attack) and its open-by-keys moved to their own key row, so
+  upstream's new codes no longer clash with them. Worth a check: toggle each switch once.
+- Not yet tried on the Thor: everything above; the item pouch and the key-router fixes are carried over unchanged.
+
 ## 2026-12-10: linux-v1.0.48.4, DS Forever 1.0.48, add-on set 508
 
 On top of linux-v1.0.48.3. Played on the Thor 2026-12-09: Legacy, Collections, the item wheel.
