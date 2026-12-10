@@ -3,6 +3,21 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-10: linux-v1.0.49.1, DS Forever 1.0.49, add-on set 520
+
+Upstream DS Forever 1.0.49 merged (1.0.49.1-beta.1 below) and played on the Thor 2026-12-10: the Quests room, Legacy, the Controller
+room's switches, the Start wheel, the pouch, the item wheel, the tap-to-cast bar and the auction house.
+
+- **The Quests button** opened Questie, then jumped to the Map room, which closed it: the Quests room's own open of the game's map
+  went by key and was taken for the player's M. It now stays in the Quests room.
+- **The Spellbook after a `/reload`:** a setting the app re-sends went out as clicks in the moment the key link was being renewed,
+  and hit the Spellbook row. Those presses now wait for the key link (at most 15 s).
+- **Legacy challenges show what they need:** tapping a challenge (e.g. Novice Spelunker) opens it with its requirements, a tick on
+  each one met; a second tap folds it.
+- **Auction house, commodities:** the buy dialog's Buy Now got no controller focus, so A did nothing. While it shows, the Thor offers
+  its **Buy Now** and **Cancel** (as keys, like Buy now); an item's buyout / bid / cancel confirm stays the controller's A. No text box
+  keeps the keyboard focus under that dialog.
+
 ## Beta 1.0.49.1-beta.1 (rolling linux-beta, 2026-12-10): upstream DS Forever 1.0.49 merged, add-on set 516
 
 Everything from linux-v1.0.48.4 plus upstream 1.0.49: dungeons in the Map room (maps, bosses, entrances), the Questie and Journal

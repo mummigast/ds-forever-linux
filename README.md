@@ -23,11 +23,12 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.48.4
+## Latest: 1.0.49.1
 
-The Start wheel's Legacy now opens the game's Legacy window, and Collections, the item wheel (D-pad Up) and its pins go as keyboard
-shortcuts, so they no longer get lost on the stream. Based on DS Forever 1.0.48, with everything from 1.0.48.3: the item pouch on the
-tap-to-cast bar, rumble patterns, buff pop-ups, live chat and the auction house remote.
+Based on DS Forever 1.0.49: dungeons in the Map room, Questie and Journal tabs in the Quests room, a Bags widget, the Collections
+and Legacy rooms (a challenge now opens to show what it needs), the Shop on the Start wheel and autocorrect. Also fixed: the
+Spellbook no longer opens after a `/reload`, the Quests button stays in the Quests room, and the auction house's commodity Buy Now
+can be tapped on the Thor. Everything from 1.0.48.4 is kept.
 [All changes](CHANGES.md)
 
 ## What you need
