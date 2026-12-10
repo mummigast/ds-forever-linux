@@ -23,11 +23,11 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.48.3
+## Latest: 1.0.48.4
 
-An item pouch on the tap-to-cast bar: one slot opens 8 items of your choice (food, potions, Hearthstone, anything usable in your
-bags), usable in fights too. The Spellbook no longer pops open by itself at login. Based on DS Forever 1.0.48, with everything from
-1.0.48.2: rumble patterns, the Add-ons card's PC state, buff pop-ups, the damage meter Reset, live chat and the auction house remote.
+The Start wheel's Legacy now opens the game's Legacy window, and Collections, the item wheel (D-pad Up) and its pins go as keyboard
+shortcuts, so they no longer get lost on the stream. Based on DS Forever 1.0.48, with everything from 1.0.48.3: the item pouch on the
+tap-to-cast bar, rumble patterns, buff pop-ups, live chat and the auction house remote.
 [All changes](CHANGES.md)
 
 ## What you need

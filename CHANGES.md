@@ -3,6 +3,18 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-10: linux-v1.0.48.4, DS Forever 1.0.48, add-on set 508
+
+On top of linux-v1.0.48.3. Played on the Thor 2026-12-09: Legacy, Collections, the item wheel.
+
+- **Legacy on the Start wheel:** the wheel's Legacy (greyed "coming later" before) opens the game's own Legacy window (the
+  account-wide Adventure / Professions / Resourcefulness trees), as Collections opens its window. Offered once the game unlocks it.
+- **Collections, the Clock and the item wheel by keys:** picking Collections on the Start wheel did nothing (its click was lost on the
+  stream); the wheel's game windows, items used from the item wheel (D-pad Up) and pinning an item to a slice now go as keyboard
+  shortcuts through the add-on's key router.
+- **Toys:** the pouch and the item wheel would list a Toy Box's toys, but WoW Forever has no Toy Box (toy-like items stay in your bags
+  and are offered as bag items).
+
 ## 2026-12-09: linux-v1.0.48.3, DS Forever 1.0.48, add-on set 503
 
 On top of linux-v1.0.48.2. Played on the Thor 2026-12-09: the pouch, the login fix.
