@@ -292,8 +292,13 @@ class AhInfoView(ctx: Context) : View(ctx) {
         val items = ArrayList<Triple<String, String, Int>>()          // label, pad row, column
         // the purchase's confirm (OK / Cancel) is the controller's only (DialogPad.PAD_ONLY: our press on it got the game's "blocked"
         // pop-up at the window's close): drawn greyed as the hint, no finger on it
-        for ((k, label) in REMOTE) if (on.has(k)) items.add(
-            if (k == "ok") Triple("OK", "", -1) else if (k == "cancel") Triple("Cancel", "", -1) else Triple(label, "ahr", on.optInt(k)))
+        // i199b (2026-12-10, the user: the commodity's "Buy Now" could not be picked, A did nothing): the commodity's own buy dialog
+        // (cf "buy", a plain frame the game's controller never focuses) is pressed by key like Buy now; the popups stay the controller's
+        val byKey = r.optString("cf") == "buy"
+        // the frame's own Buy now under the dialog would close and reopen it (the user tapped it twice): not offered while it shows
+        for ((k, label) in REMOTE) if (on.has(k) && !(byKey && k == "buynow")) items.add(
+            if (k == "ok" && !byKey) Triple("OK", "", -1) else if (k == "cancel" && !byKey) Triple("Cancel", "", -1)
+            else if (k == "ok") Triple("Buy Now", "ahr", on.optInt(k)) else Triple(label, "ahr", on.optInt(k)))
         val kind = r.optString("kind", "")
         if (kind == "sellc" || kind == "selli" || on.has("post")) {
             a.optInt("fqty", -1).takeIf { it >= 0 }?.let { items.add(Triple("Quantity", "iact", it)) }
