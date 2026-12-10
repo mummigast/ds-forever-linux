@@ -120,7 +120,7 @@ class CastBarCombatTest {
         // (edit tabs: the gate is told whether the tab Home lays has its bar slid away)
         // (single screen vision: the docked corner clusters follow the player's In combat setting itself, the vision's own hidden)
         val gate = h.substringAfter("private fun castStripGate() {").substringBefore("\n    }")
-        assertTrue(gate.contains("val h = castHiddenNow(); for (st in strips) st.fight(castCombatNow(), fightShown(), castPartyKeep(), h)"))
+        assertTrue(gate.contains("val h = castHiddenNow(); for (st in strips) { st.fightWhy = why; st.fight(castCombatNow(), fightShown(), castPartyKeep(), h) }"))   // cb23: the reason rides along
         assertTrue(gate.contains("if (SingleVision.on && docked(castStrip)) { val h = dockCastHidden(); for (st in strips) st.fight(HomeSettings.castBarCombat, fightShown(), castPartyKeep(), h); return }"))
         assertTrue(h.contains("CastStripModel.hiddenIn(castCombatNow(), fightShown(), castPartyKeep(), true)"))     // cb15: Bar in Party mode
         // the player's own rule (a preview look - the cast bar question's picture - shows Hide); In fights = Top screen keeps the bar

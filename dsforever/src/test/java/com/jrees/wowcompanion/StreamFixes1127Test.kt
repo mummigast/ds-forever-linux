@@ -12,28 +12,27 @@ import org.junit.Test
  *  - the background art waits while a stream runs ([PlayGate.artGameBusy]), as the indoor bake does.
  */
 class StreamFixes1127Test {
-    private val prefix = listOf(PadMapModel.ROW_PADTAB to 39, PadMapModel.ROW_PADTAB to 38, PadMapModel.ROW_PADTAB to 0)
+    private val R = PadMapModel.ROW_DSFSW
 
-    @Test fun switchesGoAsPadtabPage4Codes() {
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 6), PadMapModel.switchCells("dpad", true))
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 5), PadMapModel.switchCells("dpad", false))
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 8), PadMapModel.switchCells("cc", true))
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 7), PadMapModel.switchCells("cc", false))
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 10), PadMapModel.switchCells("sa", true))
-        assertEquals(prefix + (PadMapModel.ROW_PADTAB to 9), PadMapModel.switchCells("sa", false))
+    /** THE 1.0.49 MERGE (Book b108, TapPad pad47): the switches are the key-only row "dsfsw", off upstream's page-4 codes */
+    @Test fun switchesGoAsTheirOwnKeyRow() {
+        assertEquals(listOf(R to 2), PadMapModel.switchCells("dpad", true))
+        assertEquals(listOf(R to 1), PadMapModel.switchCells("dpad", false))
+        assertEquals(listOf(R to 4), PadMapModel.switchCells("cc", true))
+        assertEquals(listOf(R to 3), PadMapModel.switchCells("cc", false))
+        assertEquals(listOf(R to 6), PadMapModel.switchCells("sa", true))
+        assertEquals(listOf(R to 5), PadMapModel.switchCells("sa", false))
         assertEquals(PadMapModel.switchCells("dpad", true), PadMapModel.dpadCells(true))
+        assertEquals(listOf(R to 0), PadMapModel.croomCells())
         assertNull(PadMapModel.switchCells("cbshow", true))                // the app's own settings send nothing
-        assertTrue("every switch cell is on padtab, a key row", PadMapModel.switchCells("cc", true)!!.all { it.first == PadMapModel.ROW_PADTAB })
     }
 
-    @Test fun switchCodesDoNotOverlapOtherPage4Codes() {
+    @Test fun page4CodesDoNotOverlap() {
         val ranges = PadMapModel.PAGE4_CODES.values.toList()
         for (i in ranges.indices) for (j in i + 1 until ranges.size) {
             assertTrue("${ranges[i]} and ${ranges[j]} overlap", ranges[i].last < ranges[j].first || ranges[j].last < ranges[i].first)
         }
         assertTrue("page-4 codes stay inside 0-39", ranges.all { it.first >= 0 && it.last <= 39 })
-        assertEquals(4, PadMapModel.P4_CROOM)
-        assertEquals(PadMapModel.page4(4), PadMapModel.croomCells())
     }
 
     @Test fun backgroundArtWaitsWhileStreaming() {

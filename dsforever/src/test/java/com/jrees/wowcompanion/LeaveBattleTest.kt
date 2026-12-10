@@ -25,7 +25,7 @@ class LeaveBattleTest {
     }
 
     @Test fun itsTapIsPauseColumn12() {
-        assertEquals(12, HomePauseModel.col("leavebg"))     // THE 1.0.47 MERGE: upstream took 11 (wininfo)
+        assertEquals(20, HomePauseModel.col("leavebg"))     // THE 1.0.49 MERGE: upstream took 12-19 (the Dungeon Journal); THE 1.0.47 MERGE: 11 (wininfo)
         assertEquals(10, HomePauseModel.col("menu"))       // the old columns did not move
         assertEquals(1, HomePauseModel.col("pvp"))
     }

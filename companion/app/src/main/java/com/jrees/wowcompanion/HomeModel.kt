@@ -1049,16 +1049,17 @@ class HomeBack {
 
         /** the capture ids that hold the controller for room [roomName] (the inverse of [roomsOf]) */
         fun idsOf(roomName: String): Set<String> =
-            listOf("bags", "spells", "character", "calendar", "macros", "professions", "groupfinder", "social", "map",
+            listOf("bags", "spells", "character", "calendar", "macros", "collections", "professions", "groupfinder", "social", "map",
                 "pad:settings", "pad:quests", "pad:map", "pad:chat").filter { roomName in roomsOf(it) }.toSet()
 
         /** the rooms (Room names) a capture id holds the controller for; empty = no room (Interact's "npc", Home's own, the bar) */
         fun roomsOf(who: String): Set<String> = when (who) {
             "bags" -> setOf("BAGS")
-            "spells" -> setOf("SPELLBOOK", "TALENTS", "CONTROLLER")     // the Controller room is the same guest's page (b17 croom)
+            "spells" -> setOf("SPELLBOOK", "TALENTS", "CONTROLLER", "LEGACY")     // the Controller room is the same guest's page (b17 croom); the 1610 merge: the Legacy room too (Book b104's pg "legacy")
             "character" -> setOf("CHARACTER")
             "calendar" -> setOf("CALENDAR")
             "macros" -> setOf("MACROS")              // Spells s10: the Macros room's own guest
+            "collections" -> setOf("COLLECTIONS")    // feat/collections-room: the Collections room's own guest (Character.lua co1)
             "professions" -> setOf("PROFESSIONS")
             "groupfinder" -> setOf("GROUPFINDER")
             "social" -> setOf("SOCIAL")

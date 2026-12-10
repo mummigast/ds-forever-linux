@@ -160,12 +160,14 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         put("type", type)
         if (whisperName.isNotEmpty()) put("whisper", whisperName)
         if (board != Board.NONE) put("board", board.name)
+        group?.let { put("group", it.name) }        // a rebuild is not a group change: a pick by hand while grouped stays
     }
     override fun restoreUi(k: Map<String, String>) {
         post {
             k["whisper"]?.let { w -> if (ChatNames.canWhisper(w)) whisperName = w }
             k["type"]?.let { t -> if (t != "WHISPER" || whisperName.isNotEmpty()) type = t }
             k["typed"]?.let { typed = it }
+            k["group"]?.let { g -> ChatGroupDefault.Group.values().firstOrNull { it.name == g }?.let { group = it } }
             applyType()
             val b = k["board"]?.let { n -> Board.values().firstOrNull { it.name == n } } ?: Board.NONE
             if (b != Board.NONE) { setBoard(b, animate = false); pad.focus = if (b == Board.QUICK) pad.quickFocus(scene()) else Focus.Field }
@@ -233,6 +235,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private var canParty = true
     private var canGuild = true
     private var canRaid = false
+    /** the group the last chat document said (null = none yet: the app's start, a new login); [groupChanged] */
+    private var group: ChatGroupDefault.Group? = null
     /** the channels the player has joined (Chat.lua chat16 `can.chans`): their numbers and names */
     private var chans: List<Pair<Int, String>> = emptyList()
 
@@ -336,6 +340,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private var quickBase = ""
     /** where the caret stands in the field's text (after the header and what is written) */
     private var caretAt = 0
+    /** feat/text-input: the index in what is written of the field's first shown letter (a long message shows its end after "…") */
+    private var shownFrom = 0
     private var fieldKey = ""
 
     private var touchX = 0f
@@ -422,6 +428,20 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         input.isCursorVisible = false
         // a finger on the field is A on it (rooms the same on every route): the input the Settings name; with quick chat up, the keyboard
         input.setOnClickListener { if (board != Board.KEYS) { pad.focus = Focus.Field; press("PAD1") } }
+        // feat/text-input (the user 2026-12-07: "when searching or typing in general I cant touch to move/place the cursor in the text"):
+        // with the keyboard up, a finger on the field places the caret there (and follows a drag)
+        input.setOnTouchListener { _, e ->
+            if (board != Board.KEYS) return@setOnTouchListener false
+            val off = input.getOffsetForPosition(e.x, e.y)
+            if (off >= 0) {
+                val h = headerNow().length
+                val at = if (off <= h) 0 else if (shownFrom > 0) shownFrom + (off - h - 1).coerceAtLeast(0) else off - h
+                keyboard.placeCaret(at.coerceIn(0, typed.length))
+                pad.focus = Focus.Field
+                restartBlink(); showTyped(); invalidate()
+            }
+            true
+        }
         // the field only SHOWS (showTyped): what is written is cleaned by the stream, and the header (a whisper's name, "…") is not
         // chat text, so no filter stands between them and the field
         input.background = UiKit.background { cv, r -> UiKit.inputBox(cv, r) }
@@ -446,6 +466,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         boardBox.addView(quick, lp(MATCH, MATCH))
         keyboard.text = { typed }
         keyboard.accents = true            // issue 606: a held letter offers its accents (ChatStream carries them as UTF-8)
+        keyboard.words = { voiceNames() }  // feat/text-input: the names in this chat, offered on the strip and never corrected
         keyboard.onText = { t -> setTyped(t); restartBlink(); invalidate() }
         keyboard.onSend = { doSend() }
         keyboard.onClose = { setBoard(Board.NONE); pad.focus = Focus.Field; afterAct() }      // B: the input goes, the log again
@@ -543,6 +564,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
                 head.invalidate()
                 showTyped()
             }
+            groupChanged(ChatGroupDefault.of(party, raid))
+            TalkKeep.group(ChatGroupDefault.of(party, raid))    // hold to talk's kept chat follows too ("Voice follows too")
         }
         val lines = chat.optJSONArray("lines") ?: return
         val s = chat.optLong("s", 0L)
@@ -590,6 +613,29 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     }
 
     /**
+     * THE CHAT FOLLOWS THE GROUP ([ChatGroupDefault]; the user, 2026-12-08: "When joining a party the default chat should swap to party,
+     * instead of say"): only a change of group moves the type (Party / Raid on joining, Say on leaving); a pick by hand stays until the
+     * next change. The app's own type only: the add-on learns it as it learns any type (at once while the room shows, else at its next
+     * landing or send). A hold-to-talk send on its way keeps the composer's type aside ([talkKept]): that one moves instead.
+     */
+    private fun groupChanged(now: ChatGroupDefault.Group) {
+        val before = group
+        if (before == now) return
+        group = now
+        val kept = talkKept
+        if (kept != null) {
+            ChatGroupDefault.next(before, now, kept.first)?.let { t -> talkKept = Triple(t, kept.second, kept.third) }
+            return
+        }
+        val t = ChatGroupDefault.next(before, now, type) ?: return
+        if (kinds().none { it.key == t }) return
+        type = t
+        if (isShown) tellType()
+        head.invalidate()
+        showTyped()
+    }
+
+    /**
      * Issue 622: the character now (the host's CharKey, from each padmap; null = named with no key yet). A switch clears the old
      * character's lines ([ChatSinceLogin.character]); the new login's first lines stay.
      */
@@ -610,6 +656,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         unread.clear()
         replyTo = ""
         whisperName = ""
+        group = null                            // the next login's group is learnt afresh (already grouped: Party)
+        TalkKeep.forgetGroup()                  // hold to talk's too
         if (kinds().none { it.key == type }) { type = "SAY"; stream.setType(type) }      // Reply / the whisper went with them
         head.invalidate()
         refill()
@@ -1040,6 +1088,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         val header = headerNow()
         val colour = kindNow()?.colour ?: colour("say")
         var body = typed
+        var from = 0                                      // the index in what is written of the body's first letter (after "…")
         if (room > 0 && typed.isNotEmpty()) {
             val p = android.text.TextPaint(input.paint)
             fun fits(s: String) = android.text.StaticLayout.Builder.obtain(header + s, 0, header.length + s.length, p, room).build().lineCount <= lines
@@ -1047,11 +1096,16 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
                 var lo = 0; var hi = typed.length          // the longest end that fits behind "…"
                 while (lo < hi) { val mid = (lo + hi + 1) / 2; if (fits("\u2026" + typed.takeLast(mid))) lo = mid else hi = mid - 1 }
                 body = "\u2026" + typed.takeLast(lo)
+                from = typed.length - lo
             }
         }
+        shownFrom = from
         val hintWords = if (body.isEmpty()) Tr.t(hint()) else ""
         val key = "$header|$body|$hintWords|$colour|$lines"
-        caretAt = header.length + body.length
+        // feat/text-input: the caret where the keyboard's caret is (a finger on the bar places it), not always after the words
+        keyboard.caret.sync(typed)
+        val c = keyboard.caret.at.coerceIn(0, typed.length)
+        caretAt = if (body.isEmpty()) header.length else header.length + (if (from > 0) 1 + (c - from).coerceAtLeast(0) else c)
         if (key != fieldKey) {
             fieldKey = key
             val sb = SpannableStringBuilder()
@@ -1069,6 +1123,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     // ---------------------------------------------------------------- sending (through the add-on)
 
     private fun doSend() {
+        // fix/autocorrect-spaces: the last word is finished before it goes (the bar's Send, Start on the field), as the keyboard's Send does
+        if (board == Board.KEYS) keyboard.finishWord()
         val text = typed
         if (text.isBlank()) return
         // asked at the moment of sending, not remembered: the text is kept if the game is not there
@@ -1483,6 +1539,8 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     private var menuBox: RectF? = null
     private var whisperCell: RectF? = null
     private var viewBox: RectF? = null
+    /** the open link's view scrolled past the cap (feat/tooltip-scroll) */
+    private val viewScroll by lazy { TipScroll(this) }
 
     private val fadePaint = Paint()
 
@@ -1603,7 +1661,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
 
     /** the open link's view, just above its line: the game's tooltip (items, spells, quests), or a player's card and Whisper */
     private fun drawView(c: Canvas) {
-        viewBox = null; whisperCell = null
+        viewBox = null; whisperCell = null; viewScroll.clear()
         if (!viewOpen) return
         val f = pad.focus as? Focus.Link ?: return
         val l = selected ?: return
@@ -1631,10 +1689,22 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
                     else TipStack.lines(tl, first != null && TipStack.strip(first.optString("t")) == p.link.n)
         }
         val acts = if (p.link.k == "player") listOf<Pair<String?, String>>("rev_a" to "Whisper") else emptyList()
-        val h = UiKit.tooltip(c, 0f, -9999f, w, name, nameColour, lines, alpha = 0).height() + (if (acts.isEmpty()) 0f else 62f)
+        // feat/tooltip-scroll: never taller than the cap (TipCap.MAX_H) or the log; a taller one is cut, the right stick (read) or a
+        // finger scrolls it, from its top for each link
+        val actH = if (acts.isEmpty()) 0f else 62f
+        val tipH = UiKit.tooltip(c, 0f, -9999f, w, name, nameColour, lines, alpha = 0).height()
+        val roomH = log.height() - 8f - actH
+        val winH = TipCap.window(tipH, roomH)
+        val over = TipCap.over(tipH, roomH)
+        val h = winH + actH
         var y = words.top - h - 10f
         if (y < log.top + 4f) y = (words.bottom + 10f).coerceAtMost(log.bottom - h)
-        val box = UiKit.tooltip(c, x, y, w, name, nameColour, lines)
+        val box = RectF(x, y, x + w, y + winH)
+        val px = viewScroll.frame("${p.link.k} ${p.link.tipKey} ${p.link.n}", over, box)
+        c.save(); c.clipRect(x - 4f, y, x + w + 4f, y + winH)
+        UiKit.tooltip(c, x, y - px, w, name, nameColour, lines)
+        if (over > 0f) TipCap.marks(c, x, y, x + w, y + winH, px, over, 255)
+        c.restore()
         viewBox = box
         if (acts.isNotEmpty()) whisperCell = UiKit.tooltipActions(c, box, acts).firstOrNull()
     }
@@ -1750,6 +1820,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
             return true
         }
         if (e.actionMasked == MotionEvent.ACTION_DOWN && board == Board.NONE && micHit?.contains(e.x, e.y) == true) { startVoice(); return true }
+        if (viewScroll.touch(e)) { invalidate(); return true }         // feat/tooltip-scroll: a finger drags a capped link view
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             menuBox?.let { box ->
                 val i = menuRows.indexOfFirst { it.contains(e.x, e.y) }

@@ -586,6 +586,7 @@ object UiKit {
             return
         }
         val e = minOf(edge, r.width() / 2f, r.height() / 2f)
+        if (!(e > 0f)) return // an empty or inverted box: the tile loops below would never advance
         c.save()
         c.clipRect(r.left, r.top + e, r.right, r.bottom - e)
         var y = r.top + e
@@ -2824,7 +2825,11 @@ object UiKit {
                     val pin: Boolean = false,
                     /** ps8 (the user's pick, 2026-12-01: "Home keeps showing the live step with a 'looking back' mark"): a dim word at
                      *  the title row's end (as "Untracked"), null none */
-                    val tag: String? = null)
+                    val tag: String? = null,
+                    /** a tracked recipe's card ([TrackedRecipes]): its profession's icon (fileDataID, 0 none) in the disc's place */
+                    val icon: Int = 0,
+                    /** a tracked recipe's card: the recipe's own disc look (the icon, else a plain well) */
+                    val recipe: Boolean = false)
 
     /** the card's measures at scale 1 (the Map room's list: 400 px wide); Home draws it at [CARD_HOME_SCALE] */
     const val CARD_PAD = 12f
@@ -2910,6 +2915,11 @@ object UiKit {
             c.drawRoundRect(RectF(box.left + 5f * s, box.top + 10f * s, box.left + 10f * s, box.bottom - 10f * s), 2.5f * s, 2.5f * s, pFlat)
         }
         if (q.pin) CustomPinArt.draw(c, box.left + pad + 26f * s, titleMid + CARD_DISC * s * 0.46f, CARD_DISC * s * 0.98f)
+        else if (q.recipe) {
+            // a tracked recipe: its profession's icon in the game's slot well, the disc's size
+            val d = CARD_DISC * s * 0.86f
+            slot(c, Icons.getOrUnknown(q.icon.takeIf { it > 0 }), box.left + pad + 26f * s - d / 2f, titleMid - d / 2f, d)
+        }
         else if (q.untracked && !q.turnIn) questDiscMuted(c, box.left + pad + 26f * s, titleMid, CARD_DISC * s, marker = false)
         else questDisc(c, box.left + pad + 26f * s, titleMid, CARD_DISC * s, if (q.turnIn) Quest.TURN_IN else Quest.PROGRESS, q.focused,
             if (q.turnIn) null else q.number)
@@ -5580,6 +5590,7 @@ object UiKit {
     private fun pauseIcon(key: String) = "ricon_" + when (key) {
         "lfd" -> "groupfinder"; "store" -> "shop"; "map" -> "quests"; "menu" -> "gamemenu"; "time" -> "clock"
         PolestarSkip.KEY_SKIP, PolestarSkip.KEY_PREV -> "quests"          // pk1: Polestar's Skip / Previous step (no kit icon of their own)
+        GameWindows.DJ -> "quests"                                        // feat/dj-pad: the Dungeon Journal (no kit icon of its own)
         else -> key
     }
 

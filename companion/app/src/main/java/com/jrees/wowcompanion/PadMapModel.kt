@@ -32,7 +32,9 @@ object PadMapModel {
      *  it"): a MACRO's what-it-casts-now - the spell's id (its state and cast time by id, as a fight spell's) / the item's id (its
      *  cooldown from the `itemcd` document); never [id], so nothing takes a macro for a spell. [icon] is then the macro's live picture */
     data class Ref(val id: Int?, val name: String, val icon: Int, val item: Boolean = false, val kind: String? = null,
-                   val layer: String? = null, val key: String? = null, val ms: Int? = null, val mt: Int? = null) {
+                   val layer: String? = null, val key: String? = null, val ms: Int? = null, val mt: Int? = null,
+                   /** feat/button-modes (PadMap m226): a hold entry's own settings (fm / dt / hn / dw), null = none (as before) */
+                   val mode: ButtonModes.Mode? = null) {
         val manners: Boolean get() = kind == "manners"
         /** the spell id the button's state goes by: the spell's own, else a macro's spell now (m165) */
         val stateId: Int? get() = id ?: ms
@@ -226,7 +228,7 @@ object PadMapModel {
     private fun count(o: JSONObject?): MacroCount? = o?.let { MacroCount(it.optInt("n", 0), intOrNull(it, "max")) }
     private fun ref(o: JSONObject?): Ref? = o?.let { r ->
         textOrNull(r, "n")?.let { Ref(intOrNull(r, "id"), it, r.optInt("i", 0), r.optBoolean("item", false), layer = textOrNull(r, "t"), key = textOrNull(r, "key"),
-            ms = intOrNull(r, "ms")?.takeIf { v -> v > 0 }, mt = intOrNull(r, "mt")?.takeIf { v -> v > 0 }) }
+            ms = intOrNull(r, "ms")?.takeIf { v -> v > 0 }, mt = intOrNull(r, "mt")?.takeIf { v -> v > 0 }, mode = ButtonModes.parse(r)) }
     }
 
     /** The `padmap` message; null when it is not one. */
@@ -670,6 +672,9 @@ object PadMapModel {
         val rslots: List<Int> = emptyList(),
         val rplate: Int = 1,
         val rrow: Int = 1,
+        /** feat/button-modes (PadTabCtl p68): the chip under the controller's cursor while the focus is "modes" (1 the main action, 2 the
+         *  second action, 3 the time), 0 none */
+        val mrow: Int = 0,
         val rbox: String? = null,
         val revn: Int = 0,
         val rev: String? = null,
@@ -703,9 +708,13 @@ object PadMapModel {
         val xo: Set<String>? = null,
         /** the add-on's PadTabCtl version (the doc's `v`, "p67" -> 67); null = not said */
         val cv: Int? = null,
+        /** p70: General's FOLDED sections (the doc's `gf`, "prof,mount"; ChooserTabs.GCATS keys); empty = all open */
+        val gf: Set<String> = emptySet(),
     ) {
         /** PadTabCtl p67: the chooser has its own Mounts tab (ChooserTabs.mountsTab) */
         val mountsTab: Boolean get() = ChooserTabs.mountsTab(cv)
+        /** PadTabCtl p70: General holds Professions and Mounts as folding sections (ChooserTabs.merged) */
+        val merged: Boolean get() = ChooserTabs.merged(cv)
         /** p55: the In combat > Tap to cast page (the bar's in-combat layer) */
         val cbFight: Boolean get() = view == "cbfight"
         /** p56: the cursor is on a situation's bar (Out of combat's, In combat's, Party mode's) */
@@ -751,6 +760,7 @@ object PadMapModel {
             rslots = c.optJSONArray("rslots")?.let { a -> List(a.length()) { i -> a.optInt(i, 0) }.filter { it in 1..6 } } ?: emptyList(),
             rplate = c.optInt("rplate", 1).coerceIn(1, 7),
             rrow = c.optInt("rrow", 1).coerceIn(1, 4),
+            mrow = c.optInt("mrow", 0).coerceIn(0, 3),
             rbox = textOrNull(c, "rbox"),
             revn = c.optInt("revn", 0),
             rev = textOrNull(c, "rev"),
@@ -764,6 +774,7 @@ object PadMapModel {
             xo = if (c.has("xo")) c.optString("xo", "").split(",").filter { it.isNotEmpty() }.toSet()
                  else if ((msg.optString("v").removePrefix("p").takeWhile { it.isDigit() }.toIntOrNull() ?: 0) >= 57) emptySet() else null,
             cv = msg.optString("v").removePrefix("p").takeWhile { it.isDigit() }.toIntOrNull(),
+            gf = c.optString("gf", "").split(",").filter { it.isNotEmpty() }.toSet(),
         )
     }
 
@@ -948,6 +959,18 @@ object PadMapModel {
     const val P4_SINGLE_OFF = 0
     const val P4_SINGLE_ON = 1
     fun page4(code: Int): List<Pair<String, Int>> = listOf(ROW_PADTAB to 39, ROW_PADTAB to 38, ROW_PADTAB to 0, ROW_PADTAB to code)
+    /** THE LEGACY ROOM (Book b104, feat/legacy-room; the user, 2026-12-08: "We need to develope the collection and legacy talent pages"):
+     *  page-4 code 6, the NEXT padtab column is the Legacy room's op (LegacyModel.opCells). Codes 7-10 are the Collections room's (the user's pick
+     *  2026-12-08: "Legacy gives back 4"; COLLECTIONS_LEGACY_PLAN.md section 6: for the Collections room). A swallowed page pick leaves
+     *  39, 38, 6 for the SECOND page: the Controller room's chooser tab (nothing outside that room) */
+    const val P4_LEGACY = 6
+    const val P4_LEGACY_LAST = 6
+    /** THE COLLECTIONS ROOM'S DOOR (Book b104, feat/collections-room; the user's ruling on the codes: "Legacy gives back 4"): page-4 code
+     *  7 = the room shows (its add-on takes the controller), 8 = it was left; 9-10 kept for that room. No game action. A swallowed page
+     *  pick leaves 39, 38, 7 / 8 for the SECOND page: the Controller room's chooser tabs (nothing outside that room) */
+    const val P4_COLL_OPEN = 7
+    const val P4_COLL_CLOSE = 8
+    const val P4_COLL_LAST = 10
     /** Book b96 (feat/wheel-game-windows): the Controller room's chooser tab 6 by touch (ChooserTabs.touchCells: Mounts' tab moved the
      *  sixth past the second page's codes 6-10) */
     const val P4_CHOOSER_TAB6 = 34
@@ -1030,15 +1053,43 @@ object PadMapModel {
         val b = fsgPresetCells(P4_FSG_CITY, cityTarget, cityFloor) ?: return null
         return a + b
     }
+    /** BUTTON MODES (feat/button-modes: Book b101, PadMap m226; the user, 2026-12-06: "Each of these settings should be on the button
+     *  menu on the right in the controller menu for each button"): page-4 code 37, then the NEXT padtab column is the value
+     *  ([ButtonModes]: 1 / 2 main on the release / press, 3 / 4 second action Hold / Double tap, 5-9 the hold's looks 2-6, 10-19 the
+     *  double tap's window) for the place the Controller room shows; set out of combat, per character (the hold store). A swallowed
+     *  page pick leaves 39, 38, 37 for the SECOND page: the Spellbook room's tab touch (nothing outside that room) */
+    const val P4_HOLD_MODE = 37
+    fun holdModeCells(v: Int): List<Pair<String, Int>> = page4(P4_HOLD_MODE) + (ROW_PADTAB to v)
+    /** feat/button-modes THE LT / RT PROBE (test builds only; the user's pick 2026-12-07: "Probe it on the Thor first"): Book's
+     *  fourth-page code 38 starts PadMap's read-only probe (LtRtProbe: sent by a test build only) */
+    const val P4_LTRT_PROBE = 38
+    /** p69 A FINGER'S BIND (Book b102; the user, 2026-12-07: "selecting bind, the D pad seems to not move over to the side of the window
+     *  to move around the binds selection"): page-4 code 2 opens the add-on's own chooser on the button (or bar slot) the room's cursor
+     *  is on, as A does there - so the D-pad walks it, A picks and B backs out (no game action; the room held only) */
+    const val P4_CHOOSE = 2
+    fun chooseCells(): List<Pair<String, Int>> = page4(P4_CHOOSE)
+    /** p70 GENERAL'S SECTIONS BY TOUCH (Book b103; the user, 2026-12-07: "combine the general, professions and mounts into one tab similar
+     *  to the other menu"): page-4 codes 3-5 = a finger on the chooser's General section k (1 General, 2 Professions, 3 Mounts:
+     *  ChooserTabs.GCATS) folds / opens it in the add-on's chooser too (no game action; the room held only) */
+    const val P4_GEN_FOLD0 = 3
+    const val P4_GEN_FOLD_LAST = 5
+    fun genFoldCells(k: Int): List<Pair<String, Int>> = page4(P4_GEN_FOLD0 + k.coerceIn(1, 3) - 1)
     /** every page-4 code in use: SingleTopTest keeps them apart */
     val PAGE4_CODES: kotlin.collections.Map<String, IntRange> = mapOf("single screen mode" to P4_SINGLE_OFF..P4_SINGLE_ON,
         "hold bump" to P4_BUMP_0..P4_BUMP_LAST, "radial icon" to P4_RICON_0..P4_RICON_LAST,
         "single wings" to P4_WINGS_0..P4_WINGS_LAST, "wings fade" to P4_WINGS_FADE..P4_WINGS_FADE,
         "smart graphics" to P4_FSG_MODE..P4_FSG_MEASURE, "app wings" to P4_APP_WINGS..P4_APP_WINGS,
         "chooser tab 6" to P4_CHOOSER_TAB6..P4_CHOOSER_TAB6, "cooldown numbers" to P4_CD_NUMBERS_OFF..P4_CD_NUMBERS_ON,
-        // Linux Streaming Edition (THE 1.0.47 MERGE: moved from 15-21, which upstream took, to 4-10)
-        "controller room open" to P4_CROOM..P4_CROOM, "toolbar switch" to P4_DPAD_OFF..P4_DPAD_ON,
-        "combat controls switch" to P4_CC_OFF..P4_CC_ON, "start attack switch" to P4_SA_OFF..P4_SA_ON)
+        "hold modes" to P4_HOLD_MODE..P4_HOLD_MODE, "ltrt probe" to P4_LTRT_PROBE..P4_LTRT_PROBE,
+        "choose" to P4_CHOOSE..P4_CHOOSE, "general's sections" to P4_GEN_FOLD0..P4_GEN_FOLD_LAST,
+        "legacy" to P4_LEGACY..P4_LEGACY_LAST, "collections" to P4_COLL_OPEN..P4_COLL_LAST,
+        "tooltip stick hold" to P4_TIP_HOLD..P4_TIP_HOLD)
+    /** THE TOOLTIP'S STICK HOLD (feat/tooltip-scroll: Book b107, Interact i190; the user's pick 2026-12-08: "contextual, hold the camera if
+     *  the tooltip calls for it"): page-4 code 39 (free again since b106), then the NEXT padtab column 1 = a room's cut tooltip scrolls by
+     *  the right stick, keep it from the camera / 0 = let go ([TipHold]; a lease the app renews every TipHold.RENEW_MS, the add-on lets
+     *  go 10 s after the last 1). No binding, no CVar. A swallowed page pick leaves 39, 38, 39 for the SECOND page: nothing there */
+    const val P4_TIP_HOLD = 39
+    fun tipHoldCells(on: Boolean): List<Pair<String, Int>> = page4(P4_TIP_HOLD) + (ROW_PADTAB to if (on) 1 else 0)
     fun singleCells(on: Boolean): List<Pair<String, Int>> = page4(if (on) P4_SINGLE_ON else P4_SINGLE_OFF)
     /** PadMap m210's `wp` ("20,20,20,20,20,20"): the six values, or null (none, or not six numbers 0-39) */
     fun wingsPlace(s: String?): List<Int>? {
@@ -1046,27 +1097,26 @@ object PadMapModel {
         if (parts.size != 6 || parts.any { it == null || it !in 0..39 }) return null
         return parts.map { it!! }
     }
-    /** Linux Streaming Edition (2026-11-23; THE FOURTH PAGE since the 1.0.43 merge; codes 4-10 since THE 1.0.47 MERGE, Book b101:
-     *  upstream took page-4 15-36): the Controller room's open by keys (padtab is a key row); the spells row's "croom" cell is a secure
-     *  row's and went as a click, which missed now and then ("Open the Controller room first") */
-    const val P4_CROOM = 4
-    fun croomCells(): List<Pair<String, Int>> = page4(P4_CROOM)
-    /** Linux Streaming Edition (2026-11-27, the user: "turning on and off DS toolbar is not working properly"): the Controller room's
-     *  switches by keys (Book's P2.P4[5-10], explicit off / on, so a re-send never flips back): the DS WoW toolbar 5 / 6, Combat controls
-     *  7 / 8, Start attack on cast 9 / 10. A swallowed fourth-page pick leaves 4-10 for the second page: 4 / 5 nothing, 6-10 the chooser's
-     *  tabs (the Controller room's own, harmless) */
-    const val P4_DPAD_OFF = 5
-    const val P4_DPAD_ON = 6
-    const val P4_CC_OFF = 7
-    const val P4_CC_ON = 8
-    const val P4_SA_OFF = 9
-    const val P4_SA_ON = 10
-    fun dpadCells(on: Boolean): List<Pair<String, Int>> = page4(if (on) P4_DPAD_ON else P4_DPAD_OFF)
+    /** Linux Streaming Edition: THE FORK'S SWITCHES' OWN KEY-ONLY ROW (THE 1.0.49 MERGE, Book b108 / TapPad pad47; page-4 codes 15-21,
+     *  then 4-10, until upstream 1.0.49 took 3-8): the row "dsfsw", reached only by keys. Column 0 = the Controller room's open by keys
+     *  (the spells row's "croom" cell is a secure row's and went as a click, which missed now and then), 1 / 2 the DS WoW toolbar off /
+     *  on, 3 / 4 Combat controls off / on, 5 / 6 Start attack on cast off / on (the user, 2026-11-27: "turning on and off DS toolbar is
+     *  not working properly"; explicit off / on, so a re-send never flips back) */
+    const val ROW_DSFSW = "dsfsw"
+    const val SW_CROOM = 0
+    const val SW_DPAD_OFF = 1
+    const val SW_DPAD_ON = 2
+    const val SW_CC_OFF = 3
+    const val SW_CC_ON = 4
+    const val SW_SA_OFF = 5
+    const val SW_SA_ON = 6
+    fun croomCells(): List<Pair<String, Int>> = listOf(ROW_DSFSW to SW_CROOM)
+    fun dpadCells(on: Boolean): List<Pair<String, Int>> = listOf(ROW_DSFSW to if (on) SW_DPAD_ON else SW_DPAD_OFF)
     /** a Controller room switch by its key ("dpad", "cc", "sa") to [on]; null for any other */
     fun switchCells(key: String, on: Boolean): List<Pair<String, Int>>? = when (key) {
         "dpad" -> dpadCells(on)
-        "cc" -> page4(if (on) P4_CC_ON else P4_CC_OFF)
-        "sa" -> page4(if (on) P4_SA_ON else P4_SA_OFF)
+        "cc" -> listOf(ROW_DSFSW to if (on) SW_CC_ON else SW_CC_OFF)
+        "sa" -> listOf(ROW_DSFSW to if (on) SW_SA_ON else SW_SA_OFF)
         else -> null
     }
     fun mirrorCells(on: Boolean): List<Pair<String, Int>> = page3(if (on) P3_MIRROR_ON else P3_MIRROR_OFF)
