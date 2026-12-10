@@ -7955,10 +7955,21 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
     /** THE 1532 AUDIT: another page-3 batch than [mine]'s ("mirror", "top", "cast", "swing", "pv", "hold") went less than CAST_AFTER_TOP_MS
      *  ago - they all start with the same prefix cells, and TapPad's 0.25 s repeat guard would swallow this batch's first 39. Every page-3
      *  sender reads this one guard (1531: the mirror / top / cast / swing checks never waited for the hold time's batch) */
+    /** the spellbook-at-/reload fix (2026-12-10): page-3 batches wait for the keys' handshake (TapBridge.keysPendingAsk), at most
+     *  HANDSHAKE_WAIT_MS from the first wait (then clicks, as before); a handshake in clears the wait */
+    private var handshakeWaitSince: Long? = null
+    private val HANDSHAKE_WAIT_MS = 15_000L
+    private fun handshakeWait(now: Long): Boolean {
+        if (!TapBridge.keysPendingAsk(this, talentsPad ?: spellsPad)) { handshakeWaitSince = null; return false }
+        val since = handshakeWaitSince ?: now.also { handshakeWaitSince = it }
+        return now - since < HANDSHAKE_WAIT_MS
+    }
+
     private fun page3Busy(now: Long, mine: String): Boolean =
         // the spellbook-at-login fix (2026-12-09): no settings click before the stream's tap calibration (TapCal.waiting); a click aimed
         // with the old fit lands a row off (the spells row below padtab: one of its cells opens the game's Spellbook)
         (DeskClicks.route() == DeskClicks.Route.STREAM_TOUCH && TapCal.waiting(questsPad, true, System.currentTimeMillis())) ||
+        handshakeWait(now) ||
         listOf("mirror" to mirrorSentAt, "top" to topSentAt, "cast" to castSentAt, "swing" to swingSentAt, "pv" to pvSentAt, "hold" to holdSentAt,
             "ss" to ssSentAt, "bump" to bumpSentAt, "ricon" to riconSentAt, "wp" to wpSentAt, "mu" to muSentAt, "fsg" to fsgSentAt, "cn" to cnSentAt,
             "aw" to awSentAt, "th" to thSentAt)

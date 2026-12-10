@@ -940,6 +940,25 @@ local function legacyMain()
         return { q = got, r = num }
     end
 
+    -- Linux Streaming Edition 2026-12-10 (the user: "If i press for example Novice Spellunker in legacy, it dosnt expand, so i cant see
+    -- what is required"): an open challenge's requirements, as the game's own expanded row lists them (GetAchievementCriteriaInfo's
+    -- name + completed), for a challenge with two or more; at most 12, names clipped. The room shows them under a tapped challenge.
+    local function criteriaOf(achID)
+        local okN, num = CALL(function() return GetAchievementNumCriteria(achID) end)
+        num = okN and WC.isPlain(num) and type(num) == "number" and num or 0
+        if num < 2 then return nil end
+        local out = {}
+        for i = 1, math.min(num, 12) do
+            local ok, name, _, done = CALL(function() return GetAchievementCriteriaInfo(achID, i) end)
+            if ok and WC.isPlain(name) and type(name) == "string" and name ~= "" then
+                out[#out + 1] = { n = clip(name, 60), ok = (WC.isPlain(done) and done == true) or nil }
+            end
+        end
+        if #out == 0 then return nil end
+        if num > 12 then out[#out + 1] = { n = "+" .. (num - 12) .. " more", more = true } end
+        return out
+    end
+
     local function readAch(cat)
         local out = {}
         if not cat then return out end
@@ -952,7 +971,7 @@ local function legacyMain()
                             d = WC.isPlain(desc) and type(desc) == "string" and clip(desc, 300) or nil,
                             i = WC.isPlain(icon) and type(icon) == "number" and icon or nil,
                             done = (WC.isPlain(mine) and mine == true) or nil }
-                if not a.done then a.pr = progressOf(id) end
+                if not a.done then a.pr = progressOf(id); a.cr = criteriaOf(id) end
                 out[#out + 1] = a
             end
         end

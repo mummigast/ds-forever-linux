@@ -75,6 +75,18 @@ object TapBridge {
         KEYS_ON && InputSink.sink != null && !GameInput.typing && cells.all { (op, col) -> TapKeys.cellKeys(pad, op, col, keySession) != null }
     @Volatile private var askedAt = 0L
 
+    /** Linux Streaming Edition 2026-12-10 (the user: "spellbook opened after /reload again"; the Thor's log 14:26:17: cdNumbersCheck's
+     *  padtab 39,38,0,36 went "keys off: no handshake" as stream clicks 0.1 s before the handshake came back, and landed on the spells
+     *  row): whether [pad] publishes keys but this session's handshake is not in yet. Asks for one at once, as the batch itself would
+     *  have (askHandshake's own 2 s gap; by keys when the token is live), unlike [keysPending]'s press-only ask */
+    fun keysPendingAsk(ctx: Context, pad: JSONObject?): Boolean {
+        if (!KEYS_ON || InputSink.sink == null || GameInput.typing) return false
+        val s = TapKeys.session(pad) ?: return false
+        if (s == keySession) return false
+        askHandshake(ctx, pad)
+        return true
+    }
+
     /** CompanionHost routes every "padkeytest" document here. Only a CURRENT handshake answer counts (a replayed one proves nothing) */
     fun onKeyTest(msg: JSONObject, current: Boolean) {
         if (!current || !msg.optBoolean("on", false)) return

@@ -61,7 +61,10 @@ object LegacyModel {
     )
 
     data class Cat(val id: Int, val name: String, val depth: Int, val count: Int, val done: Int, val kids: Int?, val open: Boolean)
-    data class Challenge(val id: Int, val name: String, val text: String?, val icon: Int, val done: Boolean, val have: Int?, val need: Int?)
+    data class Challenge(val id: Int, val name: String, val text: String?, val icon: Int, val done: Boolean, val have: Int?, val need: Int?,
+                         val crit: List<Crit> = emptyList())
+    /** a challenge's requirement (Talents.lua criteriaOf, 2026-12-10): its name, met, or the "+N more" line */
+    data class Crit(val name: String, val ok: Boolean, val more: Boolean = false)
     data class Reward(val level: Int, val name: String?, val icon: Int, val text: String?, val toast: String?)
 
     data class Room(
@@ -151,7 +154,8 @@ object LegacyModel {
                 val id = o.optInt("id", 0)
                 val pr = o.optJSONObject("pr")
                 if (id <= 0) null else Challenge(id, o.optString("n", ""), textOrNull(o, "d"), o.optInt("i", 0), o.optBoolean("done", false),
-                    pr?.let { intOrNull(it, "q") }, pr?.let { intOrNull(it, "r") })
+                    pr?.let { intOrNull(it, "q") }, pr?.let { intOrNull(it, "r") },
+                    objects(o.optJSONArray("cr")).mapNotNull { c -> textOrNull(c, "n")?.let { Crit(it, c.optBoolean("ok", false), c.optBoolean("more", false)) } })
             },
             rewards = objects(l.optJSONArray("rw")).map { o ->
                 Reward(o.optInt("lv", 0), textOrNull(o, "n"), o.optInt("i", 0), textOrNull(o, "d"), textOrNull(o, "td"))

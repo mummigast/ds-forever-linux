@@ -128,7 +128,18 @@ class LegacyView(
     private fun catRect(i: Int) = RectF(14f, catTop + 8f + i * catH - catScroll, catSplit - 10f, catTop + 8f + i * catH + 60f - catScroll)
     private fun listBox() = RectF(catSplit, catTop, width - 10f, height - 70f)
     private val itemH = 160f
-    private fun itemRect(i: Int) = RectF(catSplit + 16f, catTop + 18f + i * itemH - listScroll, width - 26f, catTop + 18f + i * itemH + 150f - listScroll)
+    // 2026-12-10 (the user: a tapped challenge "dosnt expand, so i cant see what is required"): the chosen challenge grows by its
+    // requirement lines (two columns), the rows under it move down
+    private val critH = 32f
+    private fun chosenItem(): Int? = itemPick ?: if (ctl?.focus == "list") ctl?.item else null
+    private fun extraH(i: Int): Float {
+        if (chosenItem() != i + 1) return 0f
+        val n = room?.challenges?.getOrNull(i)?.crit?.size ?: 0
+        return if (n == 0) 0f else ((n + 1) / 2) * critH + 16f
+    }
+    private fun itemTop(i: Int): Float { var t = i * itemH; val ch = chosenItem(); if (ch != null && ch - 1 < i) t += extraH(ch - 1); return t }
+    private fun listH(): Float = (room?.challenges?.size ?: 0) * itemH + (chosenItem()?.let { extraH(it - 1) } ?: 0f)
+    private fun itemRect(i: Int) = RectF(catSplit + 16f, catTop + 18f + itemTop(i) - listScroll, width - 26f, catTop + 18f + itemTop(i) + 150f + extraH(i) - listScroll)
     // rewards
     private fun bar() = RectF(40f, 330f, width - 40f, 366f)
     private fun cardRect(i: Int): RectF {
@@ -145,17 +156,18 @@ class LegacyView(
             if (top + catH > catScroll + view) catScroll = top + catH - view
         }
         if (c.focus == "list") {
-            val top = (c.item - 1) * itemH
+            val top = itemTop(c.item - 1)
+            val h = itemH + extraH(c.item - 1)
             val view = listBox().height() - 30f
+            if (top + h > listScroll + view) listScroll = top + h - view
             if (top < listScroll) listScroll = top
-            if (top + itemH > listScroll + view) listScroll = top + itemH - view
         }
         clampScrolls()
     }
     private fun clampScrolls() {
         val r = room
         catScroll = catScroll.coerceIn(0f, ((r?.cats?.size ?: 0) * catH - (catBox().height() - 20f)).coerceAtLeast(0f))
-        listScroll = listScroll.coerceIn(0f, ((r?.challenges?.size ?: 0) * itemH - (listBox().height() - 30f)).coerceAtLeast(0f))
+        listScroll = listScroll.coerceIn(0f, (listH() - (listBox().height() - 30f)).coerceAtLeast(0f))
     }
 
     // ------------------------------------------------------------------------------------------ what may be done now
@@ -392,6 +404,15 @@ class LegacyView(
             c.drawText("1", rr.right - 60f, cy(pn, rr.top + 60f), pn)
             line(c, "point", rr.right - 60f, rr.top + 98f, 18f, Theme.dim, center = true)
             if (ch.done) UiKit.check(c, rr.right - 60f, rr.top + 128f, 30f, true)
+            if (chosen == i + 1 && ch.crit.isNotEmpty()) {
+                val colW = (rr.width() - 160f) / 2f
+                for ((k, cr) in ch.crit.withIndex()) {
+                    val x = rr.left + 132f + (k % 2) * colW
+                    val y = rr.top + 166f + (k / 2) * critH
+                    if (!cr.more) UiKit.check(c, x + 12f, y, 22f, cr.ok)
+                    line(c, cr.name, x + 34f, y, 22f, if (cr.ok) Color.WHITE else Theme.dim, colW - 44f)
+                }
+            }
             if (focus == "list" && ctl?.item == i + 1) UiKit.focus(c, rr)
         }
         c.restore()
@@ -588,7 +609,10 @@ class LegacyView(
                     return false
                 }
                 if (listBox().contains(x, y)) {
-                    for (i in r.challenges.indices) if (itemRect(i).contains(x, y)) { itemPick = i + 1; invalidate(); return false }
+                    for (i in r.challenges.indices) if (itemRect(i).contains(x, y)) {
+                        itemPick = if (itemPick == i + 1) null else i + 1      // a second tap folds it again
+                        clampScrolls(); invalidate(); return false
+                    }
                 }
                 return false
             }
