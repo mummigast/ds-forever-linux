@@ -1,6 +1,6 @@
 # Changes in DS Forever Linux Streaming Edition
 
-Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.39 (upstream add-on set 424; this edition's set 458). What differs from DS Forever in general: [FORK.md](FORK.md).
+Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.49 (this edition's add-on set 520). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
 ## 2026-12-10: linux-v1.0.49.1, DS Forever 1.0.49, add-on set 520
@@ -333,17 +333,19 @@ the Controller room and the tap-to-cast bar.
   calibration taps at login. The aim is as few automated inputs as possible.
 - *In fights: Top screen* (new in 1.0.38): the buttons that move to the top screen can get the wrong layout.
 - The tap-to-cast bar by keys is tested out of combat; in a fight it is built to work the same way (as bag items do), not yet played.
-- In the first seconds of a session, before the app's keyboard link with the add-ons is up, a few setting taps still go as clicks.
+- In the first seconds of a session, before the app's keyboard link with the add-ons is up, a few setting taps still go as clicks
+  (the Controller room's settings wait for the link since 1.0.49.1).
 - Chat (1.0.44.2): characters that need AltGr on the PC's layout (`@ { } [ ] $ € ~`) are not typed yet (Send names them); a whisper
   to a name with letters like Ë can't be started from the app's chat. The auction house search still types letters, digits and
   spaces only.
-- AH purchases and soulbound equips are confirmed with the controller's own A (the app's press on them got the game's "blocked" pop-up);
-  the root cause in the app's key path is not found yet.
+- An item's buyout / bid / cancel and soulbound equips are confirmed with the controller's own A (the app's press on those pop-ups
+  got the game's "blocked" pop-up); the root cause in the app's key path is not found yet. A commodity's Buy Now is tapped on the
+  Thor (1.0.49.1: the controller never reaches that dialog).
 - A listing you post shows under "Your auctions" on the bottom screen the next time you open the auction house.
 - The quest turn-in "?" can be missing on Home's small map while the big map shows it (seen once, not looked into yet).
 - Rarely "nothing received from the game" for a moment; it recovers by itself.
 - The tooltip for an enemy under the dot cannot be forced on (WoW Forever owns those settings).
-- No dungeon map inside the Stockades (seen 2026-11-24, being looked at; upstream 1.0.39's indoor-map work may cover it).
+- No dungeon map inside the Stockades (seen 2026-11-24); upstream 1.0.49's dungeon maps may cover it, not checked there yet.
 - In a battleground, X on flags / corpses in a fight and the pause wheel's Leave Battle are built and tested off-device, not played yet.
 
 ## 2026-11-21: linux-v1.0.37.4, add-on set 417 (the beta.1 line, tested)

@@ -60,8 +60,9 @@ More detail, commands and troubleshooting: [the helper's guide](linux-helper/REA
 - *In fights: Top screen* can put the moved buttons in the wrong layout.
 - Characters that need AltGr on the PC's keyboard (`@ { } [ ] $ € ~`) can't be typed in chat yet; the app names them. A whisper to
   a name with letters like Ë can't be started from the app's chat yet.
-- AH purchases and soulbound equips are confirmed with the controller's A (a tap on the Thor shows the hint).
-- No position on the map inside dungeons: the game hides it from add-ons (a dungeon map with boss markers is planned).
+- An item's buyout / bid and soulbound equips are confirmed with the controller's A (a tap on the Thor shows the hint); a
+  commodity's Buy Now is tapped on the Thor.
+- No position on the map inside dungeons: the game hides it from add-ons (the Map room shows the dungeon's map and bosses).
 - The full list: [CHANGES.md](CHANGES.md#known-issues-main--the-stable-branch-bigger-changes-are-tested-on-the-beta-branch-first).
 
 ## FAQ
