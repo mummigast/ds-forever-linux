@@ -66,7 +66,33 @@ class WorldMapRoomView(context: Context) : View(context) {
     }.also { it.onReady = { if (isShown) invalidate() }; it.onFocus = { m -> IndoorSchedulerStep.atlasFocus = m } }
     val dungeons = DungeonAtlasPane(dungeonPlans,
         legend = { c, ps, cx, cy -> drawLegend(c, ps.map { Prompt(it.first, it.second) }, cx, cy) }, glyph = { glyph(it) })
-        .also { it.headBack = { c, w -> headBack(c, w) }; it.mapArt.onReady = { if (isShown) invalidate() } }
+        .also { it.headBack = { c, w -> headBack(c, w) }; it.mapArt.onReady = { if (isShown) invalidate() }; it.assets = context.assets
+            // the boss spots on Santiago Reyes's maps: the defaults, and a player's own placed before the edit mode went (read only;
+            // feat/dungeon-journal, the user's pick: placing pins by hand is removed)
+            it.pins = SreyesPins.Store(SreyesPins.PrefsKv(context.getSharedPreferences(SreyesPins.PREFS, Context.MODE_PRIVATE))) }
+    /**
+     * feat/dungeon-journal (the user's pick "One Dungeon Journal"): the Dungeons button opens THE Dungeon Journal - this very view is
+     * the Quests room's "Dungeon Journal" tab too (the host hands it over: QuestsView.useJournal). While this room shows it, its
+     * actions are this room's: a quest's log entry and Track (this room's track route), Show on map (the pin, the dungeons closed, the
+     * world map on its zone), the journal's item tooltips asked for ([onJournalTips])
+     */
+    private val journalHost = object : DungeonAtlasPane.Host {
+        override fun logQuest(id: Int): JSONObject? = logEntry(id)
+        override fun tracked(id: Int): Boolean = logEntry(id)?.let { trackedQ(it) } ?: false
+        override fun track(id: Int, on: Boolean) { if (tracked(id) != on) toggleTrack(id); invalidate() }
+        override fun showOnMap(spot: DjTab.Spot) {
+            val cont = spot.cont ?: return
+            if (spot.wx.isNaN() || spot.wy.isNaN()) return
+            CustomPin.set(CustomPin.Pin(cont, spot.wx, spot.wy, spot.map, spot.x, spot.y, spot.words ?: "", System.currentTimeMillis()))
+            dungeons.close(); syncB()
+            jumpTo(spot.map)
+            invalidate()
+        }
+        override fun tips(k: Int) { onJournalTips?.invoke(k) }
+    }
+    /** dungeon k's item tooltips wanted (the host's two pause-row taps, as the Quests room's) */
+    var onJournalTips: ((Int) -> Unit)? = null
+    init { DjPortraits.onReady += { if (isShown) invalidate() } }
     private val dungeonsR = RectF()
     private val bmps = object : LruCache<String, Bitmap>(72 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -1639,9 +1665,11 @@ class WorldMapRoomView(context: Context) : View(context) {
     private val sticks = MapStickDriver(this, CURSOR_PX_S, object : MapStickDriver.Host {
         // #584: only while the room holds the controller (MapHoldClaim): else the stick is the game's and the cursor stays
         override fun sticksLive() = isShown && !modal() && claimLive()
+        override fun zoomLive() = !dungeons.on
         override fun cursorLive() = region == MapRoomKeys.Region.MAP
         override fun overMarker() = hoverQuest != null
         override fun moveCursor(dx: Float, dy: Float) {
+            if (dungeons.on) return
             if (artR.width() > 0f) {
                 ccx = (ccx + dx / (artR.width() * zoom)).coerceIn(0f, 1f)        // in the canvas's frame: across every layer
                 ccy = (ccy + dy / (artR.height() * zoom)).coerceIn(0f, 1f)
@@ -1872,7 +1900,10 @@ class WorldMapRoomView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         layout()
-        if (dungeons.on) { dungeons.draw(c, width.toFloat(), height.toFloat(), TOP, BOTTOM); return }
+        if (dungeons.on) {
+            dungeons.host = journalHost; dungeons.framed = true; dungeons.quiet = false
+            dungeons.draw(c, width.toFloat(), height.toFloat(), TOP, BOTTOM); return
+        }
         c.drawColor(if (Theme.classic) Color.rgb(16, 12, 9) else Theme.field)   // a theme's field (2026-11-12)
         if (!artReady || model.maps.isEmpty()) {
             val p = UiKit.bodyPaint(30f, Theme.text).apply { textAlign = Paint.Align.CENTER }
@@ -3180,7 +3211,7 @@ class WorldMapRoomView(context: Context) : View(context) {
     /** one press; true = B with nothing left to close or step back from (the room leaves) */
     private fun key(k: String): Boolean {
         // feat/dungeon-atlas: the Dungeons mode takes every press while it shows; B on its list is the map again (not Home)
-        if (dungeons.on) { if (dungeons.key(k)) syncB(); return false }
+        if (dungeons.on) { dungeons.host = journalHost; if (dungeons.key(k)) syncB(); return false }
         // pm1: the Polestar menu, then the skip choice, take every press while they show
         if (psOpen) { psKey(k); return false }
         if (skipOpen) { stepChoice.key(k); return false }
@@ -3283,7 +3314,11 @@ class WorldMapRoomView(context: Context) : View(context) {
     /** D-pad down / the Dungeons button: the mode, on the player's dungeon when inside one, else its list */
     private fun openDungeons() {
         val h = DungeonAtlas.here(dungeons.atlas, dungeons.run)
-        if (h != null) dungeons.openOn(h, auto = false) else { dungeons.nav.view = DungeonAtlas.View.LIST; dungeons.open() }
+        // the one Dungeon Journal (feat/dungeon-journal): the page or the list it was left on (the Quests room's tab may have moved
+        // it), the player's own dungeon first while they are in one
+        dungeons.host = journalHost
+        if (h != null) dungeons.openOn(h, auto = false)
+        else { if (dungeons.nav.view == DungeonAtlas.View.PAGE && dungeons.shownEntry() == null) dungeons.nav.view = DungeonAtlas.View.LIST; dungeons.open() }
         syncB()
     }
 
@@ -3402,7 +3437,7 @@ class WorldMapRoomView(context: Context) : View(context) {
         if (e.action != MotionEvent.ACTION_UP) return true
         if (psOpen && psDragging) { psDragging = false; return true }
         val x = e.x; val y = e.y
-        if (dungeons.on) { dungeons.touch(x, y); if (!dungeons.on) syncB(); invalidate(); return true }
+        if (dungeons.on) { dungeons.host = journalHost; dungeons.touch(x, y); if (!dungeons.on) syncB(); invalidate(); return true }
         val long = e.eventTime - downAt >= LONG_PRESS_MS
         // pm1: the Polestar menu: a button presses its key, a row selects it, the header goes back to the map
         if (psOpen) {

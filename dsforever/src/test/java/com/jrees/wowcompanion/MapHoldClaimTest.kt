@@ -244,7 +244,7 @@ class MapHoldClaimTest {
 
     @Test fun theRoomAndHomeGateTheirSticksOnTheClaim() {
         val room = src("WorldMapRoomView.kt")
-        assertTrue(room.contains("override fun sticksLive() = isShown && !modal() && claimLive()"))
+        assertTrue(room.contains("override fun sticksLive() = isShown && !modal() && claimLive()"))   // fork, the 1.0.50 merge: upstream dropped stickCarries (SreyesPinsTest)
         assertTrue("the list's stick steps too", room.contains("region != MapRoomKeys.Region.LIST || !claimLive()"))
         assertTrue("the exit guard's re-ask", room.contains("fun guardReask()"))
         val map = src("MapView.kt")

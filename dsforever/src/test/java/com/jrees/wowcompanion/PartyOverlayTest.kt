@@ -100,12 +100,12 @@ class PartyOverlayTest {
         val pm = addon("WowCompanionSpells/PadMap.lua")
         assertTrue(pm.contains("PM.POD_HOLDERS = { [\"pad:quests\"] = true, [\"pad:map\"] = true, map = true, bags = true }"))
         assertEquals(setOf("pad:quests", "pad:map", "map", "bags"), PartyOverlay.POD_HOLDERS)
-        assertTrue(pm.contains("local PV = \"m230\""))
+        assertTrue(pm.contains("local PV = \"m240\""))
     }
 
     @Test fun theHubSendsLayoutOnly() {
         val hub = addon("WowCompanionHub/Hub.lua")
-        assertTrue(hub.contains("local HV = \"hub97\""))
+        assertTrue(hub.contains("local HV = \"hub99\""))
         assertTrue(hub.contains("return { type = \"pfgeo\", v = HV, on = 1, W = math.floor(W + 0.5), H = math.floor(H + 0.5), r = rows, tg = tg }"))
         assertTrue(hub.contains("rows[#rows + 1] = { u = f.unit, f = fr, hp = hp, mp = mp }"))
         val geo = hub.substringAfter("function PF.geoDoc(pm)").substringBefore("function PF.geoKey(d)")

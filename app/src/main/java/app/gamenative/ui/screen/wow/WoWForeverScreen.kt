@@ -1334,7 +1334,7 @@ private data class GpuProfile(val driver: String, val tuDebug: String, val scree
          */
         fun detect(context: Context): GpuProfile =
             profileFor(context).let { p ->
-                val panel = runCatching { PluviaApp.getDefaultScreenSize() }.getOrNull()
+                val panel = containerPanel(context)
                 val fit = PanelFit.fit(p.screenSize, panel)
                 if (fit != p.screenSize) Timber.i("Container screen size %s does not fit the panel: using %s", p.screenSize, fit)
                 p.copy(screenSize = fit)
@@ -1447,7 +1447,9 @@ private fun prepareLaunch(context: Context, gameRoot: File, detected: GpuProfile
             // The pick is still LEARNED above from a mark the game wrote itself; Ask each time still clears a marked list
             // Smart Graphics (2026-12-03): low-memory graphics apply as if it were not there (SmartGraphics.lowMemAside: false)
             accountPick = null, graphicsAside = com.jrees.wowcompanion.SmartGraphics.lowMemLaunched == true,
-            lowMemory8 = com.jrees.wowcompanion.DeviceTier.lowMemCuts(), resample = resampleAsk)
+            lowMemory8 = com.jrees.wowcompanion.DeviceTier.lowMemCuts(), resample = resampleAsk,
+            // issue 566 (the user's pick 2026-12-09, "Option, default ON"): the unit tooltip under the reticle
+            reticleTooltip = com.jrees.wowcompanion.Settings.reticleTooltip)
         if (resampleAsk != null) {
             com.jrees.wowcompanion.Settings.resampleTaken(resampleAsk)
             Timber.i("Config.wtf: resample quality %s (the recommended settings)",
@@ -1555,7 +1557,7 @@ private fun withRenderSize(context: Context, p: GpuProfile): GpuProfile {
     // all"; SmartGraphics.renderAside): the add-on's own RenderScale works inside this size
     com.jrees.wowcompanion.Settings.init(context)
     val lines = com.jrees.wowcompanion.Settings.renderSize
-    val panel = runCatching { PluviaApp.getDefaultScreenSize() }.getOrNull()
+    val panel = containerPanel(context)
     val screen = PanelFit.renderScreen(lines, panel)
     com.jrees.wowcompanion.RenderSize.launched = lines
     Timber.i("Render size %s (%s): container screen %s (profile %s)", com.jrees.wowcompanion.RenderSize.label(lines),
@@ -1631,6 +1633,23 @@ private fun gameScreenSize(context: Context): String? = runCatching {
     d?.mode?.let { com.jrees.wowcompanion.GameConfigWtf.screenSize(it.physicalWidth, it.physicalHeight) }
 }.getOrNull()
 
+/**
+ * Issue 595: the panel the container's shape follows (PanelFit.containerPanel): display 0's default size as before, or with Swap
+ * screens on a device that is not a Thor the default size for the game's own display (ScreenSwap.gameDisplay, its physical mode)
+ */
+private fun containerPanel(context: Context): String? {
+    val d0 = runCatching { PluviaApp.getDefaultScreenSize() }.getOrNull()
+    val id = com.jrees.wowcompanion.ScreenSwap.gameDisplay
+    val swapped = if (id == android.view.Display.DEFAULT_DISPLAY) null else runCatching {
+        context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(id)?.mode
+            ?.let { PanelFit.defaultFor(it.physicalWidth, it.physicalHeight) }
+    }.getOrNull()
+    val thor = GpuProfilePick.isAyn(Build.MANUFACTURER)
+    val panel = PanelFit.containerPanel(d0, swapped, thor)
+    if (panel != d0) Timber.i("Container shape: the game's display %d (%s), not display 0's (%s): Swap screens", id, panel, d0)
+    return panel
+}
+
 /** #56 G1 + G3: this launch's video memory cap and BCn emulation (GameVideoMemory), logged and kept for the WCMEM lines */
 private class VideoMemoryChoice(val env: String, val bcn: String, val vk: com.jrees.wowcompanion.GameVideoMemory.VkBc? = null,
                                 val quality: String = "high")
@@ -1656,9 +1675,20 @@ private fun videoMemoryChoice(context: Context, gpu: GpuProfile): VideoMemoryCho
     com.jrees.wowcompanion.MemWatch.note("launch: $line")
     // Light 8 (LIGHT8_PLAN.md change 5; the user's answer Q2 2026-11-21): the 8 GB Thors' two DXVK options beside the cap, read live and
     // logged once per launch with the exact DXVK_CONFIG; every other Thor's environment is test build 1516's (G.env(cap, on))
-    val light8 = runCatching { tier.light8() }.getOrDefault(false)
     val test = runCatching { com.jrees.wowcompanion.ThirdPartyAddons.testBuild() }.getOrDefault(false)
     val name = "${Build.MANUFACTURER} ${Build.MODEL}"
+    // issue 687 (a 12 GB Thor killed in Thunder Bluff with Android's swap already ~3.5 of 4 GB used before Play): a tight swap at Play
+    // brings the 8 GB class's protections for this launch (GameVideoMemory.tightSwap: Light 8's options, the budget cap)
+    val (swapT, swapF) = runCatching {
+        val mem = File("/proc/meminfo").readLines()
+        fun mb(k: String) = mem.firstOrNull { it.startsWith("$k:") }?.split(Regex("\\s+"))?.getOrNull(1)?.toLongOrNull()?.div(1024L) ?: -1L
+        mb("SwapTotal") to mb("SwapFree")
+    }.getOrDefault(-1L to -1L)
+    val tight = G.tightSwap(total, swapT, swapF)
+    val swapLine = G.swapLine(swapT, swapF, tight, on)
+    Timber.i("Container graphics: %s", swapLine)
+    com.jrees.wowcompanion.MemWatch.note("launch: $swapLine")
+    val light8 = runCatching { tier.light8() }.getOrDefault(false) || (tight && on)
     // fix/duo-dxvk-gpl (the owner 2026-12-03 after the Duo's Ironforge kill: "we really need to build a fix for that. its a critical
     // stopper" / "in game settings are probably not going to be a long term fix. you need to get creative and pioneer this"; on 1562 /
     // 1563 its kgsl still climbs 1.37 -> ~2.0 GB at ~20 fps with 50 ms+ hitches): the Retroid Pocket Duo only, test builds, the cap
@@ -1672,7 +1702,8 @@ private fun videoMemoryChoice(context: Context, gpu: GpuProfile): VideoMemoryCho
     }
     // fix/duo-vmem-budget (the user's pick 2026-12-02 "Cap the driver's report"): the 8 GB class (the Duo, the 8 GB Thors), test builds
     // only - the Wrapper reports a 2560 MB heap and hides VK_EXT_memory_budget, so the game's budget is 2.5 GB, not the driver's 11 GB
-    val budget = G.budgetCapMb(total, runCatching { tier.isLite() }.getOrDefault(false), name, test, on)
+    val lite = runCatching { tier.isLite() }.getOrDefault(false)
+    val budget = G.budgetWithSwap(G.budgetCapMb(total, lite, name, test, on), tight, on, total, lite, name)
     val budgetLine = G.budgetLine(budget, total, name, test)
     Timber.i("Container graphics: %s", budgetLine)
     com.jrees.wowcompanion.MemWatch.note("launch: $budgetLine")

@@ -85,6 +85,8 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
     // =================================================================== model
 
     private class Btn {
+        /** m232 B BOUND: this is B's binding (its hold is Back): "Hold B Back" under it */
+        var holdBack = false
         var p = 0                  // 1..8: D-pad left/up/right/down, face left/top/right/bottom
         var s = 0                  // storage slot (0 = reserved / scripted)
         var k = ""                 // spell | item | macro | flyout | pet | fixed | "" (empty)
@@ -381,7 +383,7 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
             PartyStrip.Kind.SPELL, PartyStrip.Kind.SMART -> {
                 val s = pic.spell!!
                 val b = partyBtns.getOrPut("s$src:${s.i}:${pic.lit}") {
-                    Btn().apply { p = src + 1; k = "spell"; id = s.id; icon = s.i; e = true; classify(this); unable = !pic.lit }
+                    Btn().apply { p = src + 1; k = "spell"; id = s.id; icon = s.i; e = true; classify(this); unable = !pic.lit; holdBack = src == 6 }
                 }
                 if (b.icon > 0 && b.shader == null) resolve(b, true)
                 b
@@ -872,8 +874,16 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
         val icon = Icons.get(ref.icon)
         val hst = ref.stateId?.let { fightStates[it] }
         val sw = holdCdLeft(key, now)
+        // THE ALTERNATE'S ALERT (the user on test 1636: "I set one up on my alternate for my y button ... the small circle for my Y
+        // button did not [light]"): the hold's own look (its place and side, SkillAlert.forPlace alt) round this small circle, sized for
+        // it, under the badge - while the hold spell is ready (its state's usable bit, off its own cooldown) or its buff check is missing
+        val alk = if (ba > 0.004f) SkillAlert.forPlace(li + 1, pos, alt = true, id = ref.stateId ?: 0,
+            usable = hst == null || hst.u == 1, cooling = (hst != null && hst.cd == 1) || sw > 0f) else null
+        if (alk != null) next = min(next, 33L)
         if (ba > 0.004f) {
-            val bs = if (ba < 1f) c.saveLayerAlpha(bx - 2f * r, by - 2f * r, bx + 2f * r, by + 2f * r, (255 * ba).toInt()) else -1
+            val lr = if (alk != null) SkillAlert.SMALL_GLOW * r else 2f * r
+            val bs = if (ba < 1f) c.saveLayerAlpha(bx - lr, by - lr, bx + lr, by + lr, (255 * ba).toInt()) else -1
+            alk?.let { SkillAlert.draw(c, bx, by, r, true, it, now, small = true) }
             HoldArt.badge(c, bx, by, r, icon, sw, lit = ch >= 0f, filter = hst?.let { HoldArt.stateFilter(it.u, it.m, it.r) })
             if (bs >= 0) c.restoreToCount(bs)
         }
@@ -1266,12 +1276,12 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
 
     /** the fight spell drawn over base-layer face slot [src] (0-based), or null to draw the game's own button */
     private fun fightOverride(li: Int, src: Int): Btn? {
-        if (!fightFaceOn || li != N || src < 4 || src == 6) return null
+        if (!fightFaceOn || li != N || src < 4) return null                  // m232: B (src 6) too, while its binding is live
         val icon = fightFace?.get(src + 1) ?: return null
         if (icon <= 0) return null
         val cached = fightBtns[src]
         if (cached != null && cached.icon == icon) { if (cached.shader == null) resolve(cached, true); cached.rk = fightRanks?.get(src + 1) ?: 0; return cached }
-        val b = Btn().apply { p = src + 1; k = "spell"; this.icon = icon; e = true }
+        val b = Btn().apply { p = src + 1; k = "spell"; this.icon = icon; e = true; holdBack = src == 6 }
         classify(b)
         resolve(b, true)
         b.rk = fightRanks?.get(src + 1) ?: 0
@@ -2810,9 +2820,11 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
             if (flash > 0f) flashing = true
             val px = if (drawCollapsed) COL_POS_X[pos] else POS_X[pos]
             val py = if (drawCollapsed) COL_POS_Y[pos] else POS_Y[pos]
+            alertSet = if (li < STATE_LAYERS) li + 1 else 0; pos0 = src          // m231: the place drawn (its own alert)
             next = min(next, drawSlot(c, pos, ox + px * k, oy - py * k, pos >= 4,
                 b, st, if (li < STATE_LAYERS) li * 8 + src else -1, now, pressed, flash, null,
                 if (li in 1 until STATE_LAYERS || (fb != null && isRadialCmd(fb))) slotFightCd(li, src, fb, now) else -1f))      // tcd1: the trigger layers' cooldowns; q9 a radial's
+            alertSet = 0
         }
         if (trig) drawTriggers(c, li, now, false)
         drawLegend(c, h)
@@ -2944,7 +2956,17 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
      * ring swaps to *-border-pressed; an expanded button keeps its size. [flash] (1 -> 0) is the
      * short bright flash right after a physical press.
      */
+    /** m231: the controller place the band's slot being drawn is ([alertSet] 1-4, 0 = not a place; [pos0] its Blizzard position 0-7) */
+    private var alertSet = 0
+    private var pos0 = 0
     private fun drawSlot(c: Canvas, pos: Int, cx: Float, cyIn: Float, circle: Boolean, b: Btn?,
+                         st: St?, memKey: Int, now: Long, pressed: Boolean, flash: Float,
+                         keyText: String?, fightCd: Float = -1f): Long {
+        val next = drawSlot0(c, pos, cx, cyIn, circle, b, st, memKey, now, pressed, flash, keyText, fightCd)
+        if (b?.holdBack == true && !drawCollapsed && keyText == null) drawHoldBack(c, cx, cyIn, b.p)  // m232: B's hold badge: the red Home swirl
+        return next
+    }
+    private fun drawSlot0(c: Canvas, pos: Int, cx: Float, cyIn: Float, circle: Boolean, b: Btn?,
                          st: St?, memKey: Int, now: Long, pressed: Boolean, flash: Float,
                          keyText: String?, fightCd: Float = -1f): Long {
         var next = Long.MAX_VALUE
@@ -2978,6 +3000,22 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
         if (glowing) {
             drawMask(c, if (circle) maskCiWide else maskSqWide, cx, cy, Color.argb((pulse * 230f).toInt(), 255, 214, 60))
             next = 33L
+        }
+        // m230 THE SKILL ALERT (feat/ctl-skill-gear; the user, 2026-12-09: "visually alerts the player when the skill is ready, and
+        // usable"): in a fight, the button's spell (a fight face's own override, else its spell) with an alert set in the Controller
+        // room's In combat page wears its look while usable and off its cooldown (the add-on's plain flags; not the GCD), or - a buff's
+        // check - while the buff was missing at the fight's start (SkillAlert)
+        if (!empty && b != null) {
+            val sid = if (b.rk > 0) b.rk else if (b.k == "spell") b.id else 0
+            val usable = st == null || st.u == 1; val cooling = st != null && st.cd == 1
+            // m231 each button its own: a controller place's own look (the band's layer and position). The side (test 1636): the big
+            // face wears its PRESS's look only - a hold's look is its small circle's ([drawHold]); not a place (a takeover's face, a legacy
+            // key): none - never by spell (another button with the same spell is not this one)
+            val lkNow = if (alertSet > 0) SkillAlert.forPlace(alertSet, pos0 + 1, alt = false, id = sid, usable = usable, cooling = cooling) else null
+            lkNow?.let { lk ->
+                SkillAlert.draw(c, cx, cy, half, circle, lk, now)
+                next = min(next, 33L)
+            }
         }
         // fix/cast-glow (the user: "on the not hold to cast buttons they don't glow at all when casting either and I want them to"): the
         // button whose spell is the cast running now wears hold to cast's casting gold - the checked ring (below) - over a steady soft
@@ -3841,9 +3879,13 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
             if (tm >= 0.999f) c.clipRect(0f, 0f, 0f, 0f)                                       // all gone: drawn into nothing
             else c.saveLayerAlpha(-60f * k, -60f * k, 60f * k, 60f * k, (255 * HoldMorph.tapAlpha(tm)).toInt())
         }
+        // the 1636 fix: Home's band is a place too (its own alert by place and side; it used to fall back to the by-spell list, which
+        // lit every button showing a spell some other place's hold had an alert on)
+        alertSet = if (li < STATE_LAYERS) li + 1 else 0; pos0 = src
         next = min(next, drawSlot(c, pos, 0f, 0f, circle, b, stDraw,
             if (li < STATE_LAYERS) li * 8 + src else -1, now, pressed, flash, null,
             slotFightCd(li, src, fb, now)))                               // tcd1: a trigger layer's own (trigcd) too
+        alertSet = 0
         if (tapSave >= 0) c.restoreToCount(tapSave)
         next = min(next, drawTakeover(c, pos, src, li, circle, now))     // m195: a fired hold has the big face until its GCD ends
         next = min(next, drawHold(c, pos, src, li, circle, b, now))         // m190 / m195: the hold spell's badge, its charge ring
@@ -5048,6 +5090,18 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
         }
     }
 
+    /** m232 B BOUND: under B's binding the cue that its hold is Back ("Hold B Back", where B's red Back showed) */
+    /** m232 B BOUND (the user on test 1634: "For the hold b back it should show the little red home spiral as its hold icon"): B's hold
+     *  badge, as any button's hold spell wears it ([drawSetHold]'s corner and size), with the bar Home button's red swirl in it */
+    private fun drawHoldBack(c: Canvas, cx: Float, cy: Float, drawn: Int) {
+        val s = c.save()
+        c.translate(cx, cy)
+        val iconHalf = 38f * k / 2f - 3f * k
+        val (ox, oy) = HoldArt.outer(drawn)
+        HoldArt.badge(c, ox * 0.703f * iconHalf, oy * 0.581f * iconHalf, 0.486f * iconHalf, HoldArt.bBackIcon(), -1f, lit = false)
+        c.restoreToCount(s)
+    }
+
     /** the controller reader is down: a small crossed-out pad, top right */
     private fun drawPadOff(c: Canvas) {
         c.save()
@@ -5167,6 +5221,8 @@ class CastView(context: Context, private val onCast: (String) -> Unit) : View(co
         private const val FR = 4; private const val HO = 5; private const val SC = 6
         private const val LAYERS = 7
         private const val STATE_LAYERS = 4
+        /** m232: B's cue under its binding, and how far below the slot's middle it sits (dp before k) */
+        const val HOLD_B_BACK = "Hold B Back"
         private val LAYER_KEYS = arrayOf("n", "lt", "rt", "lr", "fr", "ho", "sc")
 
         // ActionBarStyles.lua, expanded bar: D-pad squares 40u (L, U, R, D), face circles 38u (L, T, R, B)

@@ -860,6 +860,12 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             if (entering) show(Room.PROFESSIONS)
             professionsView.showRecipe(prof, id, entering)
         }
+        // feat/levelsmith-hide: A on the tracked guide's row (or Home's focused task) opens that profession's Guide tab
+        mapView.onGuideOpen = { prof ->
+            val entering = room != Room.PROFESSIONS
+            if (entering) show(Room.PROFESSIONS)
+            professionsView.showGuide(prof, entering)
+        }
         // A on the focused quest clears the focus (Quests q9, qact 39)
         mapView.onUnfocusQuest = { id -> homeView.unfocusQuest(id) { mapView.note(it) } }
         // the map module's Untracked tabs and its portrait (the user, 2026-10-16): A tracks an untracked quest, A on the portrait opens
@@ -945,6 +951,10 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             }
         }
         questsView.onJournalTips = { k -> journalTipsTap(k) }
+        // feat/dungeon-journal (the user's pick "One Dungeon Journal"): ONE view for both rooms - the Map room's Dungeons mode is the
+        // Quests room's Dungeon Journal tab (the same instance: the same dungeon, page and cursor in both)
+        questsView.useJournal(worldMapRoom.dungeons)
+        worldMapRoom.onJournalTips = { k -> journalTipsTap(k) }
         questsView.fight = { homeView.inFight() }
         mapView.onPolestarChoose = { questsView.openPolestar(path = true); show(Room.QUESTS) }
         worldMapRoom.onPolestarChoose = { questsView.openPolestar(path = true); show(Room.QUESTS) }
@@ -1119,6 +1129,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // fix/professions-1610: the recipes the Professions room tracks in DS Forever's own tracker, kept per character in the app's files
         // (the 1610 merge: a store that holds only its files, never the host: TrackedRecipes is a static, HostsReleasedTest)
         TrackedRecipes.init(TrackedRecipes.FileStore(java.io.File(filesDir, TrackedRecipes.FILE)))
+        // feat/levelsmith-hide: the tracked LevelSmith guide and the focused task (the recipe / guide tracked last), per character, app-side
+        TrackedTasks.init(TrackedRecipes.FileStore(java.io.File(filesDir, TrackedTasks.FILE)))
         // B that leaves the Professions room goes HOME (user ruling 2026-09-28 23:12: "Pressing be to leave the cursor should take
         // me back to the home by default for everything")
         professionsView = ProfessionsView(this).apply { onLeave = { roomLeft(Room.PROFESSIONS) }; lastHandOverAt = { capHolderAt }
@@ -5433,7 +5445,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "qdbavail" -> { mapView.onQdbAvail(msg); questsView.onQuestieDoc(msg) }   // Map: QuestieDB's available quests, Home's "!" layer (Quests' add-on); the Questie tab's Available here
             // feat/questie-tab: the Quests room's Questie tab (Quests q83: zone progress, the completed quests' and the chains' pages)
             "qie", "qiedone", "qiechain" -> questsView.onQuestieDoc(msg)
-            "djt", "djtd" -> questsView.onJournalDoc(msg)      // feat/dj-pad part two: the Quests room's Journal tab (Quests.lua q84)
+            // feat/dj-pad part two, feat/dungeon-journal: the one Dungeon Journal's book (Quests.lua q85), drawn by either room
+            "djt", "djtd" -> { questsView.onJournalDoc(msg); if (worldMapRoom.dungeons.on) worldMapRoom.postInvalidate() }
             "qdbareas" -> mapView.onQdbAreas(msg)            // Map: QuestieDB's objective spawns, Home's quest areas (Quests' add-on)
             "padkeytest" -> TapBridge.onKeyTest(msg, current)  // Quests: L1's handshake + sweep trace (TapPad pad10c)
             // the Map room's painted world map: what this character has explored (Map.lua mapexpl)
@@ -5499,6 +5512,13 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 mapView.invalidate()
             }
             "pnavroute" -> if (current) { mapView.polestar.onRoute(msg, SystemClock.elapsedRealtime()); mapView.invalidate() }
+            // cd1 (Map.lua): Polestar's death advice - the corpse run's end and why (CorpsePath.note)
+            "pdeath" -> if (current) {
+                val d = CorpsePath.Advice.parse(msg, SystemClock.elapsedRealtime())
+                if (d?.choice != mapView.polestar.death?.choice) Log.i("WCMAP", "polestar death advice: ${d?.choice ?: "none"}")
+                mapView.polestar.death = d
+                mapView.invalidate()
+            }
             "pqol" -> if (current) { PolestarQol.onDoc(msg); if (::settingsView.isInitialized) settingsView.postInvalidate() }     // pq1: Polestar's automation
             "pstep" -> if (current) {
                 // ps9: each change of what the step doc says (built or none, and why), one WCMAP line, no names
@@ -5642,6 +5662,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "itemcd" -> if (ItemCd.onDoc(msg, current) && current) {
                 radialView.invalidate(); radialView.underRedraw?.invoke(); bagsView.cooldowns(); homeView.invalidate()
             }
+            // m230 THE SKILL ALERT (feat/ctl-skill-gear): the In-combat alerts by spell id, the buffs missing at the fight's start, the fight
+            "salert" -> if (current && SkillAlert.onDoc(msg)) { castView.invalidate(); homeView.invalidate() }
             // m71: the spells out of mana now (Spells' PadMap): the app's spell pictures wear the game's blue
             "nomana" -> if (current && NoMana.onDoc(msg)) {
                 spellbookView.invalidate(); radialView.invalidate(); castView.invalidate(); homeView.wheelRedraw(); settingsView.invalidate()
@@ -6010,6 +6032,11 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             "profrec" -> msg.optJSONObject("p")?.let { if (ProfessionsStore.onBook(it, System.currentTimeMillis())) professionsView.refresh() }
             "profack" -> { ProfessionsStore.onAck(msg); professionsView.onAck(msg, live = current) }
             "profmade" -> { ProfessionsStore.onMade(msg); professionsView.refresh() }
+            // LevelSmith's guide (add-on LevelSmith_DSForever): the card at the top of that profession's recipe list
+            "lsguide" -> if (ProfessionsStore.onGuide(msg)) professionsView.refresh()
+            // a recipe the player picked in LevelSmith on the top screen: chosen in the room too (a press: live ones only)
+            "lspick" -> if (current) professionsView.pickFromLevelSmith(msg.optInt("rid"),
+                msg.optString("name").takeIf { it.isNotEmpty() && it[0].code > 3 }, msg.optInt("need", 0).takeIf { it > 0 })
             // never an old, replayed press; a live press while the room is not shown (the addon still holds the controller for it,
             // e.g. after the app was killed) hands the controller back: the player's own press, one no-action tap
             "profpad" -> if (current) { if (room == Room.PROFESSIONS) { if (!relayedShoulderDropped(msg)) professionsView.onPad(msg) } else professionsView.orphanPress() }

@@ -142,7 +142,7 @@ class ControllerView(
      *  older addon without the "croom" column: the Controller tab's own touch-open (the page lit, Down enters it). */
     fun enterRoom(): Boolean {
         val col = book?.win?.get("croom")
-        // p53: the bar's setting first (a no-action pick); p55: Show in combat too (the add-on's lock of In combat > Tap to cast)
+        // p53: the bar's setting (a no-action pick), right behind the room's hold; p55: Show in combat too (the add-on's lock of In combat > Tap to cast)
         val cbOn = barOn()
         val show = showOn()
         val pshow = HomeSettings.castBarPartyShow
@@ -150,7 +150,11 @@ class ControllerView(
         // the try prompt's Yes: WoW Defaults > Tap to cast, slot 1, after the open (the room's own open route: B goes back as from any tab)
         val toCb = col != null && castBarWanted && cbTabOn()
         val after = if (toCb) viewCells(castBarView) + (PadMapModel.ROW to PadMapModel.colPos(castBarSlot)) else emptyList()
-        val cells = if (col != null) pre + PadMapModel.croomCells() + after     // Linux Streaming Edition: by keys (was "spells" to col, a click)
+        // THE HOLD FIRST (the user on test 1636: "I taped on the controller menu and pressed right and it opened the home map"): since
+        // cb23 the padtab row is spaced (TapSpacing.ROWS), so the settings' three 39s put a croom tap behind them ~0.8 s after the
+        // touch - nobody held the controller meanwhile and the router's bare D-pad Right was the toolbar's "map" (Home's map module).
+        // The croom tap goes first now (the settings' codes need no room: Book b60 / b70 / b71); the Tap to cast open stays last
+        val cells = if (col != null) PadMapModel.croomCells() + pre + after     // Linux Streaming Edition: by keys (was "spells" to col, a click)
                     else (if (page.needsLayout()) listOf(page.layoutCell()) else emptyList()) + (PadMapModel.ROW to PadMapModel.COL_OPENED)
         // Linux Streaming Edition (2026-11-23, the user: "ALOT of clicks ... switching to the controller tab"): the room's open cell on the
         // spells row (a secure row: no keys) made the whole batch go as clicks, 8 per open and again on a missed-row retry. The open is

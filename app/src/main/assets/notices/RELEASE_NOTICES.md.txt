@@ -129,6 +129,7 @@ Polestar, Spoken and Manners pins were brought up to date by PR 628 by divinesit
 | Manners (was v1.15.23) | v1.15.25 | Manners-v1.15.25.zip | 20,661,874 | 212bc5e01c5baa97f912b3a338b33bcdf034535d83caba4c4cab42ab4b3470a5 | github.com/fpsacha/Manners releases (was CurseForge's CDN) | MIT (Sacha); bundled Ace3, LibStub, LibDataBroker, LibDBIcon, LibRangeCheck, LibSharedMedia (LGPL-2.1), and since 1.15.19 four fonts (Cinzel, Alegreya, MedievalSharp, IM Fell English; SIL OFL 1.1, each licence beside it in its Fonts folder), listed in its THIRD-PARTY-NOTICES.md |
 | Forever Loot Sparkles (optional, off; was v2.1.0) | v2.2.0 | ForeverLootSparkles-v2.2.0-forever.zip | 28,288 | b546e46b0bc1c70c6bfd506678f1ac7e82fe1be8814e0aeba9d06d7fac437aec | github.com/svengabr/ForeverLootSparkles releases | GPL-3.0-or-later (Sven, "conoar" on CurseForge; LICENSE is the GPL-3.0 text) |
 | Forever Smart Graphics (TEST BUILDS ONLY; was v1.1.0-beta.3) | v1.1.0 | ForeverSmartGraphics-v1.1.0.zip | 220,654 | c92a8a374c94d78d7aec61e018351fe27a5bfc626b2bb37bbd55984c1a8d7d7e | github.com/racha/forever-smart-graphics releases | MIT (HouseLegend) |
+| LevelSmith (optional, off; new, TEST BUILD first) | 1.13.0 | LevelSmith-DSForever-1.13.0.zip | 144,548 | aa8f5d9d1891ff42824314a9e50d5c06de364b0eefab50c5b159158d64b3968b | github.com/tsnider92/LevelSmith releases | All rights reserved (Pythagorean): download for your own play, no redistribution; fetched from the author's release on the player's Install, never in the APK |
 | QuestTrail (unchanged) | 3.2.1 | QuestTrail-3.2.1.zip | 7,656,314 | 3e1c72b7a159d2d895d8bee46c059d49c02fe0d54e3098b4abe5342fd98ad8b2 | CurseForge file CDN, file 9234965 | MIT (Krom) |
 
 Forever Loot Sparkles (added 2026-11-30; CurseForge project 1729017, its .toc's X-Curse-Project-ID; the repo's README
@@ -203,6 +204,15 @@ GPL-3.0 release, never in the APK), PC fixtures/review pictures, credentials, ca
 and old private Git history are absent. Extracted notices/profile metadata are
 not game-derived pictures/data. Source and APK zero-art checks are necessary,
 but they do not clear the remaining proprietary/source/asset rights listed above.
+
+Third-party, credited (not game-derived): `assets/thirdparty/sreyes/` carries four
+dungeon maps by Santiago Reyes (Atlas de Azeroth: Forever, https://sreyesmaps.com/),
+downloaded from his own map pages and shipped byte for byte (watermark and credits
+untouched, sha256 pinned in SreyesMaps.kt), credited under each map. His terms
+(https://sreyesmaps.com/post/proyecto-atlas-de-azeroth-forever): free use by all
+projects and add-ons; keep the watermarks and credits; credit him; no profiting
+from selling the maps or from EULA-banned services. See THIRD_PARTY_NOTICES. The
+zero-art check allows exactly these four files.
 
 No repo creation, push or publication is authorised by this inventory. Final
 public release is held until those issues and the user's separate approval are
