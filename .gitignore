@@ -115,3 +115,4 @@ dsforever/.cxx/
 
 # Browser login helper: built from source by tools/wow-session-bridge/build_dsf.sh (checked against wow-session-bridge.sha256), never committed
 app/src/main/assets/wow-session-bridge.exe
+.deps
