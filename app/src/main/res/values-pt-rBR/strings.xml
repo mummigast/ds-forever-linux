@@ -1,6 +1,4 @@
 ﻿<resources>
-    <!-- Linux Streaming Edition (modified 2026-11-17): the app's name -->
-    <string name="app_name">DS Forever Linux Streaming</string>
     <string name="home">Home</string>
     <string name="yes">Sim</string>
     <string name="no">Não</string>

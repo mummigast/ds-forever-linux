@@ -55,8 +55,8 @@ def part_a():
     print("\n-- A the channel (Book b98 / PadMap m221)")
     pm_src = src("WowCompanionSpells", "PadMap.lua")
     bk_src = src("WowCompanionSpells", "Book.lua")
-    chk("A0. PadMap m221, Book b98 and their notes", 'local PV = "m240"' in pm_src and "m221 COOLDOWN NUMBERS" in pm_src
-        and 'local BV = "b109"' in bk_src and "b98 COOLDOWN NUMBERS" in bk_src)
+    chk("A0. PadMap m221, Book b98 and their notes", 'local PV = "m241"' in pm_src and "m221 COOLDOWN NUMBERS" in pm_src
+        and 'local BV = "b110"' in bk_src and "b98 COOLDOWN NUMBERS" in bk_src)
     W = tep.tct.boot()
     pm = 'WowCompanion.padMap'
     chk("A1. the API is there (cdNumbers / cdNumbersOn)",
@@ -86,7 +86,7 @@ def part_a():
     W.execute('runTimers(NOW + 1)')
     chk("A8. the other fourth-page codes still their own: 22 then 30 = the Wings' Home spread 30",
         W.eval(pm + '.dpadState()').wp.split(",")[0] == "30", W.eval(pm + '.dpadState()').wp)
-    chk("A9. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 114, len(re.findall(r'(?m)^local ', bk_src)))
+    chk("A9. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 115, len(re.findall(r'(?m)^local ', bk_src)))
     tep.tct.padtab(W, 39, 38, 0, 36)
     W.execute('runTimers(NOW + 1)')
     W2 = tep.tct.boot()

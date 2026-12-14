@@ -67,7 +67,8 @@ class HomeView(
     private val grow = HomeGrow()
     private val auras = HomeAuras()
     private val quests = HomeQuests()
-    private val chat = HomeChatTail(counts = { ChatFilter.shows(it.ch, it.chan) })     // the checklist's hidden lines push nothing out
+    // the checklist's hidden lines push nothing out; issue 693: what the chat tab open shows (All: the checklist)
+    private val chat = HomeChatTail(counts = { chatView.tabShows(it.ch, it.chan, it.who) })
     private var pad: JSONObject? = null
     /** the small map's zone band: the game minimap's text (the subzone, else the zone) and the zone's PvP type when sent */
     private var zoneText = ""
@@ -1117,6 +1118,8 @@ class HomeView(
         if (mapWanted && mapHeld) return
         // THE MAIL CARD (HomeMailButton): B closes it first, and does nothing else of Home's (the game gets the press as always)
         if (mailOpen) { mailCard(false); return }
+        // issue 693: the chat tabs' pop-up: B closes it first (the game has the press too, as with the mail card)
+        if (chatTabsOpen) { chatTabs(false); return }
         // B closes the buff / debuff list first; while the list holds the controller its B comes through the guest (deselect first)
         if (auraPane.open != null) { if (!auraPane.padHeld) { auraPane.close(); onBHome?.invoke() }; return }
         // the Bags widget's cursor: B comes through the guest while it holds; a hold the game refused (a fight) - Home's watch leaves it
@@ -1712,6 +1715,7 @@ class HomeView(
     }
     /** ExitGuard's B: one step back out of Home's own controller layer - the aura list, the type tool, a module full screen */
     fun guardBack(): Boolean {
+        if (chatTabsOpen) { chatTabs(false); return true }
         if (auraPane.open != null) { auraPane.close(); changed(); return true }
         if (bagsView.state.on) { bagsLeave("guard B"); return true }
         if (typeWanted) { closeTypeTool(); return true }
@@ -5811,6 +5815,7 @@ class HomeView(
         if (bagsView.visibility == View.VISIBLE && bagsView.state.tip)
             bagsTipDrawn = bagsView.drawTip(c, bagsTips, bagsView.left + bagsView.translationX, bagsView.top + bagsView.translationY, width.toFloat(), height.toFloat())
         else { bagsTips.forget(); bagsTipDrawn = null }
+        drawChatTabs(c)                                                     // issue 693: the chat tabs' pop-up over the page
         if (editView.visibility == View.VISIBLE && editView.width > 0) {
             val s = c.save(); c.translate(editView.left.toFloat(), editView.top.toFloat()); editView.draw(c); c.restoreToCount(s)
         }
@@ -5972,6 +5977,13 @@ class HomeView(
         // hold to talk's pop-up: a finger on it is its own (a tab picks that chat); nothing under it acts
         if (e.actionMasked == MotionEvent.ACTION_DOWN) talkSwallow = castView.talkPanelTouch(e.x, e.y)
         if (talkSwallow) { barsDown = false; return true }
+        // issue 693: the chat tabs' pop-up open: a finger on a row picks that tab, anywhere else closes it; either way the touch is its own
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && chatTabsOpen) {
+            val i = chatTabRows.indexOfFirst { it.second.contains(e.x, e.y) }
+            if (i >= 0) { chatView.pickTab(chatTabRows[i].first); Log.i(TAG, "home chat: tab ${chatTabRows[i].first}") }
+            if (i >= 0 || !chatTabsBox.contains(e.x, e.y)) chatTabs(false)
+            talkSwallow = true; barsDown = false; return true
+        }
         // THE MAIL CARD (HomeMailButton; the user's pick: "B or tap elsewhere closes"): while it is open a touch anywhere on Home closes
         // it. On the map (the card, the envelope, the Calendar button, the quest card and buffs under it) that touch does nothing else
         // (it is Home's to its end); anywhere else it goes on as always - the controller's buttons still cast, in a fight too (review
@@ -6189,7 +6201,10 @@ class HomeView(
             val pad = UiKit.MODULE_PAD
             // the game's world notice (the shard transfer's countdown) pinned at the top of the well; the log starts under it
             // chat40: the Battle.net friend notices under it ([drawNotices])
-            val top = pad + drawNotices(c, RectF(pad, pad, w - pad, h - pad), bang, false, this)
+            var top = pad + drawNotices(c, RectF(pad, pad, w - pad, h - pad), bang, false, this)
+            // issue 693: THE TAB BUTTON at the top of the well (two screens; the docks keep round 2's chips): the tab open, its pop-up
+            tabBtn.setEmpty()
+            if (!dockGround && h > 160f) { tabBtn.set(drawTabButton(c, pad, top + 2f)); top = tabBtn.bottom + 6f }
             // the tidy pass: the docks' one body size (SingleType), x the single layout editor's chat text (SingleLayout)
             tp.textSize = if (dockGround) SingleLayout.textPx(SingleLayout.Part.CHAT) else 27f
             val width = (w - 2f * pad).toInt().coerceAtLeast(10)
@@ -6198,7 +6213,8 @@ class HomeView(
             for (l in chat.all.asReversed()) {
                 // the Chat room's checklist (the user, 2026-11-16: "check ... all of the message types that I care about seeing"): the
                 // pane shows the same types the room does
-                if (!ChatFilter.shows(l.ch, l.chan)) continue
+                // issue 693: the chat tab open (the room's, in step): All = the checklist, a specific tab every line of its own
+                if (!chatView.tabShows(l.ch, l.chan, l.who)) continue
                 if (dockGround && sheetChip != 0 && !SingleRound2.chipShows(sheetChip, l.ch, l.chan)) continue      // round 2's chips
                 var lay = layoutOf(l, width)
                 if (y - lay.height < top) {
@@ -6240,6 +6256,23 @@ class HomeView(
 
         /** chat40: the refresh notice's "!" button (empty = none on show) */
         private val bang = RectF()
+        /** issue 693: the tab button's box (the pane's px; empty = not drawn) */
+        val tabBtn = RectF()
+        private var onTabBtn = false
+
+        init { chatView.onTabs = { cache.clear(); invalidate(); this@HomeView.invalidate() } }
+
+        /**
+         * the tab button: the game's hanging tab art (as the Chat room's row), the tab's name in its chat colour, a gold chevron; a gold dot
+         * when another tab has something unread. Returns its box
+         */
+        private fun drawTabButton(c: Canvas, x: Float, y: Float): RectF {
+            // the map's zone band's twin (UiKit.chatTabBand): the same plate, height and square button as the zone name and Calendar
+            val f = chatView.tabFace()
+            val r = RectF(x, y, width - x, y + (ZONE_BAND_BOTTOM - ZONE_BAND_TOP))
+            UiKit.chatTabBand(c, r, Tr.t(f.label), f.colour, chatTabsOpen, chatView.otherTabUnread(), down = onTabBtn)
+            return r
+        }
         /** P2: ([x], [y]) in the pane's px is on the "!" button (a hold there is the button's, never edit mode's) */
         fun onBang(x: Float, y: Float): Boolean = !bang.isEmpty && notice != null && RectF(bang).apply { inset(-10f, -10f) }.contains(x, y)
         private var onBang = false
@@ -6254,6 +6287,16 @@ class HomeView(
                 if (e.actionMasked == MotionEvent.ACTION_CANCEL) onBang = false
                 return true
             }
+            // issue 693: a touch that starts on the tab button opens (or closes) its pop-up, never the Chat room
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                onTabBtn = !tabBtn.isEmpty && RectF(tabBtn).apply { inset(-8f, -8f) }.contains(e.x, e.y)
+                if (onTabBtn) invalidate()                  // the button's pressed look
+            }
+            if (onTabBtn) {
+                if (e.actionMasked == MotionEvent.ACTION_UP) { onTabBtn = false; invalidate(); chatTabs(!chatTabsOpen) }
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL) { onTabBtn = false; invalidate() }
+                return true
+            }
             // a tap opens the full CHAT ROOM (the user, 2026-10-05: "Tap Home's chat panel", now that the Controller room has Chat's
             // spot on the bar). combat-touch (2026-11-13): in a fight too, as the D-pad's "chat" does; show() hands over fight-safe
             // Q3 "A" (the user's pick, int/1602): docked in single screen mode the tap is the host's - the chat sheet with its Type button,
@@ -6262,6 +6305,81 @@ class HomeView(
             return true
         }
     }
+
+    // ================================================================ the chat tabs' pop-up (issue 693)
+
+    /**
+     * THE CHAT TABS' POP-UP (the owner: "make sure that it looks fancy and fits esthetically ... It can open and overlay the other home
+     * elements for space if needed"): the Chat room's tabs (All, Say, Party, Raid, Guild, the joined channels, the whisper partners) as
+     * the game's drop-down list under the pane's tab button, each in its chat colour, the open one lit, a gold dot where something unread
+     * waits. A pick shows that tab on the pane (and the room: one tab, kept per character, [ChatTabKeep]); a touch elsewhere or B closes it.
+     */
+    var chatTabsOpen = false
+        private set
+    private val chatTabsBox = RectF()
+    private val chatTabRows = ArrayList<Pair<String, RectF>>()
+
+    fun chatTabs(open: Boolean) {
+        val o = open && chatPane.visibility == View.VISIBLE && !restElsewhere
+        if (o == chatTabsOpen) return
+        chatTabsOpen = o
+        if (o) { mailCard(false); auraPane.close() }
+        Log.i(TAG, "home chat: tabs ${if (o) "open" else "closed"}")
+        chatPane.invalidate(); invalidate()
+        onStateChanged?.invoke()
+    }
+
+    private fun drawChatTabs(c: Canvas) {
+        chatTabRows.clear(); chatTabsBox.setEmpty()
+        if (!chatTabsOpen) return
+        val pane = now[Part.CHAT]
+        if (pane == null || chatPane.visibility != View.VISIBLE || chatPane.tabBtn.isEmpty) { chatTabsOpen = false; return }
+        val faces = chatView.tabFaces()
+        val open = chatView.tabFace().id
+        val ox = pane.left + chatPane.translationX; val oy = pane.top + chatPane.translationY
+        val btn = RectF(chatPane.tabBtn).apply { offset(ox, oy) }
+        val titleH = 52f
+        // rows as tall as the room under the button allows (58 px, down to 46), so the list hangs from the button and leaves it in sight
+        val roomBelow = height - 8f - (btn.bottom + 4f)
+        val rowH = ((roomBelow - 38f - titleH) / faces.size.coerceAtLeast(1)).coerceIn(46f, 58f)
+        // the band's own width (the list drops from the whole band, as the game's drop-downs do), never narrower than its longest
+        // name needs (the swatch and the dot beside it), never past the page
+        val probe = UiKit.bodyPaint(28f, Color.WHITE)
+        val need = (faces.maxOfOrNull { probe.measureText(Tr.t(it.label)) } ?: 0f) + 130f
+        val w = maxOf(btn.width(), need, 320f).coerceAtMost(width - 16f)
+        val h = 24f + titleH + rowH * faces.size + 14f
+        val left = btn.left.coerceIn(8f, width - w - 8f)
+        // hanging from the button, over the parts below it (the owner: "It can open and overlay the other home elements for space"); a
+        // list too long for the room under it rises only as far as it must, the button kept in sight where it can be
+        val top = minOf(btn.bottom + 4f, height - 8f - h).coerceAtLeast(8f)
+        val box = RectF(left, top, left + w, top + h)
+        chatTabsBox.set(box)
+        // a soft shadow under the list, then the game's drop-down frame
+        chatTabsShade.color = Color.argb(110, 0, 0, 0)
+        c.drawRoundRect(RectF(box.left + 6f, box.top + 10f, box.right + 6f, box.bottom + 12f), 14f, 14f, chatTabsShade)
+        val inner = UiKit.menu(c, box, solid = true)
+        val tp = UiKit.bodyPaint(26f, Theme.gold).apply { textAlign = Paint.Align.LEFT }
+        c.drawText(Tr.t("Chat"), inner.left + 20f, inner.top + titleH / 2f + 4f - (tp.ascent() + tp.descent()) / 2f, tp)
+        UiKit.divider(c, inner.left + 12f, inner.top + titleH + 2f, inner.right - 12f, inner.top + titleH + 2f)
+        for ((i, f) in faces.withIndex()) {
+            val r = RectF(inner.left + 4f, inner.top + titleH + 8f + i * rowH, inner.right - 4f, inner.top + titleH + 8f + (i + 1) * rowH)
+            val lit = f.id == open
+            if (lit) {
+                // the open tab: the game's selected bar, a gold edge at its left
+                chatTabsShade.color = Theme.selected; c.drawRoundRect(RectF(r.left + 4f, r.top + 4f, r.right - 4f, r.bottom - 4f), 8f, 8f, chatTabsShade)
+                chatTabsShade.color = Theme.gold; c.drawRect(r.left + 4f, r.top + 10f, r.left + 9f, r.bottom - 10f, chatTabsShade)
+            }
+            // the tab's colour as a small swatch (the game's Chat Settings swatch), then its name in that colour
+            chatTabsShade.color = f.colour
+            c.drawCircle(r.left + 32f, r.centerY(), 9f, chatTabsShade)
+            val p = UiKit.bodyPaint(minOf(28f, rowH * 0.5f), if (lit) f.colour else Color.argb(220, Color.red(f.colour), Color.green(f.colour), Color.blue(f.colour)))
+            val words = TextUtils.ellipsize(Tr.t(f.label), TextPaint(p), r.width() - 106f, TextUtils.TruncateAt.END).toString()
+            c.drawText(words, r.left + 56f, r.centerY() - (p.ascent() + p.descent()) / 2f, p)
+            if (f.unread && !lit) { chatTabsShade.color = Theme.gold; c.drawCircle(r.right - 24f, r.centerY(), 7f, chatTabsShade) }
+            chatTabRows.add(f.id to r)
+        }
+    }
+    private val chatTabsShade = Paint(Paint.ANTI_ALIAS_FLAG)
 
     // ================================================================ buffs and debuffs over the small map
 

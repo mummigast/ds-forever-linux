@@ -57,8 +57,8 @@ def part_a():
     print("\n-- A the channel (Book b91 / PadMap m210)")
     pm_src = src("WowCompanionSpells", "PadMap.lua")
     bk_src = src("WowCompanionSpells", "Book.lua")
-    chk("A0. PadMap m210, Book b91 and their notes", 'local PV = "m240"' in pm_src and "m210 SINGLE SCREEN MODE'S LAYOUT EDITOR" in pm_src
-        and 'local BV = "b109"' in bk_src and "b91 SINGLE SCREEN MODE'S LAYOUT EDITOR" in bk_src)
+    chk("A0. PadMap m210, Book b91 and their notes", 'local PV = "m241"' in pm_src and "m210 SINGLE SCREEN MODE'S LAYOUT EDITOR" in pm_src
+        and 'local BV = "b110"' in bk_src and "b91 SINGLE SCREEN MODE'S LAYOUT EDITOR" in bk_src)
     W = tep.tct.boot()
     pm = 'WowCompanion.padMap'
     chk("A1. the API is there (wingsSet / wingsPlace)",
@@ -102,7 +102,7 @@ def part_a():
     tep.tct.padtab(W, 39, 38, 0, 1)
     W.execute('runTimers(NOW + 1)')
     chk("A9. the fourth page's 1 is still the mode", W.eval(pm + '.single()') is True)
-    chk("A10. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 114, len(re.findall(r'(?m)^local ', bk_src)))
+    chk("A10. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 115, len(re.findall(r'(?m)^local ', bk_src)))
     chk("A11. wingsSet refuses what is not a value", W.eval(pm + '.wingsSet(7, 20)') is False and W.eval(pm + '.wingsSet(1, 40)') is False
         and W.eval(pm + '.wingsSet(1, -1)') is False)
     W2 = tep.tct.boot()

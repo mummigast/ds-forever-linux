@@ -52,8 +52,8 @@ def part_a():
     print("\n-- A the channel (Book b93 / PadMap m215)")
     pm_src = src("WowCompanionSpells", "PadMap.lua")
     bk_src = src("WowCompanionSpells", "Book.lua")
-    chk("A0. PadMap m215, Book b93 and their notes", 'local PV = "m240"' in pm_src and "m215 THE WINGS' FADE" in pm_src
-        and 'local BV = "b109"' in bk_src and "b93 THE WINGS' FADE" in bk_src)
+    chk("A0. PadMap m215, Book b93 and their notes", 'local PV = "m241"' in pm_src and "m215 THE WINGS' FADE" in pm_src
+        and 'local BV = "b110"' in bk_src and "b93 THE WINGS' FADE" in bk_src)
     W = tep.tct.boot()
     pm = 'WowCompanion.padMap'
     chk("A1. the API is there (menuFade / menuUp)", W.eval('type(%s.menuFade) == "function" and type(%s.menuUp) == "function"' % (pm, pm)) is True)
@@ -104,7 +104,7 @@ def part_a():
     tep.tct.padtab(W, 30)
     W.execute('runTimers(NOW + 1)')
     chk("A12. the Wings' place codes still their own: 22 then 30 = Home spread 30", W.eval(pm + '.dpadState()').wp.split(",")[0] == "30", W.eval(pm + '.dpadState()').wp)
-    chk("A13. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 114, len(re.findall(r'(?m)^local ', bk_src)))
+    chk("A13. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk_src)) == 115, len(re.findall(r'(?m)^local ', bk_src)))
     chk("A14. menuFade refuses what is not a word", W.eval(pm + '.menuFade(1)') is False and W.eval(pm + '.menuFade(nil)') is False)
     W2 = tep.tct.boot()
     W2.execute(pm + '.dpadBar(true); runTimers(NOW + 1)')

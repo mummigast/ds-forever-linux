@@ -20,7 +20,7 @@ package com.jrees.wowcompanion
  *                                 ctsw (PadMap m190: the swing with our top cast bar; a reset = on)
  *                        NEVER   formSlotsBy, smartModel, cdLearn, petSpellBy, petDeadBy, petSeenBy, petNoneBy (PadMap m210 / m211)
  *                                 (learned / remembered game facts); dpadZL,
- *                                 srGone, srBy, srMacros, genUse, fix181, keyProbe, aclOurs, aclReset1, holdGuide, holdN (one-time clean-ups / probes / the app's copies: a
+ *                                 srGone, srBy, srMacros, genUse, fix181, keyProbe, aclOurs, aclReset1, holdGuide, holdN, padGlyphs (one-time clean-ups / probes / the app's copies: a
  *                                 reset would run them again); faceSwap, faceCd, combatFace (crash recovery / learned, never synced);
  *                                 macroRoom (the Macros room's last tab); attack (legacy shared record); padLayout, startOver, castBarTab,
  *                                 castBarShow (cb14: the add-on's copy of castBarCombat, home LAYOUTS), castBarPShow (cb15: the add-on's
@@ -125,7 +125,8 @@ object ResetPlan {
         SPELLS to setOf("formSlotsBy", "smartModel", "cdLearn", "petSpellBy", "petDeadBy", "petSeenBy", "petNoneBy", "dpadZL", "srGone", "srBy", "srMacros", "genUse",
             "fix181", "keyProbe", "aclOurs", "aclReset1", "faceSwap", "faceCd", "combatFace", "macroRoom", "attack", "padLayout", "startOver",
             "castBarTab", "castBarShow", "castBarPShow", "holdGuide",       // m190: hold to cast's probe answer (m194: dropped at load)
-            "holdN"),                                                       // m194: the add-on's copy of Settings' Hold time (the app re-sends it)
+            "holdN",                                                        // m194: the add-on's copy of Settings' Hold time (the app re-sends it)
+            "padGlyphs"),                                                   // the 1.0.56 merge: the add-on's copy of the app's Button glyphs (issue 699; the app re-sends it)
         DB to setOf("pqol", "pskip", "pkeep", "npEnemies", "npFriends", "npFriendsOff", "npFriendsSet", "routeWp", "chatTop", "compassCal",
             "compassCam", "layV", "prdYv", "prdCurve", "camProbe", "calProbe", "qtDefaults", "chatStyleSet2", "cursorSoftSet",
             "realmOf", "realmFixBak", "who",     // Safety k6: the realms each name was seen with, and the orphan keys' fold backups;

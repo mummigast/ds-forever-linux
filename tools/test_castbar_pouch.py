@@ -163,7 +163,7 @@ def part_d(W):
     print("\n-- D no trace")
     chk("D1. no SetCVar / binding / macro call", W.eval('SPYN') == 0, W.eval('SPYN'))
     n_loc = len(re.findall(r'(?m)^local ', SRC["book"]))
-    chk("D2. Book's main chunk adds no local (114)", n_loc == 114, n_loc)
+    chk("D2. Book's main chunk adds no local (115: upstream 1.0.56 CAST)", n_loc == 115, n_loc)
 
 
 W = boot()

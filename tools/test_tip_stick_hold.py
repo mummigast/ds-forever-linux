@@ -66,7 +66,7 @@ def hold(L, on):
 def main():
     it = src("WowCompanionInteract", "Interact.lua")
     bk = src("WowCompanionSpells", "Book.lua")
-    chk("0. Interact i190 and Book b107, their notes quote the user", 'local IV = "i200"' in it and 'local BV = "b109"' in bk
+    chk("0. Interact i190 and Book b107, their notes quote the user", 'local IV = "i201"' in it and 'local BV = "b110"' in bk
         and "hold the camera if the tooltip calls for it" in it and "hold the camera if the tooltip calls for it" in bk)
 
     L, errs = world()
@@ -128,7 +128,7 @@ def main():
     bstart = bk.index("-- b107 THE TOOLTIP'S STICK HOLD")
     bblock = bk[bstart:bk.index("P2.P4[39]", bstart) + 60]
     chk("E2. Book's code 39 calls nothing of the game", not re.search(r'SetCVar|SetBinding|Macro', bblock))
-    chk("E3. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk)) == 114, len(re.findall(r'(?m)^local ', bk)))
+    chk("E3. Book's main chunk adds no local", len(re.findall(r'(?m)^local ', bk)) == 115, len(re.findall(r'(?m)^local ', bk)))
 
     print("\n%d passed, %d failed" % (passes, len(fails)))
     sys.exit(1 if fails else 0)

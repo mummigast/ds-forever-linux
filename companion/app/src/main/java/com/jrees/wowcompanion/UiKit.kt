@@ -742,6 +742,41 @@ object UiKit {
         if (focus) focus(c, r)
     }
 
+    /**
+     * issue 693: HOME'S CHAT TAB BAND, the twin of the map's zone band beside it (the owner: "make sure that it looks fancy and fits
+     * esthetically"): the open tab's name ([label], already translated) centred in its chat [colour] on the game's zone bar plate, and
+     * at its right end a square button of the same plate with a gold chevron (down; up while the list is [open], a soft gold wash then),
+     * a gold dot on its corner while another tab has something unread ([unread]). [r] is the whole band, button included.
+     */
+    fun chatTabBand(c: Canvas, r: RectF, label: String, colour: Int, open: Boolean, unread: Boolean, down: Boolean = false) {
+        val bs = r.height()
+        val btn = RectF(r.right - bs, r.top, r.right, r.bottom)
+        val band = RectF(r.left, r.top, btn.left - 6f, r.bottom)
+        bandPlate(c, band)
+        val p = bodyPaint(zoneTextSize(label, band.width(), band.height()), colour).apply {
+            textAlign = Paint.Align.CENTER; setShadowLayer(3f, 0f, 1f, Color.BLACK)
+        }
+        c.drawText(fitEnd(label, p, band.width() - ZONE_TEXT_INSET), band.centerX(), band.centerY() - (p.ascent() + p.descent()) / 2f, p)
+        pressed(c, btn, down) {
+            bandPlate(c, btn)
+            if (open) glow(c, RectF(btn.left + bs * 0.16f, btn.top + bs * 0.16f, btn.right - bs * 0.16f, btn.bottom - bs * 0.16f), SOFT_GOLD, 0.7f)
+            val cx = btn.centerX(); val cy = btn.centerY(); val a = bs * 0.17f
+            chev.reset()
+            if (open) { chev.moveTo(cx - a, cy + a * 0.5f); chev.lineTo(cx + a, cy + a * 0.5f); chev.lineTo(cx, cy - a * 0.6f) }
+            else { chev.moveTo(cx - a, cy - a * 0.5f); chev.lineTo(cx + a, cy - a * 0.5f); chev.lineTo(cx, cy + a * 0.6f) }
+            chev.close()
+            pFlat.style = Paint.Style.FILL; pFlat.color = Color.BLACK; pFlat.alpha = 150
+            c.save(); c.translate(0f, 2f); c.drawPath(chev, pFlat); c.restore()
+            pFlat.alpha = 255; pFlat.color = Theme.gold; c.drawPath(chev, pFlat)
+            pFlat.style = Paint.Style.STROKE; pFlat.strokeWidth = 1.5f; pFlat.color = Color.rgb(120, 84, 20); c.drawPath(chev, pFlat)
+        }
+        if (unread) {
+            pFlat.style = Paint.Style.FILL; pFlat.color = Color.BLACK; c.drawCircle(btn.right - 9f, btn.top + 9f, 9f, pFlat)
+            pFlat.color = Theme.gold; c.drawCircle(btn.right - 9f, btn.top + 9f, 7f, pFlat)
+        }
+    }
+    private val chev = android.graphics.Path()
+
     /** a drawn envelope in the HUD's colours (no kit picture on the device yet): the parchment body, its flap's V, a gold edge */
     private fun envelope(c: Canvas, b: RectF) {
         pFlat.style = Paint.Style.FILL; pFlat.color = Color.rgb(222, 205, 168)
@@ -1311,7 +1346,8 @@ object UiKit {
     fun itemPlate(c: Canvas, r: RectF, icon: Bitmap?, name: String, colour: Int = Theme.text, count: Int = 0,
                   price: Long = -1, affordable: Boolean = true, selected: Boolean = false, unusable: Boolean = false,
                   edge: Int = 0, available: Boolean = true, qty: Int = 0, canLess: Boolean = true,
-                  canMore: Boolean = true, lessGlyph: String? = null, moreGlyph: String? = null) {
+                  canMore: Boolean = true, lessGlyph: String? = null, moreGlyph: String? = null,
+                  costs: List<Pair<Bitmap?, String>>? = null) {
         val s = r.height() - 20f
         if (selected) glow(c, RectF(r.left - 8f, r.top - 8f, r.right + 8f, r.bottom + 8f), Theme.gold, 0.6f)
         val plate = tex("plate")
@@ -1322,11 +1358,24 @@ object UiKit {
         val tx = r.left + s + 18f
         val room = r.right - 22f - tx
         val p = bodyPaint(27f, when { !available -> Theme.dim; unusable -> Theme.unusable; else -> colour })
-        if (price >= 0) {
+        if (price >= 0 || costs != null) {
             val shown = TextUtils.ellipsize(Tr.t(name), p, room, TextUtils.TruncateAt.END).toString()
             c.drawText(Tr.t(shown), tx, r.top + 24f - p.ascent() * 0.78f, p)
-            money(c, price, tx, r.bottom - 38f, 27f,
-                when { !available -> Theme.dim; affordable -> Theme.text; else -> Theme.unusable })
+            val tone = when { !available -> Theme.dim; affordable -> Theme.text; else -> Theme.unusable }
+            var mx = tx
+            if (costs == null || price > 0) mx = money(c, maxOf(0L, price), tx, r.bottom - 38f, 27f, tone) + 16f
+            // fix/trade-currency (Interact i194): what it costs besides money, each its icon and amount (VendorCosts), in the price's tone
+            if (costs != null) {
+                val cy = r.bottom - 38f; val ic = 32f
+                val pn = numberPaint(27f, tone)
+                for ((bmp, words) in costs) {
+                    if (mx + ic + 6f + pn.measureText(words) > r.right - 22f) break
+                    if (bmp != null) c.drawBitmap(bmp, null, RectF(mx, cy - ic / 2f, mx + ic, cy + ic / 2f), if (!available) pGrey else pBmp)
+                    mx += ic + 6f
+                    c.drawText(words, mx, cy - (pn.ascent() + pn.descent()) / 2f, pn)
+                    mx += pn.measureText(words) + 16f
+                }
+            }
         } else if (p.measureText(name) <= room) {
             c.drawText(Tr.t(name), tx, r.centerY() - (p.ascent() + p.descent()) / 2f, p)
         } else {
@@ -6713,10 +6762,17 @@ object UiKit {
      * "role_tank", "mark_leader", "ready_yes" ...) or both (the mark left of the word's place).
      */
     fun playerLine(c: Canvas, r: RectF, status: String, name: String, colour: Int, line2: String, chosen: Boolean,
-                   word: String? = null, mark: String? = null, mark2: String? = null, nameMark: String? = null) {
+                   word: String? = null, mark: String? = null, mark2: String? = null, nameMark: String? = null, classFile: String? = null) {
         listLine(c, r, chosen)
         tex("status_$status")?.let { c.drawBitmap(it, null, RectF(r.left + 22f, r.centerY() - 15f, r.left + 52f, r.centerY() + 15f), pixel) }
         var right = r.right - 24f
+        // the friends screens (2026-12-11, the user: "look like the game's window"): the class's picture at the right end of a player
+        // who is in the game, as the game's friends list shows the character's class; the word and the marks stand left of it
+        if (classFile != null) classIcon(classFile)?.let {
+            val s = minOf(56f, r.height() - 36f)
+            c.drawBitmap(it, null, RectF(right - s, r.centerY() - s / 2f, right, r.centerY() + s / 2f), pBmp)
+            right -= s + 16f
+        }
         if (word != null && word.isNotEmpty()) {
             val pw = bodyPaint(23f, Theme.dim).apply { textAlign = Paint.Align.RIGHT }
             c.drawText(Tr.t(word), right, r.centerY() - (pw.ascent() + pw.descent()) / 2f, pw)
@@ -6732,14 +6788,31 @@ object UiKit {
         // Favorite, anchored to the name's right): 30 px (the game's 17 at our scale), 8 px after the name; the name gives up its room
         val nm = nameMark?.let { tex(it) }
         val shown = TextUtils.ellipsize(Tr.t(name), pn, if (nm != null) room - 38f else room, TextUtils.TruncateAt.END).toString()
-        c.drawText(Tr.t(shown), r.left + 68f, r.top + 34f - (pn.ascent() + pn.descent()) / 2f, pn)
+        val y1 = r.centerY() - 16f; val y2 = r.centerY() + 18f        // a 100 px row: 34 / 68 from its top, as before
+        c.drawText(Tr.t(shown), r.left + 68f, y1 - (pn.ascent() + pn.descent()) / 2f, pn)
         if (nm != null) {
             val x = r.left + 68f + pn.measureText(shown) + 8f
-            c.drawBitmap(nm, null, RectF(x, r.top + 34f - 15f, x + 30f, r.top + 34f + 15f), pBmp)
+            c.drawBitmap(nm, null, RectF(x, y1 - 15f, x + 30f, y1 + 15f), pBmp)
         }
         val p2 = bodyPaint(22f, Theme.dim)
         c.drawText(Tr.t(TextUtils.ellipsize(line2, p2, room, TextUtils.TruncateAt.END).toString()), r.left + 68f,
-            r.top + 68f - (p2.ascent() + p2.descent()) / 2f, p2)
+            y2 - (p2.ascent() + p2.descent()) / 2f, p2)
+    }
+
+    /**
+     * A SECTION HEAD of a player list over [r] (the game's friends list: its Online / Offline groups): the words in gold at the left,
+     * the count in grey after them, a thin rule to the right end.
+     */
+    fun listSection(c: Canvas, r: RectF, label: String, count: Int) {
+        val p = bodyPaint(24f, Theme.gold)
+        val cy = r.centerY() + 2f
+        val txt = Tr.t(label)
+        c.drawText(txt, r.left + 22f, cy - (p.ascent() + p.descent()) / 2f, p)
+        val x = r.left + 22f + p.measureText(txt) + 12f
+        val pc = bodyPaint(22f, Theme.dim)
+        c.drawText("$count", x, cy - (pc.ascent() + pc.descent()) / 2f, pc)
+        val x2 = x + pc.measureText("$count") + 16f
+        if (x2 < r.right - 20f) paneRule(c, x2, cy, r.right - 12f)
     }
 
     /**

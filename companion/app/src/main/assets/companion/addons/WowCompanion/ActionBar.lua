@@ -2236,7 +2236,21 @@ end
 -- interact, the targeting bars) get no cell. Each layout button carries its cell (`c`) only while the built cell is what it shows.
 local TC = { want = {}, frozen = {}, row = nil, sig = nil }
 local TC_LAYER = { n = 1, lt = 2, rt = 3, lr = 4 }
+-- issue 695 CAST FROM THE SPELLBOOK (a player: cast portals and teleports from the book outside of combat): the row's last column is
+-- the Spellbook's own cast cell. Empty (no secure action) until Book.lua ARMS it with the spell a finger chose (WC.touchCastArm, out of
+-- combat only); the tap on it right after is ONE hardware press = ONE cast, and its post-click empties it again. An arm left unused
+-- empties itself after TC_BOOK_S, and a fight's start empties it before the lockdown (a fight never meets an armed cell).
+local TC_BOOK, TC_BOOK_S = 39, 3
+TC.book = { btn = nil, id = nil, n = 0 }
+local function tcBookSet(id)
+    local b = TC.book.btn
+    if not b or S(InCombatLockdown) ~= false then return false end
+    local ok = pcall(function() b:SetAttribute("type", id and "spell" or nil); b:SetAttribute("spell", id) end)
+    if ok then TC.book.id = id end
+    return ok
+end
 local function tcInit(btn, col)
+    if col == TC_BOOK then TC.book.btn = btn; tcBookSet(TC.book.id) return end
     local w = TC.want[col]
     btn:SetAttribute("type", w and w.type or nil)
     btn:SetAttribute("action", w and w.action or nil)
@@ -2261,12 +2275,28 @@ local function tcSync(layers)
     local pad = WC.pad
     if sig ~= TC.sig and S(InCombatLockdown) == false and type(pad) == "table" and type(pad.secureRow) == "function" then
         TC.want = want
-        local ok, row = pcall(pad.secureRow, "tcast", 32, tcInit, nil)
+        local ok, row = pcall(pad.secureRow, "tcast", TC_BOOK + 1, tcInit, function(col) if col == TC_BOOK then tcBookSet(nil) end end)
         TC.row = (ok and type(row) == "number") and row or nil
         TC.sig = TC.row and sig or nil
         if not TC.row then TC.frozen = {} end
     end
     return want
+end
+
+-- issue 695: the Spellbook's cast cell (its column on "tcast"), armed with [id] for the tap that follows; false = not now (a fight, no row)
+WC.touchCastBookCol = TC_BOOK
+WC.touchCastArm = function(id)
+    if type(id) ~= "number" or id <= 0 or not TC.book.btn then return false end
+    if not tcBookSet(id) then return false end
+    TC.book.n = TC.book.n + 1
+    local n = TC.book.n
+    C_Timer.After(TC_BOOK_S, function() if TC.book.n == n and TC.book.id then tcBookSet(nil) end end)
+    return true
+end
+do
+    local f = CreateFrame("Frame")
+    pcall(f.RegisterEvent, f, "PLAYER_REGEN_DISABLED")         -- just before the lockdown: an armed cell empties
+    f:SetScript("OnEvent", function() if TC.book.id then tcBookSet(nil) end end)
 end
 
 local function classActions()
@@ -3954,9 +3984,18 @@ end
 -- PAD3 X, PAD4 Y - the user, m119: "the inspect glyph is Y not X"; the app's harvested rev_a / rev_b / rev_x / rev_y art is keyed the
 -- same, Back = rev_b); the layout setting picks the set: "plain" the lettered Ltr_*, else the white Nintendo Rev_* (m120). Where the
 -- letter is drawn is the ABXY location (NB.AT_SWAP), never a relabel. The D-pad: the generic arrows.
-function WC.padGlyphAtlas(key)
+-- THE GLYPH SET ITS OWN (issue 699: one screen mode showed Nintendo buttons with Xbox chosen - the glyphs followed the ABXY
+-- location): the app's Button glyphs setting arrives as db.padGlyphs ("rev" Nintendo, "ltr" Xbox, "shp" PlayStation: the lettered set,
+-- the game has no PlayStation faces here), sent after Book b99's code 33; none yet = the old rule (the layout's)
+function WC.padGlyphsPlain()
     local db = rawget(_G, "WowCompanionSpellsDB")
-    local set = (type(db) == "table" and db.padLayout == "plain") and "Ltr_" or "Rev_"
+    if type(db) ~= "table" then return false end
+    if db.padGlyphs == "rev" then return false end
+    if db.padGlyphs == "ltr" or db.padGlyphs == "shp" then return true end
+    return db.padLayout == "plain"
+end
+function WC.padGlyphAtlas(key)
+    local set = WC.padGlyphsPlain() and "Ltr_" or "Rev_"
     local letter = ({ PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y" })[key]
     if letter then return { "Gamepad_" .. set .. letter .. "_64" } end
     local d = ({ PADDUP = "Up", PADDDOWN = "Down", PADDLEFT = "Left", PADDRIGHT = "Right" })[key]
@@ -3969,8 +4008,7 @@ end
 NB.RING_FACE = { PAD1 = "a", PAD2 = "b", PAD3 = "x", PAD4 = "y" }
 NB.RING_DIR = { PADDLEFT = "left", PADDUP = "up", PADDRIGHT = "right", PADDDOWN = "down" }
 function NB.RING_GLYPH(key, pressed)
-    local db = rawget(_G, "WowCompanionSpellsDB")
-    local plain = type(db) == "table" and db.padLayout == "plain"
+    local plain = WC.padGlyphsPlain()
     local l = NB.RING_FACE[key]
     if l then
         if plain then return "gamepad-xbox1-button" .. l .. (pressed and "-down" or "-normal") end

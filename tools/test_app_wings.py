@@ -55,8 +55,8 @@ def part_a():
     print("\n-- A the channel (Book b99 / PadMap m224)")
     pm_src = src("WowCompanionSpells", "PadMap.lua")
     bk_src = src("WowCompanionSpells", "Book.lua")
-    chk("A0. PadMap m224, Book b99 and their notes", 'local PV = "m240"' in pm_src and "m224 THE APP DRAWS THE TOP WINGS" in pm_src
-        and 'local BV = "b109"' in bk_src and "b99 THE APP DRAWS THE TOP WINGS" in bk_src)
+    chk("A0. PadMap m224, Book b99 and their notes", 'local PV = "m241"' in pm_src and "m224 THE APP DRAWS THE TOP WINGS" in pm_src
+        and 'local BV = "b110"' in bk_src and "b99 THE APP DRAWS THE TOP WINGS" in bk_src)
     W = tep.tct.boot()
     pm = 'WowCompanion.padMap'
     chk("A1. the API is there (appWings / appWingsOn)",
@@ -101,7 +101,7 @@ def part_a():
     W.execute('runTimers(NOW + 1)')
     chk("A11. ... (a stale pick: still 1)", aw() == 1, aw())
     n_loc = len(re.findall(r'(?m)^local ', bk_src))
-    chk("A12. Book's main chunk adds no local (114, as b98)", n_loc == 114, n_loc)
+    chk("A12. Book's main chunk adds no local (115: upstream 1.0.56 CAST, as b98)", n_loc == 115, n_loc)
     W2 = tep.tct.boot()
     W2.execute(pm + '.dpadBar(true); runTimers(NOW + 1)')
     chk("A13. a /reload: 0 (in memory only)", W2.eval(pm + '.dpadState()').aw == 0)
