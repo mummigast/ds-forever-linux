@@ -3960,7 +3960,7 @@ end)()
 -- drops' and rewards' game tooltips go out as the reward tooltips do (q63's {"type":"qrtip"}, read by Interact's WC.tipOf), the
 -- current dungeon's by themselves after the documents.
 WC.djt = (function()
-    local M = { V = "djt1", D_MAX = 48, B_MAX = 30, L_MAX = 40, Q_MAX = 40, R_MAX = 8, TXT = 240, AGAIN_S = 20,
+    local M = { V = "djt1", D_MAX = 48, B_MAX = 30, L_MAX = 80, Q_MAX = 40, R_MAX = 8, TXT = 240, AGAIN_S = 20,
                 set = 0, at = -1000, sig = nil, docs = nil, gen = 0, order = nil }
     local function ns()
         local n = rawget(_G, "ForeverDungeonJournal_NS")
@@ -4098,9 +4098,49 @@ WC.djt = (function()
         end
         return npc, nil, 0
     end
+    -- feat/dj-sm-wings (2026-12-15): the journal add-on lists two of Scarlet Monastery's four wings; the other two come from here, in
+    -- its own table shape, only while its table lacks them (an add-on update that adds them wins). Item ids checked against Wowhead's
+    -- Forever database; npc ids' portraits ship with the app (assets/companion/dj-portraits).
+    local SUPP = {
+        ["Scarlet Monastery: Armory"] = {
+            level = "32-42", location = "Tirisfal Glades", icon = "Interface\\Icons\\INV_Helmet_25",
+            description = "The armory wing of the Scarlet Monastery, where the Crusade's champions train under Herod.",
+            bosses = {
+                { name = "Herod", npcID = 3975, level = 40,
+                  description = "The Scarlet Champion. Whirlwinds, and enrages at low health; Scarlet Trainees rush in when he falls.",
+                  loot = { {7717, "Ravager", "Two-Hand, Axe", 3}, {7718, "Herod's Shoulder", "Shoulder, Mail", 3},
+                           {7719, "Raging Berserker's Helm", "Head, Mail", 3}, {274295, "Band of Crimson Light", "Finger", 3},
+                           {10330, "Scarlet Leggings", "Legs, Mail", 3} } },
+            },
+        },
+        ["Scarlet Monastery: Cathedral"] = {
+            level = "35-45", location = "Tirisfal Glades", icon = "Interface\\Icons\\INV_Helmet_12",
+            description = "The cathedral wing of the Scarlet Monastery, seat of High Inquisitor Whitemane and Scarlet Commander Mograine.",
+            bosses = {
+                { name = "High Inquisitor Fairbanks", npcID = 4542, level = 40,
+                  description = "Kept in the cathedral's side chamber.",
+                  loot = { {19507, "Inquisitor's Shawl", "Shoulder, Cloth", 3}, {19508, "Branded Leather Bracers", "Wrist, Leather", 3},
+                           {19509, "Dusty Mail Boots", "Feet, Mail", 3} } },
+                { name = "Scarlet Commander Mograine", npcID = 3976, level = 42,
+                  description = "Falls first - then Whitemane raises him with Scarlet Resurrection.",
+                  loot = { {7723, "Mograine's Might", "Two-Hand, Mace", 3}, {7726, "Aegis of the Scarlet Commander", "Off Hand, Shield", 3},
+                           {7724, "Gauntlets of Divinity", "Hands, Mail", 3}, {10330, "Scarlet Leggings", "Legs, Mail", 3} } },
+                { name = "High Inquisitor Whitemane", npcID = 3977, level = 42,
+                  description = "Leader of the Monastery. Puts her foes to sleep and resurrects Mograine.",
+                  loot = { {7720, "Whitemane's Chapeau", "Head, Cloth", 3}, {7721, "Hand of Righteousness", "One-Hand, Mace", 3},
+                           {7722, "Triune Amulet", "Neck", 3} } },
+            },
+        },
+    }
     -- the dungeons in level order (then name), at most D_MAX
     local function dungeons(db)
         local list = {}
+        for name, d in pairs(SUPP) do
+            if rawget(db, name) == nil then
+                local lo, hi = range(d.level)
+                list[#list + 1] = { name = name, d = d, lo = lo, hi = hi }
+            end
+        end
         for name, d in pairs(db) do
             if type(name) == "string" and type(d) == "table" then
                 local lo, hi = range(d.level)
@@ -4133,7 +4173,7 @@ WC.djt = (function()
                 if type(bo) == "table" and str(bo.name) then
                     local okP, npc, portrait, pic = pcall(portraitOf, n, bo)
                     if not okP then npc, portrait, pic = 0, nil, 0 end
-                    b[#b + 1] = { str(bo.name), tonumber(type(lvs) == "table" and lvs[bo.name] or nil) or 0, items(bo.loot, true),
+                    b[#b + 1] = { str(bo.name), tonumber(type(lvs) == "table" and lvs[bo.name] or nil) or num(bo.level) or 0, items(bo.loot, true),
                                   npc or 0, portrait or "", pic or 0 }
                 end
             end

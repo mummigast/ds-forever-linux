@@ -164,6 +164,10 @@ sealed class BridgeMsg {
     data class AddonsPc(val o: JSONObject) : BridgeMsg()
     /** Desktop asks for one part of an imported add-on's file ("addon_file_get"); answered by PcAddonsWant.serve */
     data class AddonFileGet(val o: JSONObject) : BridgeMsg()
+    /** feat/dj-portraits: Desktop's answer to "dj_portrait_get" - one Dungeon Journal boss portrait's .tga bytes ([data] base64), or
+     *  the error ([why]) when the PC has no such file; handed to DjPortraits */
+    data class DjPortrait(val p: String, val data: String) : BridgeMsg()
+    data class DjPortraitErr(val p: String, val why: String) : BridgeMsg()
     /**
      * feat/pause-power: Desktop's answers to "end_session": [done] false = "session_ending" (it heard, the close runs), true =
      * "session_ended": [wow] = closed | none (no PC WoW of ours was open) | left (it would not close: [why]), [putBack] = the PC's
@@ -215,6 +219,9 @@ object BridgeProtocol {
      *  bundled add-on set into the PC game (it only did at its own start or a button); it answers {"t":"addons", ..., "result"} */
     fun addonsInstall(): String = JSONObject().put("t", "addons_install").toString()
     fun bnetReady(): String = JSONObject().put("t", "bnet_ready").toString()
+    /** feat/dj-portraits: ask the PC for one Dungeon Journal boss portrait by its add-on-relative path (the game and its add-on are on
+     *  the PC, so the Thor has no copy); answered by "dj_portrait" / "dj_portrait_err" */
+    fun djPortraitGet(rel: String): String = JSONObject().put("t", "dj_portrait_get").put("p", rel).toString()
     /** Desktop 0.2.32: RTSP timed out twice with HTTP fine: check (and heal) the streaming host; answered by host_check_result */
     fun hostCheck(): String = JSONObject().put("t", "host_check").toString()
     /** Desktop 0.2.32: the PC's half of Test connection (ports, RTSP, encoder, screen, controller); answered by pc_test_result */
@@ -309,6 +316,8 @@ object BridgeProtocol {
             "ps_written" -> BridgeMsg.PsWritten(o)
             "addons_pc" -> BridgeMsg.AddonsPc(o)
             "addon_file_get" -> BridgeMsg.AddonFileGet(o)
+            "dj_portrait" -> BridgeMsg.DjPortrait(o.optString("p"), o.optString("data"))
+            "dj_portrait_err" -> BridgeMsg.DjPortraitErr(o.optString("p"), o.optString("why"))
             "session_ending" -> BridgeMsg.SessionEnd(done = false)
             "session_ended" -> BridgeMsg.SessionEnd(done = true, wow = o.optString("wow"), putBack = o.optBoolean("put_back"), why = o.optString("why"))
             else -> BridgeMsg.Unknown(t)

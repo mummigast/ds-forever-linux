@@ -96,6 +96,23 @@ class DungeonJournalTest {
         assertNull(DungeonJournal.djOf(cave, b))
     }
 
+    // fix/dj-dupes (the user, 2026-12-15: "duplicates in journal, like Stockade and Stormwind Stockade"): a journal name INSIDE the atlas's
+    // longer one joins it; and a dungeon's wings (the user: "All should be treated like 4 separate instances") list only their own bosses
+    @Test fun aShortJournalNameJoinsTheLongerAtlasName() {
+        val pen = dg("sp", "Stormwind Testing Pen", 24, 32, listOf("Pen Boss"))
+        val abbey = dg("ab", "Made Up Abbey", 30, 45, listOf("Yard One", "Yard Two", "Shelf One", "Shelf Two"))
+        val b = DjTab.Book().apply {
+            onDoc(JSONObject().put("type", "djt").put("ok", true).put("set", 7).put("cur", 0).put("why", "").put("plv", 30)
+                .put("d", arr(arr("The Testing Pen", 24, 32, "", 1, 0, 0), arr("Made Up Abbey: Yard", 30, 38, "", 1, 0, 0),
+                    arr("Made Up Abbey: Shelf", 33, 41, "", 1, 0, 0))))
+            onDoc(JSONObject().put("type", "djtd").put("set", 7).put("k", 2).put("b", arr(arr("Yard One", 31, arr(arr(4101, "Yard Ring", "Finger", 3))))).put("q", arr()))
+        }
+        val es = DungeonJournal.entries(DungeonAtlas.Atlas(listOf(pen, abbey)), b)
+        assertEquals("one entry each; the pen once", listOf("The Testing Pen", "Made Up Abbey: Yard", "Made Up Abbey: Shelf"), es.map { it.name })
+        assertEquals("sp", es[0].atlas?.id)
+        assertEquals("a wing: its journal's bosses only, not the whole abbey's", listOf("Yard One"), DungeonJournal.bosses(es[1], b).map { it.name })
+    }
+
     @Test fun theWordsHaveEsAndFr() {
         val dir = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "companion/app/src/main/assets/companion/i18n") }.first { it.isDirectory }
         val es = JSONObject(java.io.File(dir, "es.json").readText()).getJSONObject("plain")

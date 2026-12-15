@@ -2010,6 +2010,9 @@ mrTake = function(via, force)
         mr.pend = not mrIsHolder()                         -- ok but not the holder = queued behind another (v11) or a fight's ENTER
         mr.backOn, mr.leaveOn = spec.back ~= nil, spec.leave ~= nil
         if mrVer(c) >= 3 and type(c.bnext) == "function" then CALL(c.bnext, MR_ID, mr.bnext) end
+        -- fix/dj-map-empty (the user, 2026-12-15: the Journal opened from the map "is the wrong one" until the Quests room was shown
+        -- once): the room's own row took the window without the guest hold's call, so the Dungeon Journal's documents never went out
+        if type(WC.djt) == "table" and type(WC.djt.shown) == "function" then pcall(WC.djt.shown) end
         mrNote(mr.pend and "taken-pending" or (via == "touch" and "taken-touch" or "taken"))
     else
         why = (okC and type(why) == "string" and WC.isPlain(why)) and why or "error"

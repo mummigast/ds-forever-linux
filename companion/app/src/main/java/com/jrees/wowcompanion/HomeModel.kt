@@ -1033,6 +1033,15 @@ class HomeBack {
             who != null && who in left && nowMs - leftAtMs in 0..windowMs
 
         /**
+         * fix/dj-b-echo (the user, 2026-12-15: "When I look at a dungeon, and then press B for back, it closes DJ out to homescreen"):
+         * the controller's B reaches the app directly (DirectPad) AND the game (the stream); the room steps back on the direct press and
+         * re-points the game's B (now "Home", the list shown), so the game's copy of the SAME press came back as "B went Home". A B
+         * release within [windowMs] of a direct B the room [room] took is that echo. [room] = the room that took it, [current] the one shown.
+         */
+        fun isDirectBEcho(room: String?, current: String, bAtMs: Long, nowMs: Long, windowMs: Long = 800L): Boolean =
+            room != null && room == current && nowMs - bAtMs in 0..windowMs
+
+        /**
          * a B release of a WHEEL's guest (the user on 1.0.9-test18: "The b animation on the radicals plays and then plays again when its at
          * the bottom of the screen"): B on the item / spell / pause wheel frees "radial" in the game (Quests q17), and the release came back
          * here as "B went Home", so the bar's Home disc played its press AGAIN after the wheel's own close had played. The wheel's close is

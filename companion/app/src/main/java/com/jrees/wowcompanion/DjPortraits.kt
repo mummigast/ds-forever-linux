@@ -1,5 +1,6 @@
 package com.jrees.wowcompanion
 
+import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -24,6 +25,21 @@ import java.util.concurrent.Executors
 object DjPortraits {
     /** the game's AddOns folder now (null: no game folder picked yet); the off-device tests set their own */
     @Volatile var root: () -> File? = { LauncherHooks.flavorRoot()?.let { File(it, "Interface/AddOns") } }
+    /**
+     * feat/dj-portraits (the user, 2026-12-15: boss portraits show only a skull on the stream): the STREAMING EDITION runs the game and
+     * the Dungeon Journal add-on on the PC, so [root] on the Thor has none of the add-on's portrait files. [cacheRoot] is where portraits
+     * fetched from the PC are written (an app-private folder); [fetch] asks the PC for one that is in neither place (the bridge's
+     * "dj_portrait_get"). Both null on the local edition, where [root] alone has them.
+     */
+    @Volatile var cacheRoot: () -> File? = { null }
+    @Volatile var fetch: ((String) -> Unit)? = null
+    /**
+     * feat/dj-portraits (the user, 2026-12-15): boss portraits BUNDLED IN THE APK, keyed by creature npc id. Captured once from the
+     * Forever client (its own SetPortraitTextureFromCreatureDisplayID render) and shipped as assets/companion/dj-portraits/<npc>.tga, so
+     * the streaming edition - where the add-on's own picture files are on the PC, not the device - still draws a real portrait. This
+     * returns the AssetManager that holds them (null: not wired yet). [getByNpc] reads them; the add-on path ([get]) stays as a fallback.
+     */
+    @Volatile var assets: () -> AssetManager? = { null }
     /** decode on the caller's thread (the off-device renders) */
     @Volatile var sync = false
     /** a picture read and decoded: the rooms showing the journal redraw */
@@ -77,16 +93,67 @@ object DjPortraits {
         return null
     }
 
-    private fun readNow(s: String): Bitmap? {
-        val dir = root() ?: run { synchronized(this) { missing[s] = SystemClock.uptimeMillis() }; return null }
+    /**
+     * feat/dj-portraits: the bundled portrait for creature [npc] (assets/companion/dj-portraits/<npc>.tga), decoded and cached, or null
+     * when none is shipped for it. Same background-read + [onReady] redraw as [get]; the cache key "@npc/<id>" never clashes with a path.
+     */
+    fun getByNpc(npc: Int): Bitmap? {
+        if (npc <= 0) return null
+        val s = "@npc/$npc"
+        cache.get(s)?.let { return it }
+        synchronized(this) {
+            missing[s]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null else missing.remove(s) }
+            if (sync) return readNpcNow(s, npc)
+            if (!loading.add(s)) return null
+        }
+        io.execute {
+            val ok = readNpcNow(s, npc) != null
+            synchronized(this) { loading.remove(s) }
+            if (ok) main.post { for (l in onReady) runCatching { l() } }
+        }
+        return null
+    }
+
+    private fun readNpcNow(s: String, npc: Int): Bitmap? {
         val bmp = runCatching {
+            assets()?.open("companion/dj-portraits/$npc.tga")?.use { it.readBytes() }
+        }.getOrNull()?.let { TgaFile.decode(it) }?.let { Bitmap.createBitmap(it.argb, it.w, it.h, Bitmap.Config.ARGB_8888) }
+        synchronized(this) { if (bmp == null) missing[s] = SystemClock.uptimeMillis() else cache.put(s, bmp) }
+        return bmp
+    }
+
+    private fun readNow(s: String): Bitmap? {
+        // the local AddOns first (the local edition has them there); then the PC-fetched cache (the streaming edition)
+        val bmp = decodeUnder(root(), s) ?: decodeUnder(cacheRoot(), s)
+        synchronized(this) { if (bmp == null) missing[s] = SystemClock.uptimeMillis() else cache.put(s, bmp) }
+        // streaming edition: neither place had it - ask the PC (the missing mark + loading set throttle the repeat for RETRY_MS)
+        if (bmp == null) fetch?.let { runCatching { it(s) } }
+        return bmp
+    }
+
+    /** decode the portrait [s] under [dir], a file plainly inside it only (a link out of it is not followed); null if absent / bad */
+    private fun decodeUnder(dir: File?, s: String): Bitmap? {
+        dir ?: return null
+        return runCatching {
             val f = File(dir, s)
-            // a file under AddOns only, as said (a link out of it is not followed)
             if (!f.isFile || f.length() > MAX_BYTES || !f.canonicalPath.startsWith(dir.canonicalPath + File.separator)) null
             else TgaFile.decode(f.readBytes())?.let { Bitmap.createBitmap(it.argb, it.w, it.h, Bitmap.Config.ARGB_8888) }
         }.getOrNull()
-        synchronized(this) { if (bmp == null) missing[s] = SystemClock.uptimeMillis() else cache.put(s, bmp) }
-        return bmp
+    }
+
+    /** feat/dj-portraits: a portrait fetched from the PC. [rel] its add-on path, [bytes] the .tga file: written into [cacheRoot], then
+     *  the miss is dropped and the journal rooms redraw. A path not plainly inside the cache, or no cache set, is ignored. */
+    fun receive(rel: String?, bytes: ByteArray) {
+        val s = safe(rel) ?: return
+        val dir = cacheRoot() ?: return
+        val ok = runCatching {
+            val f = File(dir, s)
+            if (!f.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return
+            f.parentFile?.mkdirs(); f.writeBytes(bytes); true
+        }.getOrDefault(false)
+        if (!ok) return
+        synchronized(this) { missing.remove(s); cache.remove(s); loading.remove(s) }
+        main.post { for (l in onReady) runCatching { l() } }
     }
 
     /** everything forgotten (the tests; a new add-on install) */

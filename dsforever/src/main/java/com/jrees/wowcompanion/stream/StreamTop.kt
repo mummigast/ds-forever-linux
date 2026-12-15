@@ -403,7 +403,13 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
                 // the user's ruling 2026-11-18: the PC's stream WoW at this Thor's own UI scale (Desktop puts the PC's back after)
                 uiScale = { thorUiScale() },
                 // Polestar progress follows (the user's pick 2026-11-18): the Thor game's Polestar.lua files, only down a pinned wss connection
-                polestar = { if (h.bridgeTls && h.bridgeFingerprint.isNotEmpty()) polestarCtx() else null }).also { bridge = it }
+                polestar = { if (h.bridgeTls && h.bridgeFingerprint.isNotEmpty()) polestarCtx() else null }).also { b ->
+                    bridge = b
+                    // feat/dj-portraits: the Dungeon Journal's boss pictures live in the add-on's folder on the PC, not on this Thor -
+                    // keep PC-fetched copies in an app-private folder, and ask the PC for any the journal wants that we do not have yet
+                    com.jrees.wowcompanion.DjPortraits.cacheRoot = { java.io.File(activity.filesDir, "dsforever/dj-portraits") }
+                    com.jrees.wowcompanion.DjPortraits.fetch = { rel -> worker.execute { b.askDjPortrait(rel) } }
+                }
         }, "${h.desktopId}@${h.address}:${h.bridgePort}")
     }
 

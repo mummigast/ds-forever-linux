@@ -46,6 +46,11 @@ class QuestsView(
     @Suppress("unused") private val onShowOnMap: (JSONObject) -> Unit,
 ) : View(context), RoomKeep {
 
+    // feat/dj-portraits (2026-12-15): the bundled boss portraits live in the APK's assets; wire the reader once (both editions host the
+    // Dungeon Journal pane here). applicationContext: no View leak.
+    init { DjPortraits.assets = { context.applicationContext.assets } }
+
+
     /** BottomSync round 2 (RoomKeep): the tab (Quests / Polestar / Questie), for a host made again - the room opens on Quests otherwise */
     override fun keepUi(): Map<String, String> = if (tab != 0) mapOf("tab" to tab.toString()) else emptyMap()
     override fun restoreUi(k: Map<String, String>) { k["tab"]?.toIntOrNull()?.let { switchTab(it) } }
@@ -616,6 +621,7 @@ class QuestsView(
                     // fix/desk-click-switch: on the Polestar tab a drag scrolls the guide's steps (it moved the hidden quest list)
                     if (tab == 1 && psShows()) psPane.scrollBy(dy, psCur.view)
                     else if (tab == 2 && qieShows()) qiePane.scrollBy(dy, qieCur.view, inSteps = !dragList && qieCur.view == QuestieTab.View.CHAINS)
+                    else if (tab == 3 && djShows()) djPane.scrollBy(dy)      // feat/dj-finger-scroll: the Journal's own list / page
                     else if (dragList) listScroll += dy else detailScroll += dy
                     invalidate()
                 }

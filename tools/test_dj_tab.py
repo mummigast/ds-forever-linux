@@ -68,7 +68,7 @@ ci.GetItemInfoInstant = function(id) if id == 4002 then return nil end; return i
 ci.GetItemIconByID = function(id) if id == 4002 then return 777 end end
 local long = string.rep("word ", 100)
 local loot = {}
-for i = 1, 55 do loot[i] = { 5000 + i, "Made-up Drop " .. i, "Slot " .. i, 3 } end
+for i = 1, 90 do loot[i] = { 5000 + i, "Made-up Drop " .. i, "Slot " .. i, 3 } end
 ForeverDungeonJournal_NS = {
     BOSS_LEVELS = { ["Testing Halls"] = { ["Clockwork Tester"] = "16" } },
     DB = {
@@ -138,13 +138,14 @@ L = world()
 r, h, d = shown(L)
 hd = h[-1] if h else {}
 names = [x[0] for x in hd.get('d', [])]
-check(r == 'build' and hd.get('ok') is True and names == ['Early Cave', 'Testing Halls', 'Late Keep'], '2. dungeons by level', names)
+check(r == 'build' and hd.get('ok') is True and names == ['Early Cave', 'Testing Halls', 'Scarlet Monastery: Armory', 'Scarlet Monastery: Cathedral', 'Late Keep'],
+      '2. dungeons by level (the two Scarlet Monastery wings the journal lacks: ours)', names)
 check(hd.get('d', [[]])[1][1:] == [15, 21, 'Under the test bench', 2, 3, 100000 + len('Interface\\Icons\\INV_Made_Up_Gate')],
       '2. a dungeon row: range, place, bosses, quests, q85 its icon file id', hd.get('d'))
 check(hd.get('d', [[]])[0][6] == 0, '8. a dungeon without an icon: 0', hd.get('d', [[]])[0])
 check(hd.get('tabs') == [['map', 'Map Page'], ['bosses', 'Boss Pages'], ['quests', 'Quest Pages']], '2. the page buttons in screen order, own words', hd.get('tabs'))
 check(hd.get('cur') == 2 and hd.get('why') == 'level' and hd.get('plv') == 18, '3. outside: the level\'s dungeon (2, "level")', (hd.get('cur'), hd.get('why')))
-check(d and d[0].get('k') == 2 and sorted(x.get('k') for x in d) == [1, 2, 3], '3. its page first, then every dungeon\'s', [x.get('k') for x in d])
+check(d and d[0].get('k') == 2 and sorted(x.get('k') for x in d) == [1, 2, 3, 4, 5], '3. its page first, then every dungeon\'s', [x.get('k') for x in d])
 check(all(x.get('set') == hd.get('set') for x in d), '3. every page carries the set')
 
 # (4) a dungeon page
@@ -154,12 +155,17 @@ check(b[0][0] == 'Clockwork Tester' and b[0][1] == 16 and b[0][2][0] == [4001, '
 check(b[0][2][1][4] == 777, '8. an icon the instant info lacks: the icon call\'s', b[0][2][1])
 check(b[0][3:] == [0, 'MadeUpJournal/Pics/7001', 0], '8. the boss\'s display id baked: the journal\'s own path inside AddOns', b[0][3:])
 check(b[1][3:] == [8001, 'MadeUpJournal/Pics/128/7002', 0], '8. the npc\'s display id (static table), its larger picture (2)', b[1][3:])
-check(len(b[1][2]) == 40, '4. drops capped at L_MAX', len(b[1][2]))
+check(len(b[1][2]) == 80, '4. drops capped at L_MAX', len(b[1][2]))
 q = {x[0]: x for x in p.get('q', [])}
 check(q[901][4] == 2 and q[902][4] == 1 and q[903][4] == 0, '4. st: done 2, in the log 1, not yet 0', [q[i][4] for i in (901, 902, 903)])
 check(len(q[901][3]) <= 240, '4. text cut at TXT', len(q[901][3]))
 check(q[901][6] == [[4101, 'Made-up Cloak', 3, 134101]] and q[901][7] == 'Choose one', '4. rewards and their words (q85: icons)', q[901][6:8])
-lk = {x[0]: x for x in [y for y in d if y.get('k') == 3][0].get('b', [])}
+sm = {x[0]: x for x in [y for y in d if y.get('k') == 3][0].get('b', [])}
+check(sm['Herod'][1] == 40 and sm['Herod'][3] == 3975 and sm['Herod'][2][0][:4] == [7717, 'Ravager', 'Two-Hand, Axe', 3],
+      '9. our Armory wing: Herod, his level, npc (the app\'s portrait), his drops', sm.get('Herod'))
+cat = [x[0] for x in [y for y in d if y.get('k') == 4][0].get('b', [])]
+check(cat == ['High Inquisitor Fairbanks', 'Scarlet Commander Mograine', 'High Inquisitor Whitemane'], '9. our Cathedral wing: its three bosses in order', cat)
+lk = {x[0]: x for x in [y for y in d if y.get('k') == 5][0].get('b', [])}
 check(lk['Keeper'][3:] == [0, '', 100000 + len('Interface\\Icons\\INV_Made_Up_Key')], '8. a game-icon custom icon: its file id as pic', lk['Keeper'][3:])
 check(lk['Leftovers'][4] == '' and lk['Leftovers'][5] > 100000, '8. trash: a game icon as pic', lk['Leftovers'])
 check(lk['Saved One'][3:] == [8002, 'MadeUpJournal/Pics/7003', 0], '8. the display id the journal saved for the npc', lk['Saved One'][3:])
@@ -182,18 +188,28 @@ check({4001, 4002, 4101} <= tips and 4201 not in tips, '6. the current dungeon\'
 n0 = nsent(L)
 L.execute('WowCompanion.pad.rows.pause.handler(nil, 30); runTimers(NOW + 5)')
 check(not docs(L, n0, 'qrtip'), '6. a lone column (no bank) asks nothing')
-L.execute('WowCompanion.pad.rows.pause.handler(nil, 16); WowCompanion.pad.rows.pause.handler(nil, 30); runTimers(NOW + 10)')
-check([x.get('id') for x in docs(L, n0, 'qrtip')] == [4201], '6. bank 0 + column 30 = dungeon 3: its drop\'s tooltip', [x.get('id') for x in docs(L, n0, 'qrtip')])
+L.execute('WowCompanion.pad.rows.pause.handler(nil, 16); WowCompanion.pad.rows.pause.handler(nil, 32); runTimers(NOW + 10)')
+check([x.get('id') for x in docs(L, n0, 'qrtip')] == [4201], '6. bank 0 + column 32 = dungeon 5: its drop\'s tooltip', [x.get('id') for x in docs(L, n0, 'qrtip')])
 check(not docs(L, n0, 'pauseack'), '6. no pauseack for the ask')
 
 # (3) inside an instance
 L2 = world(extra='INST = { "Late Keep", "party" }')
 r, h, d = shown(L2)
-check(h and h[-1].get('cur') == 3 and h[-1].get('why') == 'here' and d[0].get('k') == 3, '3. inside: its dungeon, why "here", its page first',
+check(h and h[-1].get('cur') == 5 and h[-1].get('why') == 'here' and d[0].get('k') == 5, '3. inside: its dungeon, why "here", its page first',
       (h[-1].get('cur'), h[-1].get('why')) if h else None)
 L3 = world(extra='PLV = 70')
 r, h, d = shown(L3)
 check(h and h[-1].get('cur') == 0 and h[-1].get('why') == '', '3. no dungeon fits: 0', h[-1].get('cur') if h else None)
+
+# (9) the journal add-on's own copy of a wing wins over ours (an update that adds it): one entry, its content
+L4 = world()
+L4.execute('ForeverDungeonJournal_NS.DB["Scarlet Monastery: Armory"] = { level = "32-42", location = "Theirs", bosses = { { name = "Their Herod", loot = {} } }, quests = {} }')
+r, h, d = shown(L4)
+names4 = [x[0] for x in h[-1].get('d', [])] if h else []
+arm = [x for x in (h[-1].get('d', []) if h else []) if x[0] == 'Scarlet Monastery: Armory']
+kb = names4.index('Scarlet Monastery: Armory') + 1 if 'Scarlet Monastery: Armory' in names4 else -1
+bb = [x[0] for x in ([y for y in d if y.get('k') == kb] or [{}])[0].get('b', [])]
+check(len(arm) == 1 and arm[0][3] == 'Theirs' and bb == ['Their Herod'], '9. the add-on\'s own wing wins: listed once, its own bosses', (arm, bb))
 
 # (7) no trace
 check(not list(L.eval('SPY').values()), '7. nothing spied', list(L.eval('SPY').values())[:4])

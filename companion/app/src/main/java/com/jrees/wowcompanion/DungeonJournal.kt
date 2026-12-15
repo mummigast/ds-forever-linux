@@ -57,7 +57,13 @@ object DungeonJournal {
         val n = DungeonAtlas.norm(name)
         if (n.isEmpty()) return null
         byNorm[n]?.let { return it }
-        return listed.filter { val a = DungeonAtlas.norm(it.name); a.length >= 6 && n.startsWith(a) }.maxByOrNull { it.name.length }
+        // a journal dungeon joins an atlas one when one name is contained in the other: the atlas name is a prefix (a wing, "Scarlet
+        // Monastery Library" under "Scarlet Monastery"), or the journal name sits inside the atlas one ("The Stockade" -> norm "stockade"
+        // inside "Stormwind Stockade"); a length guard keeps it from matching on a short common word. Prefer the closest in length.
+        return listed.filter {
+            val a = DungeonAtlas.norm(it.name)
+            (a.length >= 6 && n.startsWith(a)) || (n.length >= 6 && (a.contains(n) || n.contains(a)))
+        }.minByOrNull { kotlin.math.abs(DungeonAtlas.norm(it.name).length - n.length) }
     }
 
     /** the journal dungeon of atlas dungeon [a] (the room opening on the dungeon the player is in), or null */
@@ -65,6 +71,7 @@ object DungeonJournal {
         val n = DungeonAtlas.norm(a.name)
         return book.dungeons.firstOrNull { DungeonAtlas.norm(it.name) == n }
             ?: book.dungeons.firstOrNull { val j = DungeonAtlas.norm(it.name); n.length >= 6 && j.startsWith(n) }
+            ?: book.dungeons.firstOrNull { val j = DungeonAtlas.norm(it.name); (j.length >= 6 && (n.contains(j) || j.contains(n))) }
     }
 
     // ---------------------------------------------------------------- the list's rows
@@ -103,7 +110,12 @@ object DungeonJournal {
         val jb = e.dj?.let { book.detail(it.k)?.bosses }.orEmpty()
         val out = ArrayList<Boss>()
         val used = HashSet<Int>()
-        val a = e.atlas
+        // a wing (journal name = "<atlas> <wing>") covers only part of the atlas dungeon: list that wing's own bosses, not the whole
+        // atlas boss list (else e.g. each Scarlet Monastery wing would show all 8 SM bosses, most with no loot).
+        val isWing = e.atlas != null && e.dj != null &&
+            DungeonAtlas.norm(e.dj.name) != DungeonAtlas.norm(e.atlas.name) &&
+            DungeonAtlas.norm(e.dj.name).startsWith(DungeonAtlas.norm(e.atlas.name))
+        val a = if (isWing) null else e.atlas
         if (a != null) for ((i, b) in a.bosses.withIndex()) {
             val n = DungeonAtlas.norm(b.name)
             val j = jb.indices.firstOrNull { it !in used && DungeonAtlas.norm(jb[it].name) == n }

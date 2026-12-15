@@ -2240,7 +2240,11 @@ local TC_LAYER = { n = 1, lt = 2, rt = 3, lr = 4 }
 -- the Spellbook's own cast cell. Empty (no secure action) until Book.lua ARMS it with the spell a finger chose (WC.touchCastArm, out of
 -- combat only); the tap on it right after is ONE hardware press = ONE cast, and its post-click empties it again. An arm left unused
 -- empties itself after TC_BOOK_S, and a fight's start empties it before the lockdown (a fight never meets an armed cell).
-local TC_BOOK, TC_BOOK_S = 39, 3
+-- Linux Streaming Edition (2026-12-15, the user: casting from the Spellbook "sees many clicks and the bind-to-button screen"): the
+-- book cell was column 39, a KEY_COLX navigation column that a secure far row keeps as a CLICK (TapKeys), so the whole cast batch
+-- fell to stream clicks that landed on the game's tap-to-cast assign prompt. Moved to column 32 (free, just past the 32 combat cells,
+-- below 36) so the far-row router's COL_SNIP copies its spell and casts it by KEYS; "tcast" is now KEY_FAR2's selector 8 (TapPad pad48).
+local TC_BOOK, TC_BOOK_S = 32, 3
 TC.book = { btn = nil, id = nil, n = 0 }
 local function tcBookSet(id)
     local b = TC.book.btn

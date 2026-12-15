@@ -252,6 +252,42 @@ wow = wow_linux.WowState()
 ADDONS_DIR = GAME_DIR / "Interface" / "AddOns"
 addon_lock = asyncio.Lock()
 
+# feat/dj-portraits (the user, 2026-12-15: boss portraits show only a skull on the stream): the Dungeon Journal add-on keeps its boss
+# pictures as .tga files in its own AddOns folder, which exists on THIS PC but not on the Thor (the game runs here, the app there). The
+# Thor asks for the ones it is missing by their add-on-relative path ("dj_portrait_get"); this reads the file from the PC's AddOns and
+# sends its bytes back ("dj_portrait"). Read only, one small file at a time, never anything but a .tga plainly under Interface/AddOns.
+DJ_PORTRAIT_MAX = 1024 * 1024
+_DJ_PART = re.compile(r"^[A-Za-z0-9 _.'()\-]+$")
+def _dj_portrait_path(rel):
+    """[rel] the add-on's own path relative to Interface/AddOns ('/' separated, '.tga' optional): the file on this PC, or None when it
+    is not plainly a .tga under AddOns or does not exist."""
+    if not isinstance(rel, str):
+        return None
+    s = rel.strip().replace("\\", "/").strip("/")
+    if not s or len(s) > 200:
+        return None
+    parts = s.split("/")
+    if len(parts) < 2 or len(parts) > 8:
+        return None
+    for p in parts:
+        if p in ("", ".", "..") or not _DJ_PART.match(p):
+            return None
+    last = parts[-1]
+    ext = last.rsplit(".", 1)[-1] if "." in last else ""
+    if ext.lower() == "tga":
+        pass
+    elif "." in last and ext and not ext.isdigit():
+        return None
+    else:
+        s += ".tga"
+    f = (ADDONS_DIR / s)
+    try:
+        if f.is_file() and 0 < f.stat().st_size <= DJ_PORTRAIT_MAX:
+            return f
+    except OSError:
+        pass
+    return None
+
 # the Streaming Edition's own copy: this helper lives in the app's repository, so its add-ons match the app that was built
 REPO_ADDONS = Path(__file__).resolve().parent.parent / "companion/app/src/main/assets/companion"
 BUNDLED_ADDONS = Path(__file__).resolve().parent / "addon-set"
@@ -755,6 +791,19 @@ async def handle(ws):
                 await send(ws, {"t": "addons", "result": f"PC set {addons.installed_set(ADDONS_DIR) or 'none'}"})
             elif t == "addons_install":
                 await send(ws, {"t": "addons", "result": await addon_pass(force=True, allow_new=True)})
+            elif t == "dj_portrait_get":
+                rel = m.get("p")
+                f = _dj_portrait_path(rel)
+                if f is None:
+                    await send(ws, {"t": "dj_portrait_err", "p": rel, "why": "not found"})
+                else:
+                    try:
+                        raw = await asyncio.to_thread(f.read_bytes)
+                        await send(ws, {"t": "dj_portrait", "p": rel,
+                                        "data": base64.b64encode(raw).decode("ascii"),
+                                        "sha": hashlib.sha256(raw).hexdigest()})
+                    except OSError as e:
+                        await send(ws, {"t": "dj_portrait_err", "p": rel, "why": str(e)})
     except websockets.ConnectionClosed:
         pass
     finally:

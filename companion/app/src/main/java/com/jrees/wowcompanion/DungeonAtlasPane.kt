@@ -185,7 +185,7 @@ class DungeonAtlasPane(
     fun openEntry(e: DungeonJournal.Entry, auto: Boolean = false, openMode: Boolean = true) {
         val i = listed().indexOfFirst { it.key == e.key }
         nav.openOn(max(0, i))
-        if (shownKey != e.key) { storey = 0; floor = null; gfloor = 0; mapArt.release(); pageScroll = 0f }
+        if (shownKey != e.key) { storey = 0; floor = null; gfloor = 0; mapArt.release(); pageScroll = 0f; userScrolled = false }
         shownKey = e.key; shownId = e.atlas?.id
         e.atlas?.let { d ->
             val inside = DungeonAtlas.here(atlas, run)?.id == d.id
@@ -290,7 +290,16 @@ class DungeonAtlasPane(
     }
 
     /** one press (either room): what it asked of the room ([DungeonAtlas.Do.Leave] B on the list, [DungeonAtlas.Do.Top] Up past the top) */
+    /** a finger drag on the Journal's list / page: [dy] > 0 scrolls the content up. The auto-follow of the selected row pauses until
+     *  the next controller move, so a swipe does not snap back. */
+    fun scrollBy(dy: Float) {
+        userScrolled = true
+        if (nav.view == DungeonAtlas.View.LIST) listScroll = (listScroll + dy).coerceIn(0f, listMax)
+        else pageScroll = (pageScroll + dy).coerceIn(0f, pageMax)
+    }
+
     fun press(k: String): DungeonAtlas.Do {
+        userScrolled = false      // a controller move hands the auto-follow of the selected row back (feat/dj-finger-scroll)
         val l = listed()
         val e = if (nav.view == DungeonAtlas.View.PAGE) shownEntry() else null
         val nb = e?.let { bossesOf(it).size } ?: 0
@@ -362,6 +371,12 @@ class DungeonAtlasPane(
     private val cardHit = RectF()
     private var listScroll = 0f
     private var pageScroll = 0f
+    // feat/dj-finger-scroll (the user, 2026-12-15: "I cant swipe in DJ lists, only use controller"): a finger drag scrolls the list /
+    // the page's rows ([scrollBy]); the content heights the last draw measured clamp it, and the auto-follow of the selected row pauses
+    // while the finger is in charge ([userScrolled]) so it does not snap back - the next controller move ([press]) hands follow back.
+    private var listMax = 0f
+    private var pageMax = 0f
+    private var userScrolled = false
 
     private fun ours(c: Canvas, s: String, x: Float, y: Float, p: Paint, w: Float = 4000f) = c.drawText(fit(p, Tr.t(s), w), x, y, p)
     private fun theirs(c: Canvas, s: String, x: Float, y: Float, p: Paint, w: Float) = c.drawText(fit(p, s, w), x, y, p)
@@ -439,9 +454,12 @@ class DungeonAtlasPane(
             y += rh
         }
         val view = y1 - y0
-        if (selTop < listScroll) listScroll = selTop
-        if (selBot > listScroll + view) listScroll = selBot - view
+        if (!userScrolled) {
+            if (selTop < listScroll) listScroll = selTop
+            if (selBot > listScroll + view) listScroll = selBot - view
+        }
         listScroll = listScroll.coerceIn(0f, max(0f, y - view))
+        listMax = max(0f, y - view)
         c.save(); c.clipRect(0f, y0, w, y1)
         y = y0 - listScroll
         var stop = 0
@@ -692,13 +710,14 @@ class DungeonAtlasPane(
         // the selected row kept in view
         var y = 0f
         for (l in lines) {
-            if ((l.kind == 1 || l.kind == 3) && l.row == nav.row) {
+            if ((l.kind == 1 || l.kind == 3) && l.row == nav.row && !userScrolled) {
                 if (y < pageScroll) pageScroll = max(0f, y - COL_HEAD_H)
                 if (y + l.h > pageScroll + (y1 - y0)) pageScroll = y + l.h - (y1 - y0)
             }
             y += l.h
         }
         pageScroll = pageScroll.coerceIn(0f, max(0f, y - (y1 - y0)))
+        pageMax = max(0f, y - (y1 - y0))
         c.save(); c.clipRect(x0, y0, x1, y1)
         y = y0 - pageScroll
         val hp = UiKit.titlePaint(25f)
@@ -779,7 +798,7 @@ class DungeonAtlasPane(
      * icon it shows for it, else our own skull; greyed with a tick once this run killed it
      */
     private fun portrait(c: Canvas, r: RectF, b: DungeonJournal.Boss, killed: Boolean) {
-        val bmp = b.dj?.let { DjPortraits.get(it.portrait.ifEmpty { null }) ?: Icons.get(it.pic) }
+        val bmp = b.dj?.let { DjPortraits.getByNpc(it.npc) ?: DjPortraits.get(it.portrait.ifEmpty { null }) ?: Icons.get(it.pic) }
         val rr = r.width() * 0.16f
         pFill.color = Color.argb(255, 14, 10, 8); c.drawRoundRect(r, rr, rr, pFill)
         if (bmp != null) {

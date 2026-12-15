@@ -70,6 +70,10 @@ class SpellbookView(
     private var chosenId: Int? = null           // the chosen entry, by spell id (action id when it has none)
     private var descScroll = 0f
     private var descMax = 0f
+    // issue 695 (the user, 2026-12-15: casting / picking a category "switches what I have selected" and the view "jumps to category"):
+    // a finger pick or a cast holds the finger's tab, spell and spell-list view for a moment, so the controller's cursor echo (which the
+    // game parks on the tab row) neither pulls the selection away nor flips the right page to the category highlight (drawTabPage).
+    private var pinSelUntil = 0L                 // until when the controller's cursor echo must not move the selection or the view
 
     init { CastSettings.init(context) }
 
@@ -133,7 +137,8 @@ class SpellbookView(
     // LATER item 19 (the user 2026-09-30): the room opens with the controller's cursor ON the selected tab. A finger's choice is shown at
     // once all the same: after a touch, the cursor's place on the tab row is not drawn until the controller moves again (its next document).
     private var fingerSinceCtl = false
-    private fun cursorOnTabs() = ctl?.on == true && ctl?.onTabs == true && !fingerSinceCtl
+    private fun cursorOnTabs() = ctl?.on == true && ctl?.onTabs == true && !fingerSinceCtl &&
+        SystemClock.uptimeMillis() >= pinSelUntil   // issue 695: after a finger pick/cast, keep the spell list, not the category page
     private var tabOpen = false
     private var tabGuardUntil = 0L               // a finger opened the tab: older documents do not close it
 
@@ -182,7 +187,16 @@ class SpellbookView(
     fun onCtl(c: SpellsModel.Ctl) {
         val was = ctl
         ctl = c
-        fingerSinceCtl = false
+        // issue 695 / LATER item 19: a finger's pick owns the right page until the controller TRULY moves. The echo of our own pick
+        // (its cursor parked on the tab we chose) must not count as that move, or the page flips to the category highlight (drawTabPage)
+        // and the first spell stops being drawn as chosen. The controller has moved when its glow sits on a spell other than our choice,
+        // on a different tab than ours, or it let the book go.
+        if (fingerSinceCtl) {
+            val ctlTab = c.line?.let { SpellsModel.tabKeyOfLine(it) }
+            val movedTab = ctlTab != null && ctlTab != tabKey
+            val movedToSpell = c.onTabs != true && c.selected != null && c.selected != chosenId
+            if (!c.on || movedTab || movedToSpell) fingerSinceCtl = false
+        }
         if (c.note == "take-refused-busy" || c.note == "ctrl-touch-nopad") {
             busyUntil = SystemClock.uptimeMillis() + BUSY_MS
             postDelayed({ invalidate() }, BUSY_MS + 50)
@@ -196,10 +210,14 @@ class SpellbookView(
             tabOpen && was?.ctrlTab == true && c.note != "ctrl-left" && SystemClock.uptimeMillis() >= tabGuardUntil -> closeTab(false)
         }
         if (c.on) {
-            c.line?.let { tabKey = SpellsModel.tabKeyOfLine(it) }     // Book b63: 101 = the Pet tab
-            page = c.page
-            // the addon's glow: its spell, found in OUR list (both follow the game's filter)
-            c.selected?.let { chosenId = it }
+            // issue 695 (keep my selection): the controller's cursor drives tab/page/spell only once the finger no longer owns the view
+            // (fingerSinceCtl cleared by a real move above) AND the brief post-cast hold has passed; otherwise the finger's pick holds.
+            if (!fingerSinceCtl && SystemClock.uptimeMillis() >= pinSelUntil) {
+                c.line?.let { tabKey = SpellsModel.tabKeyOfLine(it) }     // Book b63: 101 = the Pet tab
+                page = c.page
+                // the addon's glow: its spell, found in OUR list (both follow the game's filter)
+                c.selected?.let { chosenId = it }
+            }
             descScroll = 0f
         }
         settle()
@@ -734,6 +752,7 @@ class SpellbookView(
                     tabKey = tabs[i].key; page = 1; descScroll = 0f
                     val onPage = pageOf(tabs[i])
                     chosenId = onPage.getOrNull(SpellsModel.firstKnown(b, onPage))?.let { idOf(it) }
+                    // issue 695: fingerSinceCtl (set below) holds this pick against the parked-cursor echo; no timed pin needed here
                     // the user, 2026-11-20 ("when touching a tab ... and pressing down after it goes back to the last tab that was open and
                     // goes down"): the controller's cursor is told the tab too (Book b72), so its next press goes on in THIS tab
                     if (held && ctl?.mode == "book") lineOf(tabs[i].key)?.let { CastStripModel.bookTabCells(it) }?.let { cells ->
@@ -757,6 +776,7 @@ class SpellbookView(
         for ((i, e) in pageOf(tab).withIndex()) {
             if (entryRect(i, h).contains(x, y)) {
                 if (chosenId != idOf(e)) { chosenId = idOf(e); descScroll = 0f }
+                pinSelUntil = SystemClock.uptimeMillis() + 1500L   // issue 695: hold this pick against the controller cursor echo
                 return
             }
         }
@@ -776,6 +796,9 @@ class SpellbookView(
         if (SpellsModel.castCells(b, e) == null) return
         Log.i(TAG, "cast by touch: spell ${e.spellId}")
         onCast?.invoke(e)
+        // issue 695 (keep my selection): the cast spell stays selected; hold it against the controller's cursor sync for a moment
+        pinSelUntil = SystemClock.uptimeMillis() + 1500L
+        invalidate()
     }
 
     private fun turn(d: Int) {

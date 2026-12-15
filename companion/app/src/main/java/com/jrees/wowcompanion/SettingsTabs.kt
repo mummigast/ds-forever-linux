@@ -191,6 +191,8 @@ object SettingsTabs {
         ADDON_SMART_GRAPHICS(Group.CARDS, "Smart Graphics", ThirdPartyAddons.SMART_GRAPHICS.rowWords(), Drawer.ADDONS),
         // LevelSmith (the profession guide; its bridge feeds the Professions room's guide card): after Smart Graphics, QuestTrail's still last
         ADDON_LEVELSMITH(Group.CARDS, "LevelSmith", ThirdPartyAddons.LEVELSMITH.rowWords(), Drawer.ADDONS),
+        // Dungeon Journal (ForeverDungeonJournal; feeds the Quests room's Dungeon Journal tab, Map Dungeons and quest done-state): after LevelSmith, QuestTrail's still last
+        ADDON_DUNGEON_JOURNAL(Group.CARDS, "Dungeon Journal", ThirdPartyAddons.DUNGEON_JOURNAL.rowWords(), Drawer.ADDONS),
         ADDON_QUESTTRAIL(Group.CARDS, "QuestTrail", ThirdPartyAddons.QUESTTRAIL.rowWords(), Drawer.ADDONS),
         // offline voice (VoiceModels): English, and every other language in one file, each small and full ("Voice: English · 60 MB");
         // shown only in a build with libdsfwhisper.so
@@ -219,7 +221,8 @@ object SettingsTabs {
         Block.ADDON_SPOKEN -> ThirdPartyAddons.SPOKEN; Block.ADDON_POLESTAR -> ThirdPartyAddons.POLESTAR
         Block.ADDON_QUESTTRAIL -> ThirdPartyAddons.QUESTTRAIL; Block.ADDON_MANNERS -> ThirdPartyAddons.MANNERS
         Block.ADDON_SPARKLES -> ThirdPartyAddons.SPARKLES; Block.ADDON_SMART_GRAPHICS -> ThirdPartyAddons.SMART_GRAPHICS;
-        Block.ADDON_LEVELSMITH -> ThirdPartyAddons.LEVELSMITH; else -> null }
+        Block.ADDON_LEVELSMITH -> ThirdPartyAddons.LEVELSMITH
+        Block.ADDON_DUNGEON_JOURNAL -> ThirdPartyAddons.DUNGEON_JOURNAL; else -> null }
 
     fun blocks(tab: Tab): List<Block> = Block.values().filter { it.tab == tab && shown(it) }
     fun blocks(g: Group): List<Block> = Block.values().filter { it.group == g && shown(it) }

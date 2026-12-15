@@ -114,7 +114,7 @@ class SettingsTabsTest {
             G.CARDS to ThirdPartyAddons.POLESTAR.rowWords() + "Quest tracking" + ThirdPartyAddons.SPOKEN.rowWords() +
                 ThirdPartyAddons.MANNERS.rowWords() + ThirdPartyAddons.SPARKLES.rowWords() +
                 // Forever Smart Graphics (the owner, 2026-12-01: a test add-on; its card only in a test build or while a copy is there)
-                ThirdPartyAddons.SMART_GRAPHICS.rowWords() + ThirdPartyAddons.LEVELSMITH.rowWords() + ThirdPartyAddons.QUESTTRAIL.rowWords(),
+                ThirdPartyAddons.SMART_GRAPHICS.rowWords() + ThirdPartyAddons.LEVELSMITH.rowWords() + ThirdPartyAddons.DUNGEON_JOURNAL.rowWords() + ThirdPartyAddons.QUESTTRAIL.rowWords(),
             G.VOICE to listOf("Voice: English · 60 MB", "Voice: English · 148 MB", "Voice: other languages · 60 MB", "Voice: other languages · 148 MB"),
             // the user, 2026-11-16: "maybe we just do an import addons button then?"; then "Import addons should be a single button at
             // the top of the list": the button is its own headless group, first; Imported keeps only the list (rows named by the add-ons)
@@ -155,7 +155,7 @@ class SettingsTabsTest {
             "DS party frames", "Party frames", "Cast bar", "Normal game UI", "Enemy nameplates", "Game tooltips", "Minimap zoom outdoors", "Minimap zoom indoors",
             "Quest tracking", "World map", "Message input") +
             ThirdPartyAddons.SPOKEN.rowWords() + ThirdPartyAddons.POLESTAR.rowWords() + ThirdPartyAddons.QUESTTRAIL.rowWords() +
-            ThirdPartyAddons.MANNERS.rowWords() + ThirdPartyAddons.SPARKLES.rowWords() + ThirdPartyAddons.SMART_GRAPHICS.rowWords() + ThirdPartyAddons.LEVELSMITH.rowWords() +
+            ThirdPartyAddons.MANNERS.rowWords() + ThirdPartyAddons.SPARKLES.rowWords() + ThirdPartyAddons.SMART_GRAPHICS.rowWords() + ThirdPartyAddons.LEVELSMITH.rowWords() + ThirdPartyAddons.DUNGEON_JOURNAL.rowWords() +
             listOf("Frame limit", "Render size", "Lossless.dll", "Frame generation", "Multiplier", "Flow scale", "Performance mode", "Restart the game",
                 "Build in the background", "Progress", "Route data", "Language", "Reload game UI", "Battle.net login", "Problem report",
                 "Lighter mode", "Low-memory graphics", "Home map: full detail", "Map style when zoomed out", "Stream settings", "Status") +
@@ -304,9 +304,9 @@ class SettingsTabsTest {
         // Forever Loot Sparkles (2026-11-30: "Add it, optional and off"): after Manners, before QuestTrail's (only while a copy is there);
         // Forever Smart Graphics after it, in every build (2026-12-03, release builds: "show the card")
         val cards = if (Settings.ROUTE_MODES_ON) listOf(B.ADDON_POLESTAR, B.QUEST_TRACKING, B.ADDON_SPOKEN, B.ADDON_MANNERS, B.ADDON_SPARKLES, B.ADDON_SMART_GRAPHICS,
-            B.ADDON_LEVELSMITH)
+            B.ADDON_LEVELSMITH, B.ADDON_DUNGEON_JOURNAL)
             else listOf(B.QUEST_TRACKING, B.ADDON_SPOKEN, B.ADDON_MANNERS, B.ADDON_SPARKLES, B.ADDON_SMART_GRAPHICS,
-            B.ADDON_LEVELSMITH)
+            B.ADDON_LEVELSMITH, B.ADDON_DUNGEON_JOURNAL)
         val shown = listOf(B.IMPORT) +                         // "a single button at the top of the list" (2026-11-16)
             cards +                                            // the picture cards (the beautify pass, 2026-11-17)
             B.IMPORTED                                         // the player's own imports (2026-11-16), last
@@ -335,7 +335,7 @@ class SettingsTabsTest {
             VoiceModels.offered = { true }
             // after Manners, before Imported (the player's own add-ons stay last: feat/addons-import)
             val bs = SettingsTabs.blocks(T.ADDONS)
-            assertEquals(listOf(B.ADDON_LEVELSMITH, B.ADDON_VOICE, B.IMPORTED), bs.takeLast(3))
+            assertEquals(listOf(B.ADDON_DUNGEON_JOURNAL, B.ADDON_VOICE, B.IMPORTED), bs.takeLast(3))
             assertEquals(listOf(G.CARDS, G.VOICE, G.IMPORTED), SettingsTabs.groups(T.ADDONS).takeLast(3))
             // Import and the cards (headless, 2026-11-17) open, and the first group with a heading: Voice (the user's "first open" pick)
             assertEquals(setOf(G.IMPORT, G.CARDS, G.VOICE), SettingsTabs.openOnShow(T.ADDONS))

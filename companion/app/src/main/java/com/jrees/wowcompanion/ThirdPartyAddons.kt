@@ -325,8 +325,26 @@ object ThirdPartyAddons {
             listOf("LevelSmith", "LevelSmith_DSForever"), follow = follow("", "LevelSmith-DSForever-")),
         space = Regex("""LevelSmith(_DSForever)?"""), scan = listOf("LevelSmith_DSForever"), needs = quoted("lsguide"))
 
+    /**
+     * DUNGEON JOURNAL (ForeverDungeonJournal, folder ForeverDungeonJournal, by Exehn, all rights reserved; CurseForge project
+     * "dungeonjournal"): a dungeon atlas - bosses, loot and quests - whose data DS Forever reads at RUNTIME from the add-on's own
+     * namespace (ForeverDungeonJournal_NS.DB; Quests.lua q85) to fill the Quests room's Dungeon Journal tab, the Map room's Dungeons
+     * view and each quest's done / in-log state. A SOFT dependency: without it the journal shows the app's baked atlas only, with no
+     * drops and log-only quest state. No GitHub release API: CurseForge's file CDN, our pinned size and sha256 the only check (a new
+     * version = we test it and bump the pin). Optional and OFF until the player's Install. 1.5.2 (CurseForge file 9071705, verified
+     * 2026-12-15: its Core/Bootstrap.lua sets _G.ForeverDungeonJournal_NS and Data/Dungeons.lua its DB).
+     */
+    val DUNGEON_JOURNAL = Addon(
+        id = "dungeonjournal", title = "Dungeon Journal",
+        what = "A dungeon atlas: bosses, loot and quests in the Quests room's Dungeon Journal tab and on the map",
+        by = "Exehn", license = "All rights reserved", repo = "", version = "1.5.2",
+        core = Pkg("1.5.2", "ForeverDungeonJournal-1.5.2.zip", 25_857_253L,
+            "b61e181160907a1e7d50bade950bd1f70d3872802d46d095cc2ef86e81c2feae",
+            listOf("ForeverDungeonJournal"), url = "https://mediafilez.forgecdn.net/files/9071/705/ForeverDungeonJournal-1.5.2.zip"),
+        space = Regex("""ForeverDungeonJournal"""), needs = words("ForeverDungeonJournal_NS"), scan = listOf("ForeverDungeonJournal"))
+
     /** the registry as it ships (the off-device tests put [ALL] back to it) */
-    internal val PINNED: List<Addon> = listOf(SPOKEN, POLESTAR, QUESTTRAIL, MANNERS, SPARKLES, SMART_GRAPHICS, LEVELSMITH)
+    internal val PINNED: List<Addon> = listOf(SPOKEN, POLESTAR, QUESTTRAIL, MANNERS, SPARKLES, SMART_GRAPHICS, LEVELSMITH, DUNGEON_JOURNAL)
     var ALL: List<Addon> = PINNED
         internal set                                            // the off-device test swaps in its own
 

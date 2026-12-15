@@ -19,9 +19,16 @@ Not here (Desktop only): QuestieDB updates, the Thor's imported add-ons (they ne
 import hashlib, json, re, shutil, time, urllib.request, zipfile
 from pathlib import Path
 
-REPOS = {"polestar": "fitzforge/polestar", "spoken": "rusty-key/spoken-wow"}
+# Linux Streaming Edition (2026-12-15): Manners moved to its own GitHub releases (fpsacha/Manners) since the app's 2026-11-27 catalogue,
+# and the 1.0.5x app added three more GitHub-hosted packages (Loot Sparkles, Smart Graphics, LevelSmith). Kept in sync with
+# ThirdPartyAddons.kt's `repo =` ids; a package not here is refused ("not from its own source"). The user: Manners + Loot Sparkles
+# were "failed" in the Add-ons card because this list still had Manners on forgecdn only and did not know the three new repos.
+REPOS = {"polestar": "fitzforge/polestar", "spoken": "rusty-key/spoken-wow", "manners": "fpsacha/Manners",
+         "foreverlootsparkles": "svengabr/ForeverLootSparkles", "foreversmartgraphics": "racha/forever-smart-graphics",
+         "levelsmith": "tsnider92/LevelSmith"}
 CDN = "https://mediafilez.forgecdn.net/files/"
-CDN_IDS = {"manners", "questtrail"}
+# dungeonjournal (ForeverDungeonJournal, 2026-12-15): CurseForge-hosted like questtrail; its data feeds the Dungeon Journal tab
+CDN_IDS = {"questtrail", "dungeonjournal"}
 STAGING, BACKUP = "AddOns-staging-dsforever", "AddOns-backup-dsforever"
 NOTICE = re.compile(r"^(LICEN[CS]E|COPYING|THIRD[_-]?PARTY|NOTICES?|CREDITS)([._-].*)?$", re.I)
 SAFE = re.compile(r"^[A-Za-z0-9_.\- ]{1,64}$")

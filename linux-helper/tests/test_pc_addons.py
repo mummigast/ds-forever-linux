@@ -32,9 +32,10 @@ class PcAddons(unittest.TestCase):
         (acct / "AddOns.txt").write_text("Questie: enabled\nManners: disabled\n")
         self.zip = make_zip({"Manners/Manners.toc": "## Title: Manners\n", "Manners/core.lua": "x=1\n", "LICENSE": "MIT\n"})
         self.urls = []
+        # Manners moved to its own GitHub releases (fpsacha/Manners) in the app's 2026-11-27 catalogue: no `url`, fetched by tag+asset.
         self.m = {"id": "manners", "key": "core", "title": "Manners", "tag": "1.11.0", "asset": "Manners-v1.11.0.zip",
                   "bytes": len(self.zip), "sha256": hashlib.sha256(self.zip).hexdigest(), "folders": ["Manners"],
-                  "url": "https://mediafilez.forgecdn.net/files/9408/996/Manners-v1.11.0.zip", "license": "MIT", "want": True}
+                  "license": "MIT", "want": True}
 
     def opener(self, req, timeout=0):
         self.urls.append(req.full_url)

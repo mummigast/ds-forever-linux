@@ -98,6 +98,8 @@ class BridgeLog(
 
     /** "is Battle.net's sign-in in front, and where is its form?" (StreamSignIn); false = no connection right now */
     fun askBnetReady(): Boolean = try { conn?.send(BridgeProtocol.bnetReady()); conn != null } catch (_: Throwable) { false }
+    /** feat/dj-portraits: ask the PC for one Dungeon Journal boss portrait (DjPortraits calls this for a file it lacks locally) */
+    fun askDjPortrait(rel: String): Boolean = try { conn?.send(BridgeProtocol.djPortraitGet(rel)); conn != null } catch (_: Throwable) { false }
 
     /** "check your streaming host" (RTSP timed out twice: [HostHeal]); false = no connection right now */
     fun askHostCheck(): Boolean = try { conn?.send(BridgeProtocol.hostCheck()); conn != null } catch (_: Throwable) { false }
@@ -275,6 +277,10 @@ class BridgeLog(
                     val (addons, names) = importedFiles()
                     c.send(com.jrees.wowcompanion.PcAddonsWant.serve(m.o, addons, names).toString())
                 }
+                is BridgeMsg.DjPortrait -> runCatching {
+                    com.jrees.wowcompanion.DjPortraits.receive(m.p, android.util.Base64.decode(m.data, android.util.Base64.DEFAULT))
+                }
+                is BridgeMsg.DjPortraitErr -> try { Log.i(TAG, "dj portrait not on PC: ${m.p} (${m.why})") } catch (_: Throwable) {}
                 is BridgeMsg.Unpaired -> { onAuthLost("revoked"); return End.AUTH_LOST }
                 // the user's pick 2026-11-17 ("Ask the Thor again"): WoW closed itself on the PC and starts again; the saved login once
                 // more, only down this connection and only while the auto sign-in is on (savedLogin is null otherwise)

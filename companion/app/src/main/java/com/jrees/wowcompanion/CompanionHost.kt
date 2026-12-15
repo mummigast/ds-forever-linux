@@ -120,6 +120,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
     /** the capture ids of the room the app last left by its own show(), and when (uptime ms): HomeBack.isOwnLeave */
     private var leftIds: Set<String> = emptySet()
     private var leftAt = 0L
+    /** the room that last took the controller's B directly, and when (uptime ms): HomeBack.isDirectBEcho */
+    private var directBRoom: String? = null
+    private var directBAt = 0L
     /** the page the bottom screen rests on (home session); it borrows mapView and castView while it shows */
     private lateinit var homeView: HomeView
     /** the start screen (UI Art): over the rooms and the bar until the game has answered */
@@ -4829,7 +4832,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         }))
         // pg1: + LB / RB (the Polestar tab's switch, from anywhere in the room; the direct route only)
         ends.add(DirectPad.register(DirectPad.Reg("quests", DirectPadKeys.EIGHT + lr, repeat = setOf("PADDUP", "PADDDOWN"), active = live("quests")) { k, down, rp ->
-            if (down) questsView.onDirect(k, rp) }))
+            if (down) { if (k == "PAD2" && !rp) { directBRoom = Room.QUESTS.name; directBAt = SystemClock.uptimeMillis() }; questsView.onDirect(k, rp) } }))
         ends.add(DirectPad.register(DirectPad.Reg("settings", DirectPadKeys.EIGHT + lr, active = live("settings"), onKey = synth("settings") { settings.pad.onPad(it) })))
         // issue 606's feature: the chat's direct presses say they come with their release ("rel"), and A's release reaches the keyboard
         // (a held letter's accent picker); the add-on's relayed presses have no release, and type at once as before
@@ -5846,6 +5849,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                     val who = homeView.bReleasedBy()
                     if (HomeBack.isOwnLeave(who, leftIds, leftAt, SystemClock.uptimeMillis()))
                         Log.i("WCHOME", "release by B from $who: the app's own leave, not the player's B (stays on $room)")
+                    else if (HomeBack.isDirectBEcho(directBRoom, room.name, directBAt, SystemClock.uptimeMillis()))
+                        Log.i("WCHOME", "release by B from $who: the game's copy of the B the ${room.name} room already took (stays)")
                     else if (HomeBack.wheelB(who))
                         Log.i("WCHOME", "release by B from $who: a wheel's own B (its close is the animation; no bar press)")
                     else { strip.homePressed(); if (room != Room.HOME) show(Room.HOME) }

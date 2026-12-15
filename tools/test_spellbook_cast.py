@@ -67,7 +67,7 @@ return {
 }
 """
 h = lua.execute(harness)
-chk("the cast cell is column 39", h.col() == 39)
+chk("the cast cell is column 32 (pad48: by keys, COL_SNIP copies its spell)", h.col() == 32)
 chk("an arm before the row is built does nothing", h.arm(3567) is False)
 h.init()
 chk("built, it is empty", h.attr("type") is None and h.attr("spell") is None)
