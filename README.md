@@ -23,12 +23,12 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.49.1
+## Latest: 1.0.56.1
 
-Based on DS Forever 1.0.49: dungeons in the Map room, Questie and Journal tabs in the Quests room, a Bags widget, the Collections
-and Legacy rooms (a challenge now opens to show what it needs), the Shop on the Start wheel and autocorrect. Also fixed: the
-Spellbook no longer opens after a `/reload`, the Quests button stays in the Quests room, and the auction house's commodity Buy Now
-can be tapped on the Thor. Everything from 1.0.48.4 is kept.
+Based on DS Forever 1.0.56: tap-to-cast Spellbook, Button glyphs (Nintendo / Xbox / PlayStation), Social's Recent Allies and Friend
+Requests, loot-trade items and hold-to-talk chat. This edition finishes the Dungeon Journal: one Journal for the Map and Quests
+rooms with boss portraits, drop stats and quests, Scarlet Monastery's four wings (Armory and Cathedral added), and B steps back
+instead of leaving. Everything from 1.0.49.1 is kept.
 [All changes](CHANGES.md)
 
 ## What you need
@@ -56,7 +56,7 @@ More detail, commands and troubleshooting: [the helper's guide](linux-helper/REA
 ## Known issues
 
 - Chat commands typed in the app's chat (`/reload`, ...) now go into the game's own chat box like any text; not fully tested yet.
-- A few actions still go as clicks: opening your bags, moving items between bags, picking a spell from the spellbook.
+- A few actions still go as clicks: opening your bags, moving items between bags.
 - *In fights: Top screen* can put the moved buttons in the wrong layout.
 - Characters that need AltGr on the PC's keyboard (`@ { } [ ] $ € ~`) can't be typed in chat yet; the app names them. A whisper to
   a name with letters like Ë can't be started from the app's chat yet.

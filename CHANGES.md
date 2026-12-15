@@ -3,6 +3,27 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.49 (this edition's add-on set 520). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-15: linux-v1.0.56.1, DS Forever 1.0.56, add-on set 544
+
+Upstream DS Forever 1.0.50 through 1.0.56 merged, then the Dungeon Journal finished and played on the Thor 2026-12-15.
+
+From upstream ([notes](https://github.com/Jreese702/DS-Forever/releases/tag/v1.0.56)): a Spellbook you can tap to cast out of combat,
+a Button glyphs setting (Nintendo / Xbox / PlayStation), Social's Recent Allies and Friend Requests, trading loot-trade items and
+currency purchases, and hold-to-talk chat (your draft comes back, and it follows a group change).
+
+This edition:
+- **One Dungeon Journal** for the Map room's Dungeons button and the Quests room's tab, joined with the optional
+  ForeverDungeonJournal add-on: every dungeon once (no more "The Stockade" next to "Stormwind Stockade"), its bosses with their
+  **portraits**, their drops with the game's **stats** when you select one, its quests with Track and Show on map. Scroll the list
+  and a page with a finger.
+- **Scarlet Monastery's four wings** as four dungeons: Graveyard, Library, **Armory** (Herod) and **Cathedral** (Fairbanks,
+  Mograine, Whitemane), each with its own bosses and drops. The add-on lists only two wings; this edition adds the other two
+  until the add-on has them itself.
+- **B on a dungeon page** steps back to the list (it closed the Journal and went Home).
+- **The Journal from the Map room** showed a bare list until the Quests room had been opened once; it now has everything at once.
+- **Cast from the Spellbook** goes by keys, no longer a click the stream could lose.
+- The Dungeon Journal add-on has its card in Settings > Add-ons.
+
 ## 2026-12-10: linux-v1.0.49.1, DS Forever 1.0.49, add-on set 520
 
 Upstream DS Forever 1.0.49 merged (1.0.49.1-beta.1 below) and played on the Thor 2026-12-10: the Quests room, Legacy, the Controller
