@@ -5702,7 +5702,14 @@ class InteractView(context: Context) : View(context) {
         for (it in arr(bk, "slots")) items[it.optInt("bag") to it.optInt("slot")] = it
         // the grid scrolls with the cursor when a tab has more slots than fit (UI Art: the 98-slot account tab), clipped
         // above the divider; the page tabs stay the way between pages
-        val gTop = bkr.top + 58f
+        // i205 CLEAN UP BANK (the user, 2026-12-16): the game's own bank sort, as the Bags room's Clean Up; top right of the bank, the
+        // D-pad's row above the grid ("bksort"), refused in a fight by the add-on
+        val sortR = RectF(bkr.right - 250f, bkr.top + 6f, bkr.right - 14f, bkr.top + 64f)
+        val sortCol = act?.let { slotOf(it, "sort") } ?: -1
+        UiKit.button(c, sortR, "Clean Up", kitState("act:bksort", if (sortCol >= 0) UiKit.Button.UP else UiKit.Button.DISABLED), textSize = 24f)
+        if (cur == "bksort") UiKit.focus(c, sortR)
+        if (sortCol >= 0) hits.add(sortR to "act:bksort|$sortCol")
+        val gTop = bkr.top + 74f
         val gMax = bkr.bottom - 210f                    // room kept for the divider, the bag slots and the cost
         val gRows = (n + 6) / 7
         val gContent = gRows * 80f
