@@ -5627,15 +5627,17 @@ function DB.step()
             local okC, c = pcall(InCombatLockdown)
             if okC and c then t.blockC = (t.blockC or 0) + 1 end
         end
-        -- hub83 (2026-12-16 test: NPC boxes never showed - a UIParent-owned tooltip WITHOUT a unit stood every time): such a
-        -- tooltip that is empty or invisible (alpha ~0) gives way; its first line and alpha are recorded (t.ui) for the next read
+        -- hub83/84 (2026-12-16 tests): a UIParent / WorldFrame tooltip WITHOUT a unit (the game's object tooltip) gives way to the
+        -- unit under the reticle; its first line and alpha are recorded (t.ui)
         if not world and tu == nil and (owner == UIParent or owner == _G.WorldFrame) then
             local okA, a = pcall(GameTooltip.GetAlpha, GameTooltip)
             local okL, l1 = pcall(function() local fs = _G.GameTooltipTextLeft1; return fs and fs:GetText() end)
             local txt = okL and type(l1) == "string" and l1 or ""
             local okUN, un = pcall(UnitName, u)
             if t then t.ui = { a = okA and a or -1, txt = txt:sub(1, 60), unit = u, uname = okUN and type(un) == "string" and un or "?" } end
-            if (okA and type(a) == "number" and a < 0.05) or txt == "" then world = true end
+            -- hub84 (2026-12-16 test: no box on enemies either): the game's soft-interact tooltip of an OBJECT (no unit; it stays up
+            -- SoftTargetTooltipDurationMs, 60 s on the PC) blocked every unit after it. A unit under the reticle wins over it.
+            world = true
         end
         if not world then return end
         local okS, same = pcall(UnitIsUnit, tu, u)

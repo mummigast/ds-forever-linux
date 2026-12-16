@@ -88,5 +88,9 @@ check(L.eval('TT.set') is None, "8: a bag slot's tooltip stands", L.eval('TT.set
 check(L.eval('WowCompanionDB.dotBox.block["ContainerFrame1Item3"]') == 1, "9: ... and the block is counted by its owner",
       L.eval('WowCompanionDB.dotBox.block and WowCompanionDB.dotBox.block["ContainerFrame1Item3"]'))
 
+# hub84: the game's object tooltip (owner UIParent, no unit, e.g. "Wooden Chair", kept up 60 s) gives way to the unit under the dot
+L.execute('TT.set = nil; TT.shown = true; TT.owner = UIParent; TT.unit = nil; WowCompanion.dotBox.mine = false; WowCompanion.dotBox.step()')
+check(L.eval('TT.set') == 'softenemy', "10: an object's world tooltip (no unit) gives way to the unit under the dot", L.eval('TT.set'))
+
 print("%d passed, %d failed" % (passes, fails))
 sys.exit(1 if fails else 0)
