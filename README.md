@@ -23,17 +23,13 @@
 - **Smoother fights.** Less work per frame inside the game, so fewer hitches when a fight starts.
 - **Streaming only.** The game runs on the PC, never on the Thor, so the app is smaller and installs next to the official one.
 
-## Latest: 1.0.56.1
+## Latest: 1.0.58.1
 
-Based on DS Forever 1.0.56: tap-to-cast Spellbook, Button glyphs (Nintendo / Xbox / PlayStation), Social's Recent Allies and Friend
-Requests, loot-trade items and hold-to-talk chat. This edition finishes the Dungeon Journal: one Journal for the Map and Quests
-rooms with boss portraits, drop stats and quests, Scarlet Monastery's four wings (Armory and Cathedral added), and B steps back
-instead of leaving. Everything from 1.0.49.1 is kept.
+Based on DS Forever 1.0.58: **More bars**, up to two extra tap-to-cast bars, plus melee / ranged swap and B's Back fixes. This
+edition keeps the item pouch and buff pins beside them, puts the tooltip for what you point at beside the reticle (one switch:
+Controller > Buttons > Tooltip at the reticle), and reworks the bank: every tab in one scrolling grid, deposits that stack, and
+Clean Up. The reagent bag now sells at vendors. Everything from 1.0.56.1 is kept.
 [All changes](CHANGES.md)
-
-**Coming next (on `main`, DS Forever 1.0.58):** More bars (two extra tap-to-cast bars), one big scrolling bank with Clean Up and
-stacking deposits, the tooltip beside the reticle (one switch: Controller > Buttons), and the reagent bag at vendors.
-[Details](CHANGES.md)
 
 ## What you need
 

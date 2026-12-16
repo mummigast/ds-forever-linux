@@ -3,7 +3,7 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.49 (this edition's add-on set 520). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
-## 2026-12-16: on `main` (next release), DS Forever 1.0.58, add-on set 563
+## 2026-12-16: linux-v1.0.58.1, DS Forever 1.0.58, add-on set 563
 
 Upstream DS Forever 1.0.57 and 1.0.58 merged, then played on the Thor 2026-12-16.
 
