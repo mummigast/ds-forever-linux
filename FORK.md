@@ -105,6 +105,10 @@ World of Warcraft and Battle.net are trademarks of Blizzard Entertainment; you n
 | (1.0.48.4) Collections, the Clock and the item wheel (use + pins) by keys (second far bank selectors 5-6) | `TapPad.lua` (pad45-46), `Radial.lua` |
 | (1.0.49.1) **Upstream 1.0.49 merged**: the Controller room's switches and open on their own key-only row `dsfsw` (selector 7); Legacy on the Start wheel = upstream's Legacy room (the 1.0.48.4 game window dropped); Leave Battle at pause column 20, sharing page 3's Previous step place | `TapPad.lua` (pad47), `Book.lua` (b108), `PadMapModel.kt`, `HomePauseModel.kt` |
 | (1.0.49.1) The Quests room's own map open by key is no longer taken for M; page-3 settings wait for the key handshake after a `/reload`; Legacy challenges show their requirements; the commodity buy dialog's Buy Now / Cancel on the AH remote | `Map.lua` (mr8), `CompanionHost.kt`, `TapBridge.kt`, `Talents.lua`, `LegacyView.kt`, `Interact.lua` (i199), `AhPanel.kt` |
+| (1.0.58) **Upstream 1.0.58 merged**: More bars take all 40 castbar cells, so the item pouch and the buff pins moved to their own secure row `castbaru` (far bank selector 9); the pouch's page-4 edits go through operand 29 | `ActionBar.lua` (cb25), `TapPad.lua` (pad49), `Book.lua` (b112), `CastBarArrange.kt`, `CastStripModel.kt` |
+| (1.0.58) **Tooltip at the reticle**: the dot box sits beside the reticle (the corner with the reticle off), takes over the game's own box of the same unit, and puts the tooltip's spot back when it goes; Controller > Buttons > Tooltip at the reticle switches it (the Top screen's Ranged tooltips row removed) | `Hub.lua` (hub104), `ControllerTiles.kt`, `HomeSettings.kt` (`DotBoxSwitch.sync`), `GameUiSection.kt` |
+| (1.0.58) Vendor: the hidden window's item tooltip stays dark on every show; the reagent bag sells | `Interact.lua` (i202, i207) |
+| (1.0.58) **Bank**: every bought tab one scrolling grid (no pages), deposit / withdraw onto a not-full stack first, Clean Up = the game's bank sort (its pad cell kept for the session) | `Interact.lua` (i203-i206), `Bags.lua` (`WC.bagsDeposit`), `InteractView.kt` |
 | Own front page; DS Forever's README follows unchanged in a fold | `README.md` |
 | One-command Linux build | `linux-build.sh` |
 
@@ -142,6 +146,7 @@ The Samsung perfsdk jar RELEASE_NOTICES.md mentions is not in this source snapsh
 ## Untested
 
 Built and passing the off-device tests, but **not yet tried in the game**. Reports welcome.
+- (1.0.58) Cancelling a buff pin from the pause wheel (its own row now); More bars 2 and 3 with this edition's pouch beside them.
 - The pet frame and party frame switches; 1.0.34's Damage meter switch.
 - The short buzz on queue pops, ready checks and invites (1.0.41.1). The game's rumble itself reached the Thor on 2026-12-08
   (with Android's Vibration & haptics on; off, Android drops every buzz).

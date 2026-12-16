@@ -31,6 +31,10 @@ rooms with boss portraits, drop stats and quests, Scarlet Monastery's four wings
 instead of leaving. Everything from 1.0.49.1 is kept.
 [All changes](CHANGES.md)
 
+**Coming next (on `main`, DS Forever 1.0.58):** More bars (two extra tap-to-cast bars), one big scrolling bank with Clean Up and
+stacking deposits, the tooltip beside the reticle (one switch: Controller > Buttons), and the reagent bag at vendors.
+[Details](CHANGES.md)
+
 ## What you need
 
 | | |

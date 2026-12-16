@@ -3,6 +3,29 @@
 Newest first. This is the STABLE line (`main`); what the beta has on top: [CHANGES.md on the beta branch](https://github.com/mummigast/ds-forever-linux/blob/beta/CHANGES.md) (see "Stable and beta" in the README). Based on DS Forever 1.0.49 (this edition's add-on set 520). What differs from DS Forever in general: [FORK.md](FORK.md).
 
 
+## 2026-12-16: on `main` (next release), DS Forever 1.0.58, add-on set 563
+
+Upstream DS Forever 1.0.57 and 1.0.58 merged, then played on the Thor 2026-12-16.
+
+From upstream ([1.0.57](https://github.com/Jreese702/DS-Forever/releases/tag/v1.0.57),
+[1.0.58](https://github.com/Jreese702/DS-Forever/releases/tag/v1.0.58)): **More bars**, up to two extra tap-to-cast bars
+(Edit Home: bar 1's menu, More bars None / 1 / 2), melee / ranged spell swap fixes, B's Back double tap, the hold ring's pace,
+Smart Graphics' What's new kept shut, login line fixes.
+
+This edition:
+- **The item pouch and the buff pins kept** next to More bars: they moved to a row of their own, so bars 2 and 3 have all their slots.
+- **Tooltip at the reticle:** the tooltip for what you point at sits beside the reticle, not in the screen's corner. It also moves
+  the game's own tooltip of the same unit there. **Controller > Buttons > Tooltip at the reticle** is now its only switch (the Top
+  screen's "Ranged tooltips" row is gone); Off puts tooltips back in the corner.
+- **Vendor:** the first item's tooltip no longer shows on the top screen while you sell. The **reagent bag** is in the sell list.
+- **Bank:**
+  - **One big bank:** every bank tab you bought is one grid you scroll with the D-pad or a finger. No side tabs.
+  - **Deposit and withdraw stack** like the game's right-click: onto a not-full stack of the same item first, the rest in a free slot.
+  - **Clean Up** at the top right of the bank runs the game's own bank sort (Up from the grid's top row with the D-pad).
+  - Bank tabs show all their slots (up to 98; the cap was 40).
+
+Not yet tried in the game: cancelling a buff pin from the pause wheel, More bars 2 and 3.
+
 ## 2026-12-15: linux-v1.0.56.1, DS Forever 1.0.56, add-on set 544
 
 Upstream DS Forever 1.0.50 through 1.0.56 merged, then the Dungeon Journal finished and played on the Thor 2026-12-15.
@@ -365,7 +388,8 @@ the Controller room and the tap-to-cast bar.
 - A listing you post shows under "Your auctions" on the bottom screen the next time you open the auction house.
 - The quest turn-in "?" can be missing on Home's small map while the big map shows it (seen once, not looked into yet).
 - Rarely "nothing received from the game" for a moment; it recovers by itself.
-- The tooltip for an enemy under the dot cannot be forced on (WoW Forever owns those settings).
+- The tooltip for an enemy under the dot cannot be forced on (WoW Forever owns those settings). If the game keeps its own tooltip
+  up too long, set `/console SoftTargetTooltipDurationMs 2000` and `/console SoftTargetTooltipLocked 0` (older editions raised them).
 - No dungeon map inside the Stockades (seen 2026-11-24); upstream 1.0.49's dungeon maps may cover it, not checked there yet.
 - In a battleground, X on flags / corpses in a fight and the pause wheel's Leave Battle are built and tested off-device, not played yet.
 
