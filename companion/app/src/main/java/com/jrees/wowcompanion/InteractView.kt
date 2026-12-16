@@ -1146,6 +1146,7 @@ class InteractView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y; lastY = e.y; dragging = false
                 dragB = viewB.contains(e.x, e.y)
+                bkDrag = if (kind != Kind.BANK) 0 else if (bkGridArea.contains(e.x, e.y)) 1 else if (bkBagsArea.contains(e.x, e.y)) 2 else 0
                 msDrag = System.currentTimeMillis() - msPaneAt < 400L && msPane.contains(e.x, e.y)
                 pressed = hits.lastOrNull { it.first.contains(e.x, e.y) }?.second ?: ""
                 if (pressed == "lt:hold") {
@@ -1165,7 +1166,9 @@ class InteractView(context: Context) : View(context) {
                 }
                 if (!dragging && abs(e.y - downY) > 18f) { dragging = true; pressed = ""; qfTouchHoldAt = 0L; removeCallbacks(qfTouchFire) }
                 if (dragging) {
-                    if (msDrag) { msScrollTo += lastY - e.y; msScroll = msScrollTo }
+                    if (bkDrag == 1) { bkGridScroll += lastY - e.y; bkGridShown = cur ?: selected }       // i204: the big bank scrolls
+                    else if (bkDrag == 2) { bkScroll += lastY - e.y; bkShownCur = cur ?: selected }
+                    else if (msDrag) { msScrollTo += lastY - e.y; msScroll = msScrollTo }
                     else if (dragB) scrollB += lastY - e.y else scrollA += lastY - e.y
                     invalidate()
                 }
@@ -5597,7 +5600,9 @@ class InteractView(context: Context) : View(context) {
     private var bkScroll = 0f
     private var bkGridScroll = 0f
     private var bkGridShown: String? = null
-    private var bkGridBag = -99
+    private var bkGridKey: String? = null
+    /** i204: where the bank's grid and your bags lie (this frame), so a finger dragged on one scrolls it; 0 = none, 1 = bank, 2 = bags */
+    private val bkGridArea = RectF(); private val bkBagsArea = RectF(); private var bkDrag = 0
     private var bkShownCur: String? = null
 
     /** "bkslot <bag> <slot>" -> (bag, slot) */
@@ -5684,10 +5689,17 @@ class InteractView(context: Context) : View(context) {
         val sz = if (pages > 1) 68f else 72f
         val gx0 = bkr.left + 16f; val gw = bkr.right - 16f - tabW - gx0
         val cellW = gw / 7f
-        val bag = bk.optInt("bag", -99)
-        val n = bk.optInt("n", 0)
-        val items = HashMap<Int, JSONObject>()
-        for (it in arr(bk, "slots")) items[it.optInt("slot")] = it
+        // i204 THE ONE BIG BANK (the user, 2026-12-16: "merging the slots and main bank into one big bank? So we can scroll in it";
+        // the picks: Seamless, no side tabs, the Account Bank its own tab): every bought tab in ONE grid, tab after tab (bank.grid);
+        // an older add-on's one tab (bag / n) is the same grid of one
+        val cells = ArrayList<Pair<Int, Int>>()
+        bk.optJSONArray("grid")?.let { g -> for (i in 0 until g.length()) g.optJSONObject(i)?.let { e ->
+            val gb = e.optInt("bag", -99); for (sl in 1..e.optInt("n", 0)) cells.add(gb to sl) } }
+        if (cells.isEmpty()) { val b0 = bk.optInt("bag", -99); for (sl in 1..bk.optInt("n", 0)) cells.add(b0 to sl) }
+        val gridKey = (if (acct) "a" else "c") + cells.firstOrNull()?.first
+        val n = cells.size
+        val items = HashMap<Pair<Int, Int>, JSONObject>()
+        for (it in arr(bk, "slots")) items[it.optInt("bag") to it.optInt("slot")] = it
         // the grid scrolls with the cursor when a tab has more slots than fit (UI Art: the 98-slot account tab), clipped
         // above the divider; the page tabs stay the way between pages
         val gTop = bkr.top + 58f
@@ -5695,24 +5707,25 @@ class InteractView(context: Context) : View(context) {
         val gRows = (n + 6) / 7
         val gContent = gRows * 80f
         val gView = min(gContent, max(80f, gMax - gTop))
-        val pk = bkSlotOf(pointed)?.takeIf { it.first == bag }?.second
+        val pk = bkSlotOf(pointed)?.let { cells.indexOf(it) }?.takeIf { it >= 0 }
         if (pk != null && pointed != bkGridShown) {
             bkGridShown = pointed
-            val rt = ((pk - 1) / 7) * 80f
+            val rt = (pk / 7) * 80f
             if (rt < bkGridScroll) bkGridScroll = rt else if (rt + 80f > bkGridScroll + gView) bkGridScroll = rt + 80f - gView
         }
-        if (bag != bkGridBag) { bkGridBag = bag; bkGridScroll = 0f }
+        if (gridKey != bkGridKey) { bkGridKey = gridKey; bkGridScroll = 0f }
         bkGridScroll = bkGridScroll.coerceIn(0f, max(0f, gContent - gView))
         val gClip = RectF(bkr.left, gTop - 6f, bkr.right - tabW, gTop + gView)
+        bkGridArea.set(gClip)
         var rowsBottom = gTop + gView - 8f
         c.save(); c.clipRect(gClip)
-        for (sl in 1..n) {
-            val k = sl - 1
+        for (k in 0 until n) {
+            val (bag, sl) = cells[k]
             val x = gx0 + (k % 7) * cellW + (cellW - sz) / 2f
             val y = gTop + (k / 7) * 80f - bkGridScroll
             if (y + sz < gClip.top || y > gClip.bottom) continue
             val box = RectF(x, y, x + sz, y + sz)
-            val it = items[sl]
+            val it = items[bag to sl]
             val id = "bkslot $bag $sl"
             UiKit.bankSlot(c, box, if (id == handId) null else it?.let { o -> Icons.get(o.optInt("icon", 0).takeIf { v -> v > 0 }) },
                 it?.optInt("quality", -1) ?: -1, it?.optInt("count", 0) ?: 0)
@@ -5769,6 +5782,7 @@ class InteractView(context: Context) : View(context) {
             if (rt < bkScroll) bkScroll = rt else if (rt + 80f > bkScroll + view.height()) bkScroll = rt + 80f - view.height()
         }
         bkScroll = bkScroll.coerceIn(0f, max(0f, content - view.height()))
+        bkBagsArea.set(view)
         UiKit.asNumber(bagPaints.count, shadow = false)
         c.save(); c.clipRect(view)
         for ((k, pr) in list.withIndex()) {
@@ -5787,7 +5801,7 @@ class InteractView(context: Context) : View(context) {
             UiKit.focus(c, b)
             if (hand != null) {
                 val hb = hand.optInt("bag"); val hs = hand.optInt("slot")
-                val hit = if (hb == bag) items[hs] else arr(bk, "bags").firstOrNull { it.optInt("bag") == hb }?.let { e -> arr(e, "items").firstOrNull { it.optInt("slot") == hs } }
+                val hit = items[hb to hs] ?: arr(bk, "bags").firstOrNull { it.optInt("bag") == hb }?.let { e -> arr(e, "items").firstOrNull { it.optInt("slot") == hs } }
                 UiKit.slot(c, hit?.let { Icons.get(it.optInt("icon", 0).takeIf { v -> v > 0 }) }, b.left - 22f, b.top - 22f, 52f)
             }
         }
@@ -5801,7 +5815,7 @@ class InteractView(context: Context) : View(context) {
             val hx = UiKit.hints(c, bx - 16f, cy, "rev_a" to "Put here", UiKit.backGlyph() to "Cancel")
             act?.let { slotOf(it, "cancel") }?.let { if (it >= 0) hits.add(RectF(hx, cy - 44f, bx, cy + 44f) to "act:bkcancel|$it") }
         } else {
-            val onBank = bkSlotOf(pointed)?.first == bag
+            val onBank = bkSlotOf(pointed)?.let { it in cells } == true
             val label = if (onBank) "Withdraw" else "Deposit"
             val ok = pointedItem != null
             val gb = RectF(bx - 280f, cy - 55f, bx, cy + 56f)
