@@ -60,13 +60,7 @@ class StreamKeys(
 
     override fun tap(fx: Float, fy: Float) {
         if (!PcFront.allowed()) return                          // Linux Edition: another window has the PC's focus
-        // Linux Edition diagnostic (2026-11-17): who asked for this click (finding the 2 s ghost-click source)
-        try {
-            val who = Throwable().stackTrace.drop(1).filter { !it.className.contains("InputSink") && !it.className.contains("RootShell") &&
-                !it.className.contains("TapBridge") && !it.className.startsWith("java.") && !it.className.startsWith("android.") }
-                .take(4).joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
-            Log.i("DSFTAP", "tap %.4f,%.4f by %s".format(fx, fy, who))
-        } catch (_: Throwable) {}
+        try { Log.i("DSFTAP", "tap %.4f,%.4f".format(fx, fy)) } catch (_: Throwable) {}   // Linux Edition (2026-11-17); caller stack walk removed 2026-12-16
         // Linux Edition (modified 2026-11-17): WoW in controller mode keeps its cursor at the screen centre and only hands it to
         // the mouse when it sees mouse MOTION. On a Linux PC (Sunshine + Proton) an absolute position alone is not reported to
         // the game as motion, so WoW snapped the cursor back to the centre before the press (ghost clicks in menus, seen on the

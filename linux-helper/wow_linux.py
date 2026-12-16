@@ -155,7 +155,10 @@ def uptime_s(pid):
 def connections(pid):
     """(game, auth): established TCP connections of the game process. game = realm servers (not 80/443/1119),
     auth = Battle.net's 1119 (a sign-in in progress)."""
-    r = subprocess.run(["ss", "-Htnp", "state", "established"], capture_output=True, text=True)
+    try:   # review 2026-12-16: never hang the 2 s check on ss
+        r = subprocess.run(["ss", "-Htnp", "state", "established"], capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return 0, 0
     game = auth = 0
     for line in r.stdout.splitlines():
         if f"pid={pid}," not in line:
@@ -244,19 +247,22 @@ class WowState:
     def doc_seen(self):
         self.last_doc = time.monotonic()
     def snapshot(self, start_state=None, start_why=""):
-        with self.lock:
-            return self._snapshot(start_state, start_why)
-    def _snapshot(self, start_state=None, start_why=""):
+        # review 2026-12-16: the /proc scan + ss (~30 ms) run OUTSIDE the lock - the log reader's line() takes the same lock for
+        # every line, so documents waited behind it every 2 s; only the log-derived state is read under the lock
         procs = _procs()
         pid = pid_of(WOW_PROC, "_forever_", procs)
         up = pid is not None
         game, auth = connections(pid) if up else (0, 0)
+        up_s = uptime_s(pid) if up else 0
+        bnet = "unknown" if pid_of(BNET_PROC, procs=procs) else "not_running"
+        with self.lock:
+            return self._snapshot(start_state, start_why, up, up_s, game, auth, bnet)
+    def _snapshot(self, start_state, start_why, up, up_s, game, auth, bnet):
         doc_age = time.monotonic() - self.last_doc if self.last_doc else None
-        screen = classify(up, uptime_s(pid) if up else 0, game, auth, self.log, doc_age)
+        screen = classify(up, up_s, game, auth, self.log, doc_age)
         if not up and start_state == "starting":
             screen = "starting"
         state = "running" if up else (start_state or "stopped")
-        bnet = "unknown" if pid_of(BNET_PROC, procs=procs) else "not_running"
         return {"found": True, "flavor": "forever", "running": up, "state": state,
                 "why": "" if up else start_why, "screen": screen, "focused": up, "bnet": bnet,
                 "needs_you": False, "login_error": (self.log.error or "") if screen == "login" else ""}

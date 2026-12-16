@@ -269,7 +269,10 @@ class QuestsView(
         send(if (on) QuestPad.Act.WATCH else QuestPad.Act.UNWATCH, slot, id)
         invalidate()
     }
-    init { DjPortraits.onReady += { if (isShown && tab == 3) invalidate() } }
+    // review 2026-12-16: registered only while attached - a view the host let go no longer stays alive in DjPortraits' static list
+    private val portraitReady: () -> Unit = { if (isShown && tab == 3) invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); DjPortraits.onReady.addIfAbsent(portraitReady) }
+    override fun onDetachedFromWindow() { DjPortraits.onReady.remove(portraitReady); super.onDetachedFromWindow() }
     /** the room's tabs on the row now, by id: Quests, Polestar while its tab can show, Questie while QuestieDB is loaded, Journal while
      *  the DungeonJournal add-on is */
     private fun visibleTabs(): List<Int> = buildList { add(0); if (psShows()) add(1); if (qieShows()) add(2); if (djShows()) add(3) }

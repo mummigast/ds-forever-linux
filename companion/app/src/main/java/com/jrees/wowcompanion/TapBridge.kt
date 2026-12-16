@@ -357,12 +357,7 @@ object TapBridge {
      * live gate, quiet pad and single worker as the cells; never keys.
      */
     fun tapGame(ctx: Context, pad: JSONObject?, gx: Double, gy: Double, what: String, onFail: (String) -> Unit = {}): Boolean {
-        try {  // Linux Edition diagnostic (2026-11-17): who asked
-            val who = Throwable().stackTrace.drop(1).filter { !it.className.contains("TapBridge") && !it.className.startsWith("java.") &&
-                !it.className.startsWith("android.") && !it.className.startsWith("kotlin") }.take(5)
-                .joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
-            Log.i("DSFTAP", "ask %s by %s".format("game $gx,$gy $what", who))
-        } catch (_: Throwable) {}
+        try { Log.i("DSFTAP", "ask %s".format("game $gx,$gy $what")) } catch (_: Throwable) {}   // Linux Edition (2026-11-17); the caller stack walk went 2026-12-16 (review)
         val now = System.currentTimeMillis()
         if (InputSink.chatBoxOpen(now)) { onFail("The game's chat box is open"); return false }
         if (!GameInput.live(now)) { onFail("${GameInput.gate.why(now) ?: "The game is not live"}: nothing was sent"); return false }
@@ -407,12 +402,7 @@ object TapBridge {
     private fun send(ctx: Context, pad: JSONObject?, cells: List<Pair<String, Int>>, gapMs: Long, onFail: (String) -> Unit,
                      retry: Boolean = false): Boolean {
         if (cells.isEmpty()) return false
-        try {  // Linux Edition diagnostic (2026-11-17): who asked
-            val who = Throwable().stackTrace.drop(1).filter { !it.className.contains("TapBridge") && !it.className.startsWith("java.") &&
-                !it.className.startsWith("android.") && !it.className.startsWith("kotlin") }.take(5)
-                .joinToString(" < ") { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
-            Log.i("DSFTAP", "ask %s by %s".format(cells.joinToString { "${it.first}:${it.second}" }, who))
-        } catch (_: Throwable) {}
+        try { Log.i("DSFTAP", "ask %s".format(cells.joinToString { "${it.first}:${it.second}" })) } catch (_: Throwable) {}   // Linux Edition (2026-11-17); the caller stack walk went 2026-12-16 (review)
         val now = System.currentTimeMillis()
         // live chat: the game's chat box has the keyboard, so a key chord would be typed into it and a click could take its focus
         if (InputSink.chatBoxOpen(now)) { Log.i(TAG, "not sent (the game's chat box is open): ${cells.joinToString(" ") { "${it.first}:${it.second}" }}"); onFail("The game's chat box is open"); return false }

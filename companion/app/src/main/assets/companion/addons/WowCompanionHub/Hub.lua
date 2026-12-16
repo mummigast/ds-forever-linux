@@ -5596,8 +5596,7 @@ function DB.pick()
     return DB.platePick()
 end
 function DB.hide()
-    if DB.mine and GameTooltip and GameTooltip:GetOwner() == UIParent and GameTooltip.wcDotBox then GameTooltip:Hide() end
-    if GameTooltip then GameTooltip.wcDotBox = nil end
+    if DB.mine and GameTooltip and GameTooltip:GetOwner() == UIParent then GameTooltip:Hide() end
     DB.mine, DB.unit, DB.guid = false, nil, nil
 end
 function DB.step()
@@ -5610,7 +5609,7 @@ function DB.step()
     -- seem to be working 100% of the time, fought against an enemy now, no box"): the game's OWN world tooltip of ANOTHER unit (owner
     -- UIParent / WorldFrame, a unit on it: an old mouseover's) no longer blocks the box; the same unit's is the box already. Every
     -- block is counted in the trace (t.block[owner(:unit)], t.blockC in a fight) so the next session says what stood in the way.
-    if GameTooltip:IsShown() and not GameTooltip.wcDotBox then
+    if GameTooltip:IsShown() and not DB.mine then
         local okO, owner = pcall(GameTooltip.GetOwner, GameTooltip)
         owner = okO and owner or nil
         local okU, _, tu = pcall(GameTooltip.GetUnit, GameTooltip)
@@ -5636,10 +5635,14 @@ function DB.step()
     if guid ~= nil and type(WC.isPlain) == "function" and not WC.isPlain(guid) then guid = nil end   -- 2026-11-24: secret in PvP
     if DB.mine and GameTooltip:IsShown() and DB.unit == u and DB.guid == guid then return end
     GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
-    if type(GameTooltip_SetDefaultAnchor) == "function" then pcall(GameTooltip_SetDefaultAnchor, GameTooltip, UIParent) end
+    -- hub82 (review 2026-12-16): no Blizzard UI function (GameTooltip_SetDefaultAnchor wrote its own field on the tooltip from our
+    -- code = taint) and no field of ours on GameTooltip: the default spot set here, DB.mine is the only mark
+    pcall(GameTooltip.ClearAllPoints, GameTooltip)
+    local box = _G.GameTooltipDefaultContainer
+    if box then pcall(GameTooltip.SetPoint, GameTooltip, "BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    else pcall(GameTooltip.SetPoint, GameTooltip, "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -95, 110) end
     if not pcall(GameTooltip.SetUnit, GameTooltip, u) then if t then t.fail = (t.fail or 0) + 1 end
     else
-        GameTooltip.wcDotBox = true
         GameTooltip:Show()
         DB.mine, DB.unit, DB.guid = true, u, guid
     end
@@ -5659,8 +5662,8 @@ do
     f:SetScript("OnEvent", function() pcall(DB.hover) end)
     -- the box is ours only until anyone else takes the tooltip or it hides
     if GameTooltip then
-        pcall(function() GameTooltip:HookScript("OnHide", function(self) self.wcDotBox = nil; DB.mine = false end) end)
-        pcall(hooksecurefunc, GameTooltip, "SetOwner", function(self, owner) if owner ~= UIParent then self.wcDotBox = nil; DB.mine = false end end)
+        pcall(function() GameTooltip:HookScript("OnHide", function() DB.mine = false end) end)
+        pcall(hooksecurefunc, GameTooltip, "SetOwner", function(self, owner) if owner ~= UIParent then DB.mine = false end end)
     end
     f:SetScript("OnUpdate", function(_, dt)
         DB.acc = DB.acc + (dt or 0)

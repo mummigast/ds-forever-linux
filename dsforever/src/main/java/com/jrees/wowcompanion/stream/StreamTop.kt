@@ -407,7 +407,8 @@ class StreamTop(private val activity: Activity, private val shell: Shell) : Surf
                     bridge = b
                     // feat/dj-portraits: the Dungeon Journal's boss pictures live in the add-on's folder on the PC, not on this Thor -
                     // keep PC-fetched copies in an app-private folder, and ask the PC for any the journal wants that we do not have yet
-                    com.jrees.wowcompanion.DjPortraits.cacheRoot = { java.io.File(activity.filesDir, "dsforever/dj-portraits") }
+                    val djDir = java.io.File(activity.applicationContext.filesDir, "dsforever/dj-portraits")   // not the Activity (static)
+                    com.jrees.wowcompanion.DjPortraits.cacheRoot = { djDir }
                     com.jrees.wowcompanion.DjPortraits.fetch = { rel -> worker.execute { b.askDjPortrait(rel) } }
                 }
         }, "${h.desktopId}@${h.address}:${h.bridgePort}")

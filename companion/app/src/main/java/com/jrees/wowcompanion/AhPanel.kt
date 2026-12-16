@@ -33,7 +33,6 @@ class AhPanel(private val ctx: Context, private val kb: ChatKeyboard, private va
     private var liveSent = ""
     /** which focus the add-on reported last (its fid; -1 = none): another box = start again from that box's text */
     private var liveFid = -1
-    private var lastDbg = ""
     /** the box in focus as the add-on says: "search", "min", "max", "other" or "" */
     private var focusKind = ""
     private val stream = ChatStream({ cells, gap ->
@@ -84,7 +83,6 @@ class AhPanel(private val ctx: Context, private val kb: ChatKeyboard, private va
         // i183: ANY of the game's AH text boxes in focus ("search", or "other" = the filter's level range ...): each box its own text
         val fkind = if (InputSink.sink != null) ah.optString("focus", "") else ""
         focusKind = fkind
-        ah.optString("fdbg", "").let { d -> if (d.isNotEmpty() && d != lastDbg) { lastDbg = d; Log.i("WCHOME", "ah keyboard: game focus = $d") } }
         val fid = if (fkind.isNotEmpty()) ah.optInt("fid", 0) else -1
         if (fid != liveFid) {
             liveFid = fid

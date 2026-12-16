@@ -92,7 +92,10 @@ class WorldMapRoomView(context: Context) : View(context) {
     }
     /** dungeon k's item tooltips wanted (the host's two pause-row taps, as the Quests room's) */
     var onJournalTips: ((Int) -> Unit)? = null
-    init { DjPortraits.onReady += { if (isShown) invalidate() } }
+    // review 2026-12-16: registered only while attached (this view keeps up to 72 MB of map pictures; a dropped one must not stay alive)
+    private val portraitReady: () -> Unit = { if (isShown) invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); DjPortraits.onReady.addIfAbsent(portraitReady) }
+    override fun onDetachedFromWindow() { DjPortraits.onReady.remove(portraitReady); super.onDetachedFromWindow() }
     private val dungeonsR = RectF()
     private val bmps = object : LruCache<String, Bitmap>(72 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount

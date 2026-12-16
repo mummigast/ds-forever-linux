@@ -50,6 +50,8 @@ object DjPortraits {
     }
     private val missing = HashMap<String, Long>()
     private val loading = HashSet<String>()
+    private val noPc = HashSet<String>()
+    private const val CACHE_FILES = 300
     private val io by lazy { Executors.newSingleThreadExecutor { r -> Thread(r, "dj-portraits").apply { isDaemon = true } } }
     private val main by lazy { Handler(Looper.getMainLooper()) }
     /** a file not there is asked for again after this (the add-on installed meanwhile) */
@@ -127,7 +129,7 @@ object DjPortraits {
         val bmp = decodeUnder(root(), s) ?: decodeUnder(cacheRoot(), s)
         synchronized(this) { if (bmp == null) missing[s] = SystemClock.uptimeMillis() else cache.put(s, bmp) }
         // streaming edition: neither place had it - ask the PC (the missing mark + loading set throttle the repeat for RETRY_MS)
-        if (bmp == null) fetch?.let { runCatching { it(s) } }
+        if (bmp == null && synchronized(this) { s !in noPc }) fetch?.let { runCatching { it(s) } }
         return bmp
     }
 
@@ -145,19 +147,30 @@ object DjPortraits {
      *  the miss is dropped and the journal rooms redraw. A path not plainly inside the cache, or no cache set, is ignored. */
     fun receive(rel: String?, bytes: ByteArray) {
         val s = safe(rel) ?: return
+        if (bytes.isEmpty() || bytes.size > MAX_BYTES) return         // review 2026-12-16: never a non-portrait onto the disk
         val dir = cacheRoot() ?: return
         val ok = runCatching {
             val f = File(dir, s)
             if (!f.canonicalPath.startsWith(dir.canonicalPath + File.separator)) return
-            f.parentFile?.mkdirs(); f.writeBytes(bytes); true
+            f.parentFile?.mkdirs(); f.writeBytes(bytes); trim(dir); true
         }.getOrDefault(false)
         if (!ok) return
         synchronized(this) { missing.remove(s); cache.remove(s); loading.remove(s) }
         main.post { for (l in onReady) runCatching { l() } }
     }
 
+    /** review 2026-12-16: the PC said it has no such file ("dj_portrait_err"): not asked again this run (was: every RETRY_MS, forever) */
+    fun notOnPc(rel: String?) { val s = safe(rel) ?: return; synchronized(this) { noPc.add(s); loading.remove(s) } }
+
+    /** review 2026-12-16: the PC-fetched cache stays small - past [CACHE_FILES] files the oldest go */
+    private fun trim(dir: File) {
+        val all = dir.walkTopDown().filter { it.isFile }.toList()
+        if (all.size <= CACHE_FILES) return
+        all.sortedBy { it.lastModified() }.take(all.size - CACHE_FILES).forEach { runCatching { it.delete() } }
+    }
+
     /** everything forgotten (the tests; a new add-on install) */
-    @Synchronized fun clear() { cache.evictAll(); missing.clear() }
+    @Synchronized fun clear() { cache.evictAll(); missing.clear(); noPc.clear() }
 
     /** a portrait file larger than this is not a portrait (128 x 128 x 4 is 64 KB) */
     private const val MAX_BYTES = 1L shl 20

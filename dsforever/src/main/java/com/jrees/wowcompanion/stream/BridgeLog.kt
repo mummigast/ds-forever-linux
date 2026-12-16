@@ -280,7 +280,8 @@ class BridgeLog(
                 is BridgeMsg.DjPortrait -> runCatching {
                     com.jrees.wowcompanion.DjPortraits.receive(m.p, android.util.Base64.decode(m.data, android.util.Base64.DEFAULT))
                 }
-                is BridgeMsg.DjPortraitErr -> try { Log.i(TAG, "dj portrait not on PC: ${m.p} (${m.why})") } catch (_: Throwable) {}
+                is BridgeMsg.DjPortraitErr -> { com.jrees.wowcompanion.DjPortraits.notOnPc(m.p)
+                    try { Log.i(TAG, "dj portrait not on PC: ${m.p} (${m.why})") } catch (_: Throwable) {} }
                 is BridgeMsg.Unpaired -> { onAuthLost("revoked"); return End.AUTH_LOST }
                 // the user's pick 2026-11-17 ("Ask the Thor again"): WoW closed itself on the PC and starts again; the saved login once
                 // more, only down this connection and only while the auto sign-in is on (savedLogin is null otherwise)
