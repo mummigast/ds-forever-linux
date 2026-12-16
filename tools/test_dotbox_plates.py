@@ -92,5 +92,16 @@ check(L.eval('WowCompanionDB.dotBox.block["ContainerFrame1Item3"]') == 1, "9: ..
 L.execute('TT.set = nil; TT.shown = true; TT.owner = UIParent; TT.unit = nil; WowCompanion.dotBox.mine = false; WowCompanion.dotBox.step()')
 check(L.eval('TT.set') == 'softenemy', "10: an object's world tooltip (no unit) gives way to the unit under the dot", L.eval('TT.set'))
 
+# hub102: beside the reticle while it shows (right of the dot, or left of it in the screen's right part); the corner without it
+L.execute('''UIParent.GetWidth = function() return 1000 end
+GamepadReticle = { IsShown = function() return RET end }
+function SPOT() local p, _, rp, x, y = WowCompanion.dotBox.spot(); return p .. " " .. rp .. " " .. x .. " " .. y end''')
+L.execute('RET = true; WowCompanion.dotBox.dot = function() return 500, 300 end')
+check(L.eval('SPOT()') == 'LEFT BOTTOMLEFT 560 300', "11: reticle shown: the box's left edge just right of the dot", L.eval('SPOT()'))
+L.execute('WowCompanion.dotBox.dot = function() return 800, 300 end')
+check(L.eval('SPOT()') == 'RIGHT BOTTOMLEFT 740 300', "12: dot in the right part: the box left of it", L.eval('SPOT()'))
+L.execute('RET = false')
+check(L.eval('SPOT()') == 'BOTTOMRIGHT BOTTOMRIGHT -95 110', "13: reticle off: the screen's bottom right", L.eval('SPOT()'))
+
 print("%d passed, %d failed" % (passes, fails))
 sys.exit(1 if fails else 0)
