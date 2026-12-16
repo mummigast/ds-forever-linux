@@ -77,6 +77,7 @@ GameTooltip = {
     GetUnit = function() if TT.unit then return "Name", TT.unit end end,
     SetOwner = function(_, o) TT.owner = o end, SetUnit = function(_, u) TT.set = u; TT.unit = u end,
     Show = function() TT.shown = true end, Hide = function() TT.shown = false end, HookScript = function() end,
+    SetPoint = function(self, ...) self._pts = { ... } end, ClearAllPoints = function(self) self._pts = nil end,
 }
 ''')
 L.execute('SAME = false; WowCompanion.dotBox.step()')
@@ -92,7 +93,7 @@ check(L.eval('WowCompanionDB.dotBox.block["ContainerFrame1Item3"]') == 1, "9: ..
 L.execute('TT.set = nil; TT.shown = true; TT.owner = UIParent; TT.unit = nil; WowCompanion.dotBox.mine = false; WowCompanion.dotBox.step()')
 check(L.eval('TT.set') == 'softenemy', "10: an object's world tooltip (no unit) gives way to the unit under the dot", L.eval('TT.set'))
 
-# hub103: beside the reticle while it shows (right of the dot, or left of it in the screen's right part); the corner without it
+# hub104: beside the reticle while it shows (right of the dot, or left of it in the screen's right part); the corner without it
 L.execute('''UIParent.GetWidth = function() return 1000 end
 GamepadReticle = { IsShown = function() return RET end }
 function SPOT() local p, _, rp, x, y = WowCompanion.dotBox.spot(); return p .. " " .. rp .. " " .. x .. " " .. y end''')
@@ -106,6 +107,10 @@ check(L.eval('SPOT()') == 'BOTTOMRIGHT BOTTOMRIGHT -95 110', "13: reticle off: t
 L.execute('RET = true; WowCompanion.dotBox.dot = function() return 500, 300 end')
 L.execute('TT.set = nil; TT.shown = true; WowCompanion.dotBox.mine = false; TT.owner = UIParent; TT.unit = "mouseover"; SAME = true; WowCompanion.dotBox.step()')
 check(L.eval('TT.set') == 'softenemy', "14: reticle shown: the game's own box of the same unit is taken over (moved beside it)", L.eval('TT.set'))
+
+# hub104: our box going (the switch Off) puts the tooltip's spot back in the corner
+L.execute('GameTooltip:SetPoint("LEFT", UIParent, "BOTTOMLEFT", 560, 300); WowCompanion.dotBox.mine = true; WowCompanion.dotBox.set(false)')
+check(L.eval('GameTooltip._pts and GameTooltip._pts[1]') == 'BOTTOMRIGHT', "15: switch Off: the tooltip's spot is the corner again", L.eval('GameTooltip._pts and GameTooltip._pts[1]'))
 
 print("%d passed, %d failed" % (passes, fails))
 sys.exit(1 if fails else 0)
