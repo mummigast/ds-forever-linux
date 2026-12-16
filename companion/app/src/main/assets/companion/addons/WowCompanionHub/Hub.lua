@@ -5493,7 +5493,8 @@ end
 -- C_GamePad.SetAllowHoverEventsWithFreeLook(true) lets mouseover follow the dot while the camera is free-looking (tried once; the
 -- trace says whether the game took it). Only our own box: a tooltip something else owns is never touched. /wcbox on|off, on by
 -- default (WowCompanionDB.dotBoxOff). Trace for a log read: WowCompanionDB.dotBox (which tokens were seen, the hover switch).
-local DB = { TOKENS = { "mouseover", "softenemy", "softfriend" }, STEP_S = 0.1, mine = false, unit = nil, guid = nil, acc = 0, blockKeys = 0 }
+local DB = { TOKENS = { "mouseover", "softenemy", "softfriend", "softinteract" },   -- hub83: + softinteract (talkable NPCs; objects are no unit)
+            STEP_S = 0.1, mine = false, unit = nil, guid = nil, acc = 0, blockKeys = 0 }
 hub.dotBox = DB
 WC.dotBox = DB                   -- hub73: Interact's "dotbox on/off" cells and its proof (the app's switch)
 function DB.on() return not (type(WowCompanionDB) == "table" and WowCompanionDB.dotBoxOff == true) end
@@ -5625,6 +5626,16 @@ function DB.step()
             end
             local okC, c = pcall(InCombatLockdown)
             if okC and c then t.blockC = (t.blockC or 0) + 1 end
+        end
+        -- hub83 (2026-12-16 test: NPC boxes never showed - a UIParent-owned tooltip WITHOUT a unit stood every time): such a
+        -- tooltip that is empty or invisible (alpha ~0) gives way; its first line and alpha are recorded (t.ui) for the next read
+        if not world and tu == nil and (owner == UIParent or owner == _G.WorldFrame) then
+            local okA, a = pcall(GameTooltip.GetAlpha, GameTooltip)
+            local okL, l1 = pcall(function() local fs = _G.GameTooltipTextLeft1; return fs and fs:GetText() end)
+            local txt = okL and type(l1) == "string" and l1 or ""
+            local okUN, un = pcall(UnitName, u)
+            if t then t.ui = { a = okA and a or -1, txt = txt:sub(1, 60), unit = u, uname = okUN and type(un) == "string" and un or "?" } end
+            if (okA and type(a) == "number" and a < 0.05) or txt == "" then world = true end
         end
         if not world then return end
         local okS, same = pcall(UnitIsUnit, tu, u)
