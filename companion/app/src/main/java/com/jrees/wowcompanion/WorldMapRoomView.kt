@@ -89,7 +89,11 @@ class WorldMapRoomView(context: Context) : View(context) {
             invalidate()
         }
         override fun tips(k: Int) { onJournalTips?.invoke(k) }
+        override fun itemTip(c: Canvas, item: DjTab.Item?, box: RectF?, bounds: RectF) {
+            if (item == null || box == null) journalTips.forget() else QuestsView.drawJournalTip(journalTips, c, item, box, bounds)
+        }
     }
+    private val journalTips by lazy { TipStack(this) }
     /** dungeon k's item tooltips wanted (the host's two pause-row taps, as the Quests room's) */
     var onJournalTips: ((Int) -> Unit)? = null
     // review 2026-12-16: registered only while attached (this view keeps up to 72 MB of map pictures; a dropped one must not stay alive)

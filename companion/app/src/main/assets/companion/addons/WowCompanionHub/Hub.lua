@@ -5637,14 +5637,20 @@ function DB.step()
     GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
     -- hub82 (review 2026-12-16): no Blizzard UI function (GameTooltip_SetDefaultAnchor wrote its own field on the tooltip from our
     -- code = taint) and no field of ours on GameTooltip: the default spot set here, DB.mine is the only mark
+    -- hub83 (2026-12-16 test: NPC boxes gone with the GameTooltipDefaultContainer anchor): the screen's bottom right, UIParent only
     pcall(GameTooltip.ClearAllPoints, GameTooltip)
-    local box = _G.GameTooltipDefaultContainer
-    if box then pcall(GameTooltip.SetPoint, GameTooltip, "BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
-    else pcall(GameTooltip.SetPoint, GameTooltip, "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -95, 110) end
+    local okP = pcall(GameTooltip.SetPoint, GameTooltip, "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -95, 110)
     if not pcall(GameTooltip.SetUnit, GameTooltip, u) then if t then t.fail = (t.fail or 0) + 1 end
     else
         GameTooltip:Show()
         DB.mine, DB.unit, DB.guid = true, u, guid
+        if t then                                            -- where it went (a SavedVariables read after the next /reload)
+            local okS, sh = pcall(GameTooltip.IsShown, GameTooltip)
+            local okR, r, b = pcall(function() return GameTooltip:GetRight(), GameTooltip:GetBottom() end)
+            t.last = { u = u, point = okP, shown = okS and sh or false, r = okR and r or -1, b = okR and b or -1,
+                       ownerUI = (GameTooltip:GetOwner() == UIParent) }
+            t.shows = (t.shows or 0) + 1
+        end
     end
 end
 SLASH_WCBOX1 = "/wcbox"

@@ -1637,14 +1637,7 @@ class QuestsView(
 
     /** the Journal tab's item under the cursor: its game tooltip (the reward tooltips' qrtip, the 1611 cap and right-stick scroll:
      *  TipStack) over the list's half beside it */
-    private fun journalTip(c: Canvas, it: DjTab.Item, box: RectF, bounds: RectF) {
-        val got = QuestRewardTips.of(it.id)
-        val tip = JSONObject().put("key", "dj ${it.id}").put("lines", got?.optJSONArray("lines") ?: org.json.JSONArray())
-        // beside the open boss card, over the map's side (the card is at the right)
-        val w = min(REWARD_TIP_W, max(240f, box.left - bounds.left - 24f))
-        val x = max(bounds.left + 12f, box.left - 12f - w)
-        tipStack.draw(c, x, box.top, w, it.name.ifEmpty { "\u2026" }, it.quality, tip, bounds.top + 8f, bounds.bottom - 8f, box.left, compareHeld = false, hint = false)
-    }
+    private fun journalTip(c: Canvas, it: DjTab.Item, box: RectF, bounds: RectF) = drawJournalTip(tipStack, c, it, box, bounds)
 
     /** every action is the game's red button (user ruling 2026-09-27), with the controller's [glyph] while the room holds it */
     private fun button(c: Canvas, r: RectF, label: String, act: String, enabled: Boolean, glyph: String? = null,
@@ -1712,6 +1705,18 @@ class QuestsView(
         const val REWARD_GAP = 6f
         const val REWARD_LINE_H = 46f   // the Experience / money line, the Honor line
         const val REWARD_TIP_W = 520f
+
+        /** a journal drop's game tooltip (qrtip via [QuestRewardTips]) beside the open boss card; shared by the Quests room and the
+         *  Map room's journal (review 2026-12-16: the Map room's host had none, so its drops showed no tooltip) */
+        fun drawJournalTip(stack: TipStack, c: Canvas, it: DjTab.Item, box: RectF, bounds: RectF) {
+            val got = QuestRewardTips.of(it.id)
+            val tip = JSONObject().put("key", "dj ${it.id}").put("lines", got?.optJSONArray("lines") ?: org.json.JSONArray())
+            // beside the open boss card, over the map's side (the card is at the right)
+            val w = min(REWARD_TIP_W, max(240f, box.left - bounds.left - 24f))
+            val x = max(bounds.left + 12f, box.left - 12f - w)
+            stack.draw(c, x, box.top, w, it.name.ifEmpty { "\u2026" }, it.quality, tip, bounds.top + 8f, bounds.bottom - 8f, box.left,
+                compareHeld = false, hint = false)
+        }
 
         const val PENDING_TIMEOUT_MS = 8_000L
         const val CONFIRM_TIMEOUT_MS = 6_000L
