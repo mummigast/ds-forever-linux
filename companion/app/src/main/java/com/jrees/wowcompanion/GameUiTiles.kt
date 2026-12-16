@@ -50,7 +50,7 @@ object GameUiTiles {
         GameUi.HUD_ID to listOf(GameUi.PET_ID, GameUi.HUD_W_ID),
         GameUi.UFT_ID to listOf(GameUi.UFHP_ID, GameUi.UFTOT_ID),
         GameUi.NP_ID to listOf(GameUiSection.RINGS_ID),
-        GameUiSection.TIPS_ID to listOf(GameUiSection.DOTBOX_ID, GameUiSection.BUFFPOP_ID),   // + bp1 (2026-12-08): the new-buff pop-up       // Linux Edition 2026-11-19: the box under the dot
+        GameUiSection.TIPS_ID to listOf(GameUiSection.BUFFPOP_ID),   // rt1: DOTBOX_ID gone (Controller > Tooltip at the reticle)   // + bp1 (2026-12-08): the new-buff pop-up       // Linux Edition 2026-11-19: the box under the dot
         GameUiSection.COMPASS_ID to listOf(GameUiSection.COMPASS_CAM_ID),
         // hub61: the Cooldown Manager's four parts (each only while the tile is On)
         GameUi.CDM_ID to GameUi.CDM_PARTS)

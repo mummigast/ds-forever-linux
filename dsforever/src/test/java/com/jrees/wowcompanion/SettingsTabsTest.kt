@@ -100,7 +100,7 @@ class SettingsTabsTest {
             G.TARGET to listOf("Target bar", "Target health text", "Target of target", "Aggro tint", "Enemy nameplates", "Friendly plates"),
             G.PARTY to listOf("DS party frames", "Party frames"),
             G.NAVIGATION to listOf("Compass bar", "Compass follows the camera", "World markers", "Polestar on the top screen"),
-            G.WINDOWS to listOf("Normal game UI", "Minimap", "Quest tracker", "Chat window", "NPC windows", "Loot window", "Game tooltips", "Ranged tooltips", "Buff pop-ups", "Cast bar",
+            G.WINDOWS to listOf("Normal game UI", "Minimap", "Quest tracker", "Chat window", "NPC windows", "Loot window", "Game tooltips", "Buff pop-ups", "Cast bar",
                 "Player frame", "Target frame", "Controller UI", "Buffs", "XP bar",
                 // hub61: the damage meter, the Cooldown Manager and its four parts
                 "Damage meter", "Cooldown Manager", "Essential", "Utility", "Buff icons", "Buff bars"),
@@ -209,7 +209,7 @@ class SettingsTabsTest {
             // the user, 2026-11-19 ("reset to defaults buttons, split into four"): General > Reset
             listOf("Reset settings", "Reset layouts", "Reset skills", "Reset everything") +
             // Linux Edition 2026-11-19 ("This box should be a switch also"): Top screen > Game windows, the Tooltips band
-            listOf("Ranged tooltips", "Buff pop-ups") +
+            listOf("Buff pop-ups") +                // rt1: "Ranged tooltips" gone (Controller > Tooltip at the reticle)
             // the user, 2026-11-20 ("put that as a toggle in the settings, off by default"): Bottom screen > Home, after the toolbar
             listOf("Spell rank badges") +
             // feat/party-pet-buffs (int/1549): Bottom screen > Home, after the rank badges (a hunter's pet buffs on Home's party rows)
@@ -430,7 +430,7 @@ class SettingsPreviewRowsTest {
         assertEquals("each once", shown.size, shown.toSet().size)
         // (hub61: "Edit layout" is a tile now, the meters and the Cooldown Manager's four parts rows; HUD height / scale in the editor)
         val topRows = SettingsTabs.Block.values().filter { it.tab == SettingsTabs.Tab.TOP }.flatMap { it.rows }
-        assertEquals(37, topRows.size)                               // lx2: + Box under the dot (Tooltips band); bp1: + Buff pop-ups
+        assertEquals(36, topRows.size)                               // bp1: + Buff pop-ups; rt1: lx2's Box under the dot gone (Controller > Tooltip at the reticle)
         assertEquals(topRows.toSet(), shown.map { word.getValue(it) }.toSet())
         // and group by group: a group's tiles and their bands' rows are that group's rows
         for ((g, ids) in GameUiTiles.TILES) {

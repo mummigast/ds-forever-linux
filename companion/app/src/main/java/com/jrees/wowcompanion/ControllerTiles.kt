@@ -190,7 +190,7 @@ class ControllerTiles(context: Context, val group: SettingsTabs.Group, private v
                 ControllerPictures.GLYPHS -> LAYOUTS.getOrNull(k)?.let { if (CastSettings.buttonLayout != it) CastSettings.buttonLayout = it }
                 ControllerPictures.HOLD_TIME -> HOLDS.getOrNull(k)?.let { if (CastSettings.holdTime != it) { CastSettings.holdTime = it; HoldCast.holdTimeChanged() } }
                 ControllerPictures.CD_NUMBERS -> (k == 0).let { on -> if (CastSettings.cdNumbers != on) CastSettings.cdNumbers = on }
-                ControllerPictures.RETICLE_TIP -> (k == 0).let { on -> if (Settings.reticleTooltip != on) Settings.reticleTooltip = on }
+                ControllerPictures.RETICLE_TIP -> (k == 0).let { on -> if (Settings.reticleTooltip != on) Settings.reticleTooltip = on; DotBoxSwitch.turn(context, on) }   // rt1: the add-on's box too
                 ControllerPictures.PET_B -> HomeSettings.setPetRecall(GameUi.character, k == 0)
                 ControllerPictures.MELEE_SWAP -> SWAP_WAYS.getOrNull(k)?.let { w -> swapSend(w) }
                 ControllerPictures.SMART_Y -> hub.smartDoc()?.let { d -> val on = k == 0; if (d.on != on) smartSend(SmartYModel.toggleTaps(d, on)) }

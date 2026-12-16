@@ -5820,7 +5820,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 // Settings > Top screen's compass bar row: the add-on's word (Trail.lua's WC.compass, through Interact's proof.compc)
                 if (current) CompassSwitch.note(msg)
                 if (current) TipsSwitch.note(msg)
-                if (current) DotBoxSwitch.note(msg)          // Linux Edition 2026-11-19: the box under the dot's switch
+                if (current) { DotBoxSwitch.note(msg); DotBoxSwitch.sync(this, Settings.reticleTooltip) }   // lx2 + rt1: the box follows Controller > Tooltip at the reticle
                 if (current) BuffPopSwitch.note(msg)         // Linux Edition 2026-12-08 (bp1): the new-buff pop-up's switch
                 if (current) RingsSwitch.note(msg)
                 // a room keeping the controller through a fight (capture v8's `fight`): the room flashes red (Home's cue)

@@ -715,6 +715,20 @@ object DotBoxSwitch {
         return TapBridge.tap(ctx, pad ?: HomeAttackSwitch.pad, "iact", if (on) s.colOn else s.colOff) { }
     }
 
+    /** rt1 (the user, 2026-12-16: "tooptip at the reticle should be the only option"): Controller > Buttons > Tooltip at the reticle
+     *  (Settings.reticleTooltip) is the one switch; the Top screen's "Ranged tooltips" row is gone. The add-on's word differing from it
+     *  (a fresh add-on, /wcbox) gets ONE turn toward the app's choice, at most once per [SYNC_MS] */
+    fun sync(ctx: Context, want: Boolean) {
+        val s = state ?: return
+        if (s.show == want) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastSync < SYNC_MS) return
+        lastSync = now
+        turn(ctx, want)
+    }
+    private var lastSync = Long.MIN_VALUE / 2
+    private const val SYNC_MS = 3000L
+
     private const val RETRY_MS = 450L
 }
 

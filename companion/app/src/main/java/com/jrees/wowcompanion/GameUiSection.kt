@@ -195,7 +195,7 @@ class GameUiSection(context: Context, val part: Part = Part.ALL) : View(context)
         // 2026-11-16 (the tiles): Polestar's own frame is Navigation's third tile (it was SettingsView's row)
         Part.NAVIGATION -> listOfNotNull(compassRow(), compassCamRow(), GameUi.worldMarkersRow(), polestarRow())
         // the game's own windows, in the approved order (the game's elements by their ids; the controller bars last)
-        Part.WINDOWS -> (GameUi.rows() + listOfNotNull(GameUi.normalUiRow(), lootRow(), tipsRow(), dotBoxRow(), GameUi.castBarRow(), GameUi.playerRow(), GameUi.targetRow(),
+        Part.WINDOWS -> (GameUi.rows() + listOfNotNull(GameUi.normalUiRow(), lootRow(), tipsRow(), GameUi.castBarRow(), GameUi.playerRow(), GameUi.targetRow(),
                 GameUi.dmgRow(), GameUi.cdmRow()))
             .sortedBy { r -> WINDOWS_ORDER.indexOf(r.id).let { if (it < 0) WINDOWS_ORDER.size else it } }
         // Party mode out of Experimental, on by default (the user, 2026-11-12)
@@ -204,7 +204,7 @@ class GameUiSection(context: Context, val part: Part = Part.ALL) : View(context)
         Part.AUTO_SHOT -> listOfNotNull(GameUi.autoShotRow())
         Part.COMPANION -> emptyList()
         Part.LAYOUT -> listOfNotNull(layoutRow())
-        else -> GameUi.rows() + listOfNotNull(GameUi.castBarRow(), GameUi.hudRow(), GameUi.petRow(), GameUi.hudHeightRow(), GameUi.hudWidthRow(), GameUi.hudScaleRow(), lootRow(), compassRow(), compassCamRow(), ringsRow(), tipsRow(), dotBoxRow())
+        else -> GameUi.rows() + listOfNotNull(GameUi.castBarRow(), GameUi.hudRow(), GameUi.petRow(), GameUi.hudHeightRow(), GameUi.hudWidthRow(), GameUi.hudScaleRow(), lootRow(), compassRow(), compassCamRow(), ringsRow(), tipsRow())   // rt1: the box's switch is Controller > Tooltip at the reticle
     }
     /** the row drawn at ([x], [y]), by its words (the Settings room's "What it does" panel follows it), or null */
     fun rowAt(x: Float, y: Float): String? {
