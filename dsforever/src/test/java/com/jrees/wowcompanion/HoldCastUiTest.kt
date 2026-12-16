@@ -158,7 +158,7 @@ class HoldCastUiTest {
         assertTrue("the band's own pad reading drives the ring", cast.contains("holdWatch(mask, down, wheel)"))
         val home = kt("HomeView.kt")
         assertTrue("PER TAB: the badges are the holds that would fire now (none while Party mode is on: the 1530 audit)",
-            home.contains("castView.holdRefs = PadMapModel.holdRefs(map, combat = fightNow && map.faceCc != false).takeIf { map.holdOn != false && !partyOnHere() }")
+            home.contains("castView.holdRefs = PadMapModel.holdRefs(map, combat = cc).takeIf { map.holdOn != false && !partyOnHere() }")
                 && home.contains("fightNow = fight; applyDpad(); holdApply()"))
         // (the 1528 merge of feat/exit-now's view release: held weakly - HoldCast is an object, the Home it drew for is let go)
         assertTrue(home.contains("HoldCast.onChange = weakly(this) { v -> v.castView.postInvalidateOnAnimation() }"))
@@ -174,22 +174,34 @@ class HoldCastUiTest {
         assertTrue("Bind hold: the kit's button", pane.contains("padBtn(c, holdRect(m, w, h), if (dtHere()) HOLD_BIND_DT else HOLD_BIND, gHold"))
         assertTrue("A Bind", pane.contains("if (fightTab) \"Bind combat spell\" else \"Bind\", gBind") && !pane.contains("\"Change"))
         assertTrue("the order: X Move above Y Bind hold above A Bind (the hold in Move's own place, Move one step up)",
-            room.contains("private fun holdRect(m: PadMapModel.Map, w: Float, h: Float): RectF = moveRect(w, h)")
+            room.contains("private fun holdRect(m: PadMapModel.Map, w: Float, h: Float): RectF =\n        moveRect(w, h).let { mv -> if (splitMoveHold(m))")   // the 1.0.58 merge: upstream's p75 split
                 && pane.contains("padBtn(c, moveAt(w, h), \"Move\""))
         assertTrue("its touch: Book b83's page-3 code 28 (b80 on the 1528b and 1529 merges: 26 / 27 are feat/top-castbar's swing off / on)",
             room.contains("tap(PadMapModel.holdCells())") && PadMapModel.holdCells().last() == (PadMapModel.ROW_PADTAB to 28))
         assertEquals("the hold chooser's code is its own", 28..28, PadMapModel.PAGE3_CODES["hold chooser"])
         assertEquals("the swing keeps 26 / 27", 26..27, PadMapModel.PAGE3_CODES["top bar swing"])
-        assertTrue("the controller's A on the Hold skill pushes it (p74)", room.contains("\"PAD1\" -> if (k.krow == 2) (if (holdButtonShown(m)) DOWN_HOLD else null) else DOWN_CHANGE"))
+        assertTrue("the controller's A on the Hold skill pushes it (p74)", room.contains("\"PAD1\" -> if (k.krow == 3) DOWN_SWAP else if (k.krow == 2) (if (holdButtonShown(m)) DOWN_HOLD else null) else DOWN_CHANGE"))
         assertTrue(room.contains("HoldArt.badge(c, r.left + 12f * k, r.top + 12f * k, 15f * k, Icons.get(hr.icon), -1f, lit = false)"))
         assertTrue("the chooser's Clear: the tab's own hold", room.contains("if (holdChooser()) return if (sl?.holdOf(fight()) != null) Thing.Unhold else null"))
         assertTrue("the room shows each tab's own Hold row", room.contains("val hr = sl?.holdOf(fightTab)"))
         assertTrue(kt("SpellsOverlay.kt").contains("holdHint(c, box.left + 80f, HINT_Y)"))
         val host = kt("CompanionHost.kt")
         assertTrue(host.contains("\"holdmap\" -> if (current) HoldCast.onMap(msg) else HoldCast.onMapReplay(msg)") /* fork: a replay is kept for the stream */ && !host.contains("holdprobe") && host.contains("HoldCast.onFacecast(msg)")
-            && host.contains("\"holdcd\" -> if (current) PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }")
+            && host.contains("\"holdcd\" -> if (current) {") && host.contains("PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }")
             && host.contains("\"holdcast\" -> if (current) HoldCast.onHoldCast(msg)"))
         assertTrue("the press log knows the hold way", PressLog.PATHS.contains("slothold"))
+    }
+
+    /** PadMap m243: the holdcd routing on its own (theDrawingHooks stops earlier at its PER TAB check): the holds' own and the In melee spells' own (`x`) */
+    @Test fun theHoldCdRouting() {
+        val host = kt("CompanionHost.kt").replace("\r\n", "\n")
+        val at = host.indexOf("\"holdcd\" -> if (current) {")
+        assertTrue("the holdcd word is routed while current", at >= 0)
+        val end = host.indexOf("\n            }\n", at)
+        assertTrue("the holdcd block closes", end > at)
+        val body = host.substring(at, end)
+        assertTrue("the holds' own cooldowns reach Home", body.contains("PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }"))
+        assertTrue("the In melee spells' own cooldowns reach Home", body.contains("PadMapModel.parseSwapCd(msg)?.let { homeView.onSwapCd(it) }"))
     }
 
     /** 19: round 1533 (the user: "The red outline is an eyesore we should just shade the ability like we do with the glyphs"): one shade

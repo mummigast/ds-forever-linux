@@ -193,7 +193,7 @@ check(list(L.eval('ERRS').values()) == [], "no Lua error", list(L.eval('ERRS').v
 # pad45 (2026-12-09: "i cannot open collections"): the radial row goes by keys (second far bank, its click cells mirrored)
 _tp = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "companion", "app", "src", "main", "assets", "companion", "addons",
                         "WowCompanion", "TapPad.lua"), encoding="utf-8").read()
-check('"dmeter", "radial", "radialpin", "dsfsw", "tcast" }' in _tp and 'mac = true, radial = true }' in _tp, "pad45: radial is a far row by keys (KEY_FAR2) with its clicks mirrored (KEY_SFX)")
+check('"dmeter", "radial", "radialpin", "dsfsw", "tcast", "castbaru" }' in _tp and 'mac = true, radial = true }' in _tp, "pad45: radial is a far row by keys (KEY_FAR2) with its clicks mirrored (KEY_SFX)")
 
 # (the fork's w2 Legacy window: dropped in the 1.0.49 merge - upstream's Legacy room opens from the wheel)
 L2 = world('CollectionsMicroButton = nil')

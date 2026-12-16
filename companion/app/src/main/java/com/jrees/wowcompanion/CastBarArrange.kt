@@ -228,7 +228,9 @@ object CastBarArrange {
     /** the taps that send [a] to the add-on (Book b100); null = nothing to send */
     // ---------------------------------------------------------------- cb21: the item pouch's edits (Book b103: after [P4_EDIT])
 
-    /** Book b103: code [P4_EDIT]'s next column 9 = the pouch onto a bar slot (the column after it 21-28) */
+    /** Book b112 (the 1.0.58 merge): code [P4_EDIT]'s first operand 29 = the pouch's op follows (upstream's More bars took 1-27; not 28: clearing pouch slot 8 is 28 and TapPad's repeat guard would swallow it) */
+    const val POUCH_OP = 29
+    /** Book b103: after [POUCH_OP], 9 = the pouch onto a bar slot (the column after it 21-28) */
     const val POUCH_ON_BAR = 9
     /** Book b103: 21-28 = pouch slot 1-8 emptied */
     const val POUCH_CLEAR0 = 20
@@ -240,13 +242,13 @@ object CastBarArrange {
     fun pouchOnBar(i: Int): List<Pair<String, Int>>? {
         if (i !in 0 until CastStripModel.SLOTS) return null
         val p = CastStripModel.PADTAB
-        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_ON_BAR, p to TO0 + i + 1)
+        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_OP, p to POUCH_ON_BAR, p to TO0 + i + 1)
     }
 
     /** cb21: pouch slot [i] (0..7) emptied */
     fun pouchClear(i: Int): List<Pair<String, Int>>? {
         if (i !in 0 until CastStripModel.SLOTS) return null
-        return PadMapModel.page4(P4_EDIT) + listOf(CastStripModel.PADTAB to POUCH_CLEAR0 + i + 1)
+        return PadMapModel.page4(P4_EDIT) + listOf(CastStripModel.PADTAB to POUCH_OP, CastStripModel.PADTAB to POUCH_CLEAR0 + i + 1)
     }
 
     /** cb21: item [itemId] onto pouch slot [i] (0..7): its id as six hex digits, alternately on columns 0-15 and 16-31 (Book b91's
@@ -255,18 +257,20 @@ object CastBarArrange {
         if (i !in 0 until CastStripModel.SLOTS || itemId <= 0 || itemId > 0xFFFFFF) return null
         val p = CastStripModel.PADTAB
         val digits = (0 until POUCH_DIGITS).map { n -> p to (((itemId shr (4 * (POUCH_DIGITS - 1 - n))) and 15) + if (n % 2 == 1) 16 else 0) }
-        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_PUT0 + i + 1) + digits
+        return PadMapModel.page4(P4_EDIT) + listOf(p to POUCH_OP, p to POUCH_PUT0 + i + 1) + digits
     }
 
-    fun cells(a: Act): List<Pair<String, Int>>? {
+    fun cells(a: Act, bar: Int = 1): List<Pair<String, Int>>? {
         val (from, to) = when (a) {
             is Act.Move -> a.from to TO0 + a.to + 1
             is Act.Remove -> a.from to TO0
             else -> return null
         }
-        if (from !in 0 until CastStripModel.SLOTS) return null
+        if (from !in 0 until CastStripModel.SLOTS || bar !in 1..CastStripModel.BARS) return null
         val p = CastStripModel.PADTAB
-        return PadMapModel.page4(P4_EDIT) + listOf(p to from + 1, p to to)       // Book b86's fourth page (PadMapModel's other P4_ codes)
+        // cb24 MORE BARS: the first operand is the GLOBAL slot (bar 2's slot 1 = 9, bar 3's = 17); bar 1's stay 1-8, unchanged; the
+        // second stays within the bar (21-28)
+        return PadMapModel.page4(P4_EDIT) + listOf(p to CastStripModel.slotGlobal(bar, from) + 1, p to to)       // Book b86's fourth page (PadMapModel's other P4_ codes)
     }
 
     /** the bar as it will be once the add-on has [a] (shown at the drop, ActionBar cbApply's own rule): a swap / move of the own slots,
@@ -325,8 +329,10 @@ object CastBarArrange {
 
     /** the add-on's `castbarack` ends Home's + : a put ([op]) taken ([ok]) on the very slot ([s], 1-8) the + opened the chooser for
      *  ([want]; 0 = none), on the out-of-combat bar (not a layer's: [layer]) - Home comes back */
-    fun addDone(want: Int, op: String?, ok: Boolean, s: Int, layer: Boolean): Boolean =
-        want in 1..CastStripModel.SLOTS && op == "put" && ok && s == want && !layer
+    fun addDone(want: Int, op: String?, ok: Boolean, s: Int, layer: Boolean, bar: Int = 1, ackBar: Int = 1): Boolean =
+        want in 1..CastStripModel.SLOTS && op == "put" && ok && !layer && bar == ackBar &&
+            // cb24: a More bar's put names its bar (`b`); its slot within the bar, or (either way) its global slot
+            (s == want || (bar > 1 && s == CastStripModel.slotGlobal(bar, want - 1) + 1))
 
     /** the hint's alpha [ms] after it was asked (0 once gone) */
     fun hintAlpha(ms: Long, life: Long = HINT_MS): Float = when {

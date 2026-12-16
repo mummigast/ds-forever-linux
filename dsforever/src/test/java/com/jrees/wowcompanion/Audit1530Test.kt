@@ -49,7 +49,7 @@ class Audit1530Test {
     /** Party mode on: no hold badges on Home's buttons (the add-on never fires a hold then), and a Party mode change re-applies them */
     @Test fun noHoldBadgesWhilePartyModeIsOn() {
         val home = kt("HomeView.kt")
-        assertTrue(home.contains("castView.holdRefs = PadMapModel.holdRefs(map, combat = fightNow && map.faceCc != false)" +
+        assertTrue(home.contains("castView.holdRefs = PadMapModel.holdRefs(map, combat = cc)" +
             ".takeIf { map.holdOn != false && !partyOnHere() }"))
         val changed = home.substringAfter("fun partyChanged() {").substringBefore("\n    }\n")
         assertTrue("partyChanged re-applies the badges", changed.contains("holdApply()"))

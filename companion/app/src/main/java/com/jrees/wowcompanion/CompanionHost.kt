@@ -1401,6 +1401,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // m62 Smart buffs: the Settings section reads the latest padmap, edits by taps, names a spell by the book's two taps
         settingsView.smartDoc = { lastPadMap?.smartBuffs }
         settingsView.petB = { petBNow }                                     // B: pet follow's row (a pet class only)
+        settingsView.swapDoc = { PadMapModel.swapDoc(lastPadMap) }          // m240: the melee / range swap's tile
+        settingsView.padTabTaps = { cells -> padTabTap(cells) }
         settingsView.smartNow = { lastPadMap?.smartY?.kind }                // m127: the row Y would act on now
         settingsView.smartTaps = { cells -> TapBridge.tapsSpaced(this, spellsPad ?: questsPad, cells, 120L) }   // the user 11-11: Pick added nothing - a repeated cell inside 0.25 s was swallowed (as Polestar's digits)
         settingsView.smartSpellCells = { name ->
@@ -1446,7 +1448,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 loginNote = null; loginShow(); awayShow()
                 // the game's log, when its buffer has it: a refused sign-in at once (M3)
                 if (s.phase == HomeLogin.Phase.FAILED) signInCheck.fatal(System.currentTimeMillis())
-            })
+            },
+            memo = HomeLoginStore.legalMemo(this))
         setupRunner = SetupRunner(this)
         setupView = SetupView(this).apply {
             visibility = View.GONE
@@ -1558,7 +1561,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // cb20 (the user, 2026-12-06: "Tap an empty slot's +"): the Controller room's chooser on that slot (WoW Defaults > Tap to cast);
         // the room's put lands there and Home comes back once the add-on says so ([castAddSlot], the castbarack)
         // cb21 THE ITEM POUCH: while the pouch is not on the bar, the + first asks what goes there (the chooser, or the pouch)
-        val castChooser = { i: Int -> castAddSlot = i + 1; controllerView.openOnCastBar("castbar", i + 1, chooser = true); pickRoom(Room.CONTROLLER) }
+        val castChooser = { i: Int -> castAddSlot = i + 1; castAddBar = 1; controllerView.openOnCastBar("castbar", i + 1, chooser = true); pickRoom(Room.CONTROLLER) }
         homeView.onCastAdd = { i ->
             val bar = CastStripModel.Live.bar
             if (homeView.inFight()) homeView.castHint(null, CastBarArrange.FIGHT_HINT)
@@ -1587,6 +1590,16 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             }, { pinPicker.close() }, title = "Add to pouch", menuLabels = listOf("Move here", "Remove"), glyphs = false,
                 extra = radialView.toys())                                   // cb22: the toys too (the radial's document lists them)
         }
+        // MORE BARS (issue 653): a More bar's + - the room on that bar's page with its chooser open on the slot (page-4 code 15, 31: the
+        // add-on opens it, so no second pick follows); its Edit slots - the same page, no chooser (15, 30)
+        homeView.onCastAddBar = { b, i ->
+            if (homeView.inFight()) homeView.castHint(null, CastBarArrange.FIGHT_HINT)
+            else { castAddSlot = i + 1; castAddBar = b; controllerView.openOnCastBar(CastStripModel.xView(b), i + 1, chooser = true); pickRoom(Room.CONTROLLER) }
+        }
+        homeView.onEditSlotsBar = { b -> controllerView.openOnCastBar(CastStripModel.xView(b)); pickRoom(Room.CONTROLLER) }
+        // the More bars count from Edit Home or Settings: the add-on hears it at once (Y in the room steps the bars that are on)
+        HomeSettings.onMoreBars = { _ -> ui.post { controllerView.moreBarsSync(); homeView.dockCastTabSync() } }
+        HomeSettings.xNoRoom = { homeView.xNoRoomNow() }                // (Settings' More bars line: a placed bar with no room on Home)
         homeView.onEditFilters = { showChatRoom(); chatView.post { chatView.openFilters() } }
         // 1518 (the autosave): the add-on hears the record's D-pad sides and fight bar only once edit mode is not live (Done, Discard,
         // a fight, another room); while it is, the pictures preview the draft
@@ -6223,18 +6236,24 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             // GitHub #43 THE TAP-TO-CAST BAR (ActionBar cb1): the slots (a state: a replayed one counts, the last one wins); its cooldowns
             // current only (as facecd); the edit's answer only logged (the next castbar document shows it)
             "castbar" -> CastStripModel.parse(msg)?.let { CastStripModel.Live.set(it); homeView.onCastBar(it); pouchView.refresh(); if (current) desktopOlderCheck() }
-            "castcd" -> if (current) CastStripModel.parseCd(msg)?.let { homeView.onCastCd(it) }
+            "castcd" -> if (current) {
+                CastStripModel.parseCd(msg)?.let { homeView.onCastCd(it) }
+                CastStripModel.parseCdAll(msg)?.let { homeView.onCastCdAll(it) }        // MORE BARS: the global slots 9-24 (bars 2 and 3)
+            }
             // cb18: the game's word on a cast of a bar slot's thing (a replayed one is the past: never flashed)
-            "castev" -> if (current) CastStripModel.parseCastEv(msg)?.let { homeView.onCastEv(it) }
+            "castev" -> if (current) {
+                CastStripModel.parseCastEv(msg)?.let { homeView.onCastEv(it) }
+                CastStripModel.parseCastEvAll(msg)?.let { homeView.onCastEvAll(it) }    // MORE BARS: the global slots
+            }
             // TapPad pad28: the game aims a placement (or stopped): the cast bar's same slot then places it (TapAim); current only
             "padaim" -> if (current) TapAim.onDoc(msg, System.currentTimeMillis())?.let { l -> Log.i(HomeView.TAG, "cast bar: $l") }
             "castbarack" -> if (current) {
-                Log.i(HomeView.TAG, "cast bar: ${msg.optString("op")} ok=${msg.optBoolean("ok")} slot=${msg.optInt("s")} " +
+                Log.i(HomeView.TAG, "cast bar: ${msg.optString("op")} ok=${msg.optBoolean("ok")} bar=${msg.optInt("b", 1)} slot=${msg.optInt("s")} " +
                     "queued=${msg.optInt("q") == 1} ${msg.optString("why")}")
                 // cb20: the + 's pick is on its slot (the out-of-combat bar): back Home, where it shows
                 if (CastBarArrange.addDone(castAddSlot, msg.optString("op"), msg.optBoolean("ok"), msg.optInt("s"),
-                        msg.optInt("f") == 1 || msg.optInt("p") == 1)) {
-                    castAddSlot = 0
+                        msg.optInt("f") == 1 || msg.optInt("p") == 1, bar = castAddBar, ackBar = msg.optInt("b", 1))) {
+                    castAddSlot = 0; castAddBar = 1
                     if (room == Room.CONTROLLER) show(Room.HOME)
                 }
             }
@@ -6258,7 +6277,12 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             // replayed one counts, the last one wins)
             "wingsplan" -> WingsPlan.parse(msg)?.let { TopWings.plan(it) }
             "holdcast" -> if (current) HoldCast.onHoldCast(msg)             // m195: the fired hold's own cast (the takeover's end)
-            "holdcd" -> if (current) PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }
+            "holdcd" -> if (current) {
+                PadMapModel.parseHoldCd(msg)?.let { homeView.onHoldCd(it) }
+                PadMapModel.parseSwapCd(msg)?.let { homeView.onSwapCd(it) }          // PadMap m243: the In melee spells' own (`x`)
+            }
+            // p75 THE MELEE / RANGE SWAP (PadMap m240): the swap on / off now - Home's buttons wear their swaps while it is on
+            "swap" -> if (current) homeView.onSwapWord(msg.optBoolean("on", false))
             "faceswap" -> if (current) PressLog.swap(msg)?.let { l -> Log.i("WCPAD", l); DiagLog.event("pad", l) }
             // m127: Smart Y's list edits answered (a refusal said on its Add row; the user, 2026-11-11: it was never read)
             "smartyack" -> if (current && ::settingsView.isInitialized) settingsView.onSmartAck(msg.optString("op"), msg.optBoolean("ok", false), msg.optString("why").ifEmpty { null })
@@ -6837,8 +6861,9 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
      * test as [nativeRow]'s error line). Never during a reload, never a button, never a switch.
      */
     private fun signInHint(s: HomeLogin.State) {
-        // 2026-12-13 (issue 696): Blizzard's updated agreement asked - how to accept it, under nativeRow's line
-        if (LauncherHooks.pkg != null && reloadAt == 0L && !s.realm && s.legal && s.clientUp) { startView.hint = HomeLogin.LEGAL_HINT; return }
+        // 2026-12-13 (issue 696): Blizzard's updated agreement asked - how to accept it, under nativeRow's line; issue 704: an earlier
+        // run's ask too (legalAsked), from this run's start until a run reaches its realm or the world
+        if (LauncherHooks.pkg != null && reloadAt == 0L && s.legalAsked) { startView.hint = HomeLogin.LEGAL_HINT; return }
         startView.hint = if (LauncherHooks.pkg == null || reloadAt != 0L || s.realm) null else BrowserLogin.startHint(
             failed = s.clientUp && s.phase == HomeLogin.Phase.FAILED, reason = s.reason, captcha = s.captcha,
             browserOn = Settings.browserLogin || NativeLogin.browserMode, restarting = SetupBridge.restarting,
@@ -7417,7 +7442,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         s.realm -> null
         // 2026-12-13 (issue 696, a Reddit report): the agreement Blizzard asks for - its page loads blank in the game - is accepted
         // in the Battle.net app or at battle.net (confirmed by the player); said here, the hint under it says how
-        s.legal && s.clientUp -> StartView.Login.NONE to HomeLogin.LEGAL_LINE
+        // issue 704: kept between client runs (the game's log says it late, and a restart used to drop it)
+        s.legalAsked -> StartView.Login.NONE to HomeLogin.LEGAL_LINE
         // the user, 2026-11-18: a BLZ51914400 refusal offers Browser login (one button: it turns it on and restarts the game); issue 569:
         // a captcha that ran out of time (325) too. Issue 237: asked BEFORE NativeLogin.pastLogin - a download's traffic can set that
         // with the game still at its login screen (1.0.37 / 1.0.38), and the game's refusal itself says it is back there
@@ -7427,6 +7453,10 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // button, nothing switched; asked before NativeLogin.pastLogin for the same reason as the offer
         BrowserLogin.advise(s.phase == HomeLogin.Phase.FAILED, s.reason, Settings.browserLogin || NativeLogin.browserMode,
             SetupBridge.restarting, s.captcha, HomeLoginStore.has(this)) -> StartView.Login.NONE to BrowserLogin.failedLine(s.reason)
+        // issue 707: Blizzard's game server turned a good sign-in away (309): no sign-in way helps, so no advice - try again later
+        // (signInHint); asked before NativeLogin.pastLogin for the same reason as the offer
+        BrowserLogin.serverRefusal(s.phase == HomeLogin.Phase.FAILED, s.reason, SetupBridge.restarting) ->
+            StartView.Login.NONE to BrowserLogin.serverLine(s.reason)
         NativeLogin.pastLogin -> null
         // browser login: no saved-login row (the sign-in is Blizzard's page on this screen, BattleNetBrowserLogin)
         NativeLogin.browserMode -> null
@@ -7862,6 +7892,8 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         Log.i(HomeView.TAG, "cast bar ask: waits for the controller")
         ui.postDelayed({ if (wait == castAskWaitId && castAskOpen && setupWaiting === show) setupShowAnyway("cast bar ask: no hold") }, 6_000L)
     }
+    /** MORE BARS: the bar (1-3) that + is on (the castbarack names its bar: `b`) */
+    private var castAddBar = 1
 
     /** Yes = the bar under both columns, Hide in combat; No = it stays Off. Never asked again either way */
     private fun castBarAnswer(yes: Boolean) {

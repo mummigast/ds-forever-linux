@@ -164,7 +164,7 @@ n0 = nsent(L)
 L.execute('CASTING = { 257044, NOW * 1000, NOW * 1000 + 2000, true }; fire("UNIT_SPELLCAST_CHANNEL_START", "player", "cast-3", 257044)')
 e = last(L, "castev", n0)
 check(e is not None and e.get("e") == "start" and e.get("s") == [3] and e.get("c") == [3] and e.get("h") == 1
-      and abs(e.get("d", 0) - 2) < 1e-6 and abs(e.get("l", 0) - 2) < 0.01 and e.get("v") == "cb23",
+      and abs(e.get("d", 0) - 2) < 1e-6 and abs(e.get("l", 0) - 2) < 0.01 and e.get("v") == "cb25",
       "b1 Rapid Fire's channel starts: start, slot 3, being cast (2 s, a channel)", e)
 L.execute('fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-3", 257044)')
 e = last(L, "castev", n0)

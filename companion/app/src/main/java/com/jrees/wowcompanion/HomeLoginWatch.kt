@@ -30,8 +30,10 @@ class HomeLoginWatch(
     private val logs: () -> List<Pair<String, String>>,
     /** main thread, whenever what the waiting screen draws changed */
     private val onChange: (HomeLogin.State) -> Unit,
+    /** issue 704: where the agreement's ask is kept between client runs (HomeLoginStore's prefs) */
+    memo: HomeLogin.LegalMemo? = null,
 ) {
-    val state = HomeLogin.State()
+    val state = HomeLogin.State(memo)
     private val thread = HandlerThread("loginwatch").apply { start() }
     private val handler = Handler(thread.looper)
     private val main = Handler(Looper.getMainLooper())
@@ -71,6 +73,8 @@ class HomeLoginWatch(
         NativeLogin.logEvent(t)
         // the game's realm connection: the saved sign-in file goes then at the latest (once per line: both logs carry the same lines)
         if (HomeLogin.realmUp(line)) NativeLogin.realmUp("the game's log")
+        // issue 704: signed in, so the agreement was accepted (without root this line is the only realm signal)
+        if (HomeLogin.realmUp(line) && state.legalDone()) publish()
     }
 
     fun start() {

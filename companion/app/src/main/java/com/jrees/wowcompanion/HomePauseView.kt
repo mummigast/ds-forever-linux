@@ -591,11 +591,11 @@ class HomePauseView(
      * "pressing the sit button from the pause menu should close the pause menu"; it stayed open up to 1.0.32, as the game's radial
      * does after its D-pad Sit). The Game Menu: the game's own menu
      */
-    /** a9: a pinned buff's cancel: ONE key press on the castbar's pin cell (its macro armed out of combat); false = not a pin pick */
+    /** a9: a pinned buff's cancel: ONE key press on the pin cell of "castbaru" (ActionBar cb25; its macro armed out of combat); false = not a pin pick */
     private fun pinCancel(cmd: String): Boolean {
         if (cmd != HomePauseModel.PIN1.cmd && cmd != HomePauseModel.PIN2.cmd) return false
         val p = runCatching { pins() }.getOrDefault(emptyList()).getOrNull(if (cmd == HomePauseModel.PIN1.cmd) 0 else 1)
-        val ok = p != null && TapBridge.tap(context, questsPad(), "castbar", p.second) { why -> Log.i(TAG, "pause: pin cancel refused ($why)") }
+        val ok = p != null && TapBridge.tap(context, questsPad(), CastStripModel.POUCH_ROW, p.second) { why -> Log.i(TAG, "pause: pin cancel refused ($why)") }
         Log.i(TAG, "pause: $cmd ${p?.first} ${if (ok) "sent" else "NOT sent"}")
         if (ok) { lastActAt = SystemClock.uptimeMillis(); close("a pin cancel") } else say("Comes with the next add-on update")
         return true

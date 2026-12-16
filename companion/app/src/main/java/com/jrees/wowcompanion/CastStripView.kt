@@ -124,9 +124,18 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
     /** cb18: a `castev` document (the add-on's word on a cast of a slot's thing) */
     fun onCastEv(ev: CastStripModel.CastEv) { feedback.note(ev, SystemClock.elapsedRealtime()); invalidate() }
 
+    /** MORE BARS (issue 653): the bar this strip shows - 1 (bar 1, the add-on's layers and Home's kept scroll) or a More bar 2 / 3 (one
+     *  set, its own scroll for the run: [xPos]) */
+    var barNo = 1
+    /** a More bar's scroll in slots' shares (null = its side's rest) */
+    private var xPos: Float? = null
+
     /** the place Home laid the bar in (its slots in view and spread) */
     var side: CastStripModel.Side = CastStripModel.Side.LEFT
-        set(v) { if (splitHalf == 0) CastStripModel.Live.laid(v); if (field != v) { field = v; flingAt = -1L; invalidate() } }
+        set(v) {
+            if (splitHalf == 0 && barNo == 1) CastStripModel.Live.laid(v)
+            if (field != v) { field = v; flingAt = -1L; xPos = null; invalidate() }
+        }
 
     /**
      * MOVABLE HOME P2, SPLIT (SPEC section 8: "two 4-slot bars, one under each column, with all 8 slots in view and no scrolling"): 0 = the
@@ -153,6 +162,11 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
     var pageTab = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
     var onPage: ((Int) -> Unit)? = null
+    /** MORE BARS (issue 653): the page tab names the bar shown ([pageBar] of [pageBars]) while More bars are on; 1 of 1 = the old tab */
+    var pageBar = 1
+        set(v) { if (field != v) { field = v; invalidate() } }
+    var pageBars = 1
+        set(v) { if (field != v) { field = v; invalidate() } }
     private var tabDown = false
     private val round: Boolean get() = glass && roundSlots
     private val roundClip = Path()
@@ -162,12 +176,13 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
         get() = when (splitHalf) {
             1 -> 0f
             2 -> CastStripModel.fromPos(side, width.toFloat(), CastStripModel.rest(CastStripModel.Side.RIGHT))
-            else -> CastStripModel.fromPos(side, width.toFloat(), CastStripModel.Live.posFor(side))
+            else -> CastStripModel.fromPos(side, width.toFloat(), if (barNo > 1) xPos ?: CastStripModel.rest(side) else CastStripModel.Live.posFor(side))
         }
         set(v) {
             if (splitHalf != 0) return                                                  // P2: a split half never scrolls
             if (!CastStripModel.scrolls(side) || width <= 0) return                 // cb8: BOTH never scrolls (nor a bar not laid yet)
             val p = CastStripModel.toPos(side, width.toFloat(), v)
+            if (barNo > 1) { if (xPos != p) { xPos = p; invalidate() }; return }
             if (CastStripModel.Live.side != side || p != CastStripModel.Live.pos) { CastStripModel.Live.keep(side, p); invalidate() }
         }
 
@@ -181,7 +196,7 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
         val fn = fighting && CastStripModel.showOf(mode)                  // cb14: Show in combat on and Home shows a fight
         fightRaw = fighting                                               // cb20: no edit in a fight
         if (fighting && (gesture.lifted || handed)) dropTouch()                 // cb21: the wide edit's held skill too
-        if (fn != fightNow) { fightNow = fn; invalidate(); android.util.Log.i("WCHOME", CastStripModel.swapLine(fn, fightWhy)) }   // cb23: the WC log line
+        if (fn != fightNow) { fightNow = fn; invalidate(); if (barNo == 1) android.util.Log.i("WCHOME", CastStripModel.swapLine(fn, fightWhy)) }   // cb23: the WC log line
         if (partyKeep != partyNow) { partyNow = partyKeep; invalidate() }
         // cb15: Party mode on with Bar in Party mode on: the bar stays in fights (party heals reachable) whatever Show in combat says.
         // EDIT TABS (2026-11-24): Home says whether the bar lies slid away ([hidden]: the tab it lays has its bar Off) - the gate follows it
@@ -336,7 +351,7 @@ class CastStripView(context: Context, private val onTap: (Int) -> Unit) : View(c
         var sweeping = false
         // cb8: ONE well, every side (LEFT / RIGHT the strip scrolling inside it; BOTH all 8 across the whole width, no split)
         val top = if (gridOn) pageTab else 0f
-        if (top > 0f) SingleRound2.pageTab(c, RectF(0f, 0f, w, top - 8f), splitHalf)
+        if (top > 0f) SingleRound2.pageTab(c, RectF(0f, 0f, w, top - 8f), splitHalf, pageBar, pageBars)
         if (glass) UiKit.glass(c, RectF(0f, top, w, h)) else UiKit.module(c, RectF(0f, 0f, w, h))
         val (wl, wr) = CastStripModel.window(w)
         c.save()
