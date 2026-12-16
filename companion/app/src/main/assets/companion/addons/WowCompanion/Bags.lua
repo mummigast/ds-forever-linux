@@ -1006,6 +1006,63 @@ function WC.bagsFirstEmpty(where, itemID)
     return nil, "full"
 end
 
+-- bank-stack1 (the user, 2026-12-16: "when depositing, it seems to move the item, rather than normal right click in the bag, so items
+-- that can stack, wont stack, they get deposited as a new item"): a deposit / withdraw goes onto a NOT FULL stack of the same item in
+-- [where] first (one that takes the whole stack if there is one, else the fullest's room), as the game's right-click does; what does
+-- not fit there goes on in the first free slot (WC.bagsFirstEmpty); no partial stack = the old move. The game's own pick-ups only.
+function WC.bagsStackTarget(where, itemID, fromBag, fromSlot, count)
+    local list
+    if where == "bank" or where == "account" then list = bankBags(where)
+    elseif where == "bags" then list = PLAYER_BAGS else return nil end
+    local max = SN(function() return C_Item.GetItemMaxStackSizeByID(itemID) end)
+        or SN(function() return (select(8, GetItemInfo(itemID))) end) or 1
+    if max <= 1 then return nil end
+    local best, bestRoom
+    for _, bag in ipairs(list) do
+        local n = SN(function() return C_Container.GetContainerNumSlots(bag) end) or 0
+        for slot = 1, n do
+            if not (bag == fromBag and slot == fromSlot) and bagItemID(bag, slot) == itemID then
+                local c = SN(function() return C_Container.GetContainerItemInfo(bag, slot).stackCount end) or max
+                local room = max - c
+                if room > 0 then
+                    if room >= count then return bag, slot, true end         -- the whole stack fits here
+                    if not bestRoom or room > bestRoom then best, bestRoom = { bag, slot }, room end
+                end
+            end
+        end
+    end
+    if best then return best[1], best[2], false end
+    return nil
+end
+function WC.bagsDeposit(fromBag, fromSlot, where)
+    local id = bagItemID(fromBag, fromSlot)
+    if not id then return false, "empty" end
+    local count = SN(function() return C_Container.GetContainerItemInfo(fromBag, fromSlot).stackCount end) or 1
+    local sb, ss, whole = WC.bagsStackTarget(where, id, fromBag, fromSlot, count)
+    if not sb then
+        local tb, ts = WC.bagsFirstEmpty(where, id)
+        if not tb then return false, ts end
+        return WC.bagsMove(fromBag, fromSlot, tb, ts)
+    end
+    if whole then return WC.bagsMove(fromBag, fromSlot, sb, ss) end
+    -- the stack fills that one; the rest stays in the hand and goes in the first free slot (none: it goes back where it was)
+    local okF, whyF = movable(fromBag, fromSlot); if not okF then return false, whyF end
+    if (GetTime() - movedAt) < SETTLE then return false, "settle" end
+    if InCombatLockdown() then return false, "combat" end
+    if cursorBusy() then return false, "cursor" end
+    picked = nil
+    pickupBag(fromBag, fromSlot); pickupBag(sb, ss)
+    if cursorBusy() then
+        local tb, ts = WC.bagsFirstEmpty(where, id)
+        if tb then pickupBag(tb, ts) end
+    end
+    local clean = settle()
+    movedAt = GetTime()
+    mvReply({ ok = true, from = { kind = "bag", bag = fromBag, slot = fromSlot }, to = { bag = sb, slot = ss }, by = "call",
+              part = (not clean) or nil })
+    return true
+end
+
 -- char-more1: the game's own bind question for a piece being equipped (StaticPopup EQUIP_BIND / _TRADEABLE / _REFUNDABLE; read only)
 local function bindAsking()
     for i = 1, 4 do
