@@ -11,6 +11,7 @@ import android.text.Editable
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -396,7 +397,7 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
     // ---- the add-on's half
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val tips = ChatLinks.Tips<JSONObject>(300)
-    private val stream = ChatStream({ cells, gap -> tapper(cells, gap) })
+    private val stream = ChatStream({ cells, gap -> tapper(cells, gap) }, streaming = { PlayGate.streamingNow() })
     /** chat45 LIVE CHAT (2026-12-07): the game's own chat box, typed as real keys ([ChatLive]); the typed rows ([stream]) only without it */
     private val live = ChatLive(object : ChatLive.Io {
         override fun open(col: Int): Boolean = tapper(listOf("chlive" to col), 0L)
@@ -607,7 +608,14 @@ class ChatView(c: Context, @Suppress("UNUSED_PARAMETER") onSend: (String) -> Uni
         addView(boardBox, lp(MATCH, 0))
 
         // the main thread's own queue, not the view's: a view's post waits for a window, and an answer must never wait for one
-        stream.onEvent = { e -> main.post { onStream(e) } }
+        // issue 708: one WCCHAT line a refusal (reason, type, step, re-types, ms, stream or local; never the text), kept for the report.
+        // Linux edition: logged here, on the typed rows' own events only - live chat's refusals (ChatLive) never carry a stale lastRefusal
+        stream.onEvent = { e ->
+            if (e is ChatStream.Event.Refused) stream.lastRefusal?.let { r ->
+                runCatching { Log.w("WCCHAT", "not sent: " + ChatRefusals.note(r, stream.type)) }
+            }
+            main.post { onStream(e) }
+        }
         live.onEvent = { e ->
             android.util.Log.i("WCCHAT", "live chat: $e (layout ${InputSink.pcLayout.ifEmpty { "us?" }})")
             main.post {

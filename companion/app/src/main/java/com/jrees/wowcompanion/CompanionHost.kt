@@ -5409,8 +5409,23 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         msg.optJSONObject("map")?.let { if (it.has("inst")) Scene.note(it.optInt("inst", -1)) }
         // the game's "has been blocked from an action" pop-up names no function: the add-on's report does (ActionBar onBlocked)
         msg.optJSONObject("hudBlocked")?.let {
-            Log.w("WCBLOCK", "${it.optString("who")} ${it.optString("ev")}: ${it.optString("fn")} (#${it.optInt("n")})")
-            if (current) BlockTally.note(it)                 // the loot test's report line (forbidden / blocked counts)
+            val blockHead = "${it.optString("who")} ${it.optString("ev")}: ${it.optString("fn")}"
+            Log.w("WCBLOCK", "$blockHead (#${it.optInt("n")})")
+            if (current) BlockTally.note(it, room.name)      // the loot test's report line (counts; issue 708: when, which room, top 3)
+            // issue 709: also in the rolling diag file and kept for the whole run (the report's logcat had rolled past the moment);
+            // there the count reads "(n=3)": a hash and a number in a report or a diag file reads as an issue link
+            val blockLine = "$blockHead (n=${it.optInt("n")})"
+            if (current) { runCatching { DiagLog.event("block", blockLine) }; RunErrors.block(blockLine) }
+        }
+        // issue 709: a Lua error the add-on's error-frame hook saw (Chat.lua chat45: anyone's, the first 200 bytes, at most 10 a load)
+        msg.optJSONObject("luaErr")?.let {
+            // the message can quote a player's or a character's name: the known names are redacted before any log or the report
+            if (current) RunErrors.luaErr(it, redact = { m -> Redact.text(m, Redact.names()) })
+                .let { l -> Log.w("WCLUAERR", l); runCatching { DiagLog.event("luaerr", l) } }
+        }
+        // issue 709: one short line per loot-roll event (Dialogs d38 / Interact i195: roll ids and our own words, never a name)
+        if (msg.optString("probe") == "roll" && current) msg.optJSONObject("roll")?.let {
+            RunErrors.roll(it).let { l -> Log.i("WCROLL", l); runCatching { DiagLog.event("roll", l) } }
         }
         // m85: Party mode's own errors (a member it could not read, or the whole document), once each
         // pad15: DS Forever add-ons the game had switched off (the "blocked" pop-up's Disable) were switched back on: one reload loads them
@@ -5965,6 +5980,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
                 }
             }
             "padrx" -> GameUi.onPadRx(msg, current)           // fix/desk-click-switch: Hub hub70, a press's word at once
+            "drive" -> GameUi.onDrive(msg, current)          // Safety dr1 / TapPad pad29: the add-ons idle until the hello, or on
             // the layout editor (Hub hub55): its document, CURRENT or replayed (a replay only shows; the page taps only while it is open)
             "lay" -> LayoutModel.Live.note(msg)
             // hub22: a new hostile target with Start attack on: the secure /startattack cell (a live document only, never a replay)
@@ -6328,6 +6344,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
 
     /** a "full" document (the Core snapshot, a Bags or ActionBar part): the map, the bars, the bags, Home (issue 657: out of handleMessage
      *  so a held one is handed over at the fight motion's end, [parkFull]) */
+    private val mmHideLog = MinimapHideLog.Watch()
     private fun handleFull(msg: JSONObject, current: Boolean) {
         msg.optJSONObject("map")?.let {
             // the addon's session list heals a lost "poi" line; then the stored list
@@ -6337,6 +6354,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
             if (current) mapView.learnExit(it)          // the ways out of a map, learned from live play only (CityExits.Learner)
             if (current) routePinTick()
             if (current) GameUi.onTracking(it.optJSONObject("track"))     // LATER 25: the "While tracking" minimap
+            if (current) mmHideLog.next(it)?.let { l -> Log.i("WCMAP", l) }   // Map.lua mh1: the hidden minimap's put-backs, on change
         }
         msg.optJSONObject("actionbar")?.let { castView.update(it); bagsView.castTick() }      // bags-de1: the grid's bar too
         // PadMap m187's report: a WoW Stance / Possess Bar setting moved onto LT / RT for this character: Home's note, once
@@ -7438,7 +7456,12 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
      * private login.txt (NativeLogin); nothing is ever typed. null = no row (character select, the world, after a sign-in, or a saved
      * login whose game has not reached its login screen yet). The saved login is changed in Settings.
      */
-    private fun nativeRow(s: HomeLogin.State): Pair<StartView.Login, String>? = when {
+    /** issue 710: Blizzard's page's row after a refusal other than BLZ51914400 (BrowserLogin.pageFailedLine), or null */
+    private fun pageFailedRow(s: HomeLogin.State): String? =
+        BrowserLogin.pageFailedLine(s.phase == HomeLogin.Phase.FAILED, s.reason, SetupBridge.restarting)
+
+    // issue 710's row (pageFailedRow) worked out once per call
+    private fun nativeRow(s: HomeLogin.State): Pair<StartView.Login, String>? = pageFailedRow(s).let { pageFailed -> when {
         s.realm -> null
         // 2026-12-13 (issue 696, a Reddit report): the agreement Blizzard asks for - its page loads blank in the game - is accepted
         // in the Battle.net app or at battle.net (confirmed by the player); said here, the hint under it says how
@@ -7457,6 +7480,13 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         // (signInHint); asked before NativeLogin.pastLogin for the same reason as the offer
         BrowserLogin.serverRefusal(s.phase == HomeLogin.Phase.FAILED, s.reason, SetupBridge.restarting) ->
             StartView.Login.NONE to BrowserLogin.serverLine(s.reason)
+        // issue 710: Blizzard's page was used and the game still said BLZ51914400 - the start screen sat on "Waiting for the game";
+        // now the refusal and "try again later" (signInHint). Asked before NativeLogin.pastLogin for the same reason as the offer
+        BrowserLogin.pageRefusal(s.phase == HomeLogin.Phase.FAILED, s.reason, Settings.browserLogin || NativeLogin.browserMode,
+            SetupBridge.restarting) -> StartView.Login.NONE to BrowserLogin.PAGE_14400_LINE
+        // issue 710: on Blizzard's page any other refusal shows the game's own reason instead of nothing; asked before
+        // NativeLogin.pastLogin for the same reason as the BLZ51914400 row above
+        NativeLogin.browserMode && pageFailed != null -> StartView.Login.NONE to pageFailed
         NativeLogin.pastLogin -> null
         // browser login: no saved-login row (the sign-in is Blizzard's page on this screen, BattleNetBrowserLogin)
         NativeLogin.browserMode -> null
@@ -7465,7 +7495,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         !HomeLoginStore.has(this) -> StartView.Login.FIRST to "Save it once and the game signs in by itself."
         HomeLogin.signingIn(NativeLogin.firstReadAt > 0L, NativeLogin.active, s.phase) -> StartView.Login.NONE to "Signing in…"
         else -> null
-    }
+    } }
     private var loginRevealed = false
 
     /**
