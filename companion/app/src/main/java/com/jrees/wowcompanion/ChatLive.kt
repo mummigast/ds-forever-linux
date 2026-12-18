@@ -263,7 +263,10 @@ class ChatLive(private val io: Io) {
         }
 
         /** the box's whisper name against ours: the same person with or without the realm, any case */
-        fun sameName(a: String, b: String): Boolean {
+        fun sameName(a0: String, b0: String): Boolean {
+            // Linux edition 2026-12-18 (the Thor log: "The game's chat box whispers Widie-Chilly" for Widie Chilly): a two-word name
+            // goes out as First-Last (ChatNames.forCommand), so the box's First-Last and our First Last are the same person
+            val a = ChatNames.forCommand(a0); val b = ChatNames.forCommand(b0)
             if (a.equals(b, ignoreCase = true)) return true
             return a.substringBefore("-").equals(b.substringBefore("-"), ignoreCase = true) && (!a.contains('-') || !b.contains('-'))
         }

@@ -238,5 +238,8 @@ class ChatLiveTest {
         assertEquals("/2 ", ChatLive.prefixOf(ChatLive.Dest("CHANNEL:2")))
         assertTrue(ChatLive.sameName("Kaagi", "kaagi-Bloodbeard"))
         assertFalse(ChatLive.sameName("Kaagi-Other", "Kaagi-Bloodbeard"))
+        // 2026-12-18: the box carries First-Last for our "First Last" (ChatNames.forCommand)
+        assertTrue(ChatLive.sameName("Widie-Chilly", "Widie Chilly"))
+        assertFalse(ChatLive.sameName("Widie-Chilly", "Widie Other"))
     }
 }

@@ -354,7 +354,10 @@ WC.KERNEL = "k12"
 -- row, Hub's restore cell, the log channel, PadMap's faceRestore (it only undoes old swap records). The app hears the state as a
 -- tiny {"type":"drive", on, via, n} document (TapPad: at each world entry while idle, and at the hello). No CVar, binding or macro.
 WC.drive = { V = "dr1", fns = {}, n = 0, via = nil }
-WC.driven = WC.driven == true              -- false in the game (a fresh Lua state at every login / reload); a harness may start driven
+-- Linux Streaming Edition (2026-12-18, the Thor test of the 1.0.59 merge): NO IDLE. Before the hello the pad's keys are unbound, so
+-- the app's taps went as stream CLICKS (no key pad here: no Desktop pad_click), 4 restore clicks were lost and stray clicks opened
+-- talents and bags. This edition starts driven, as before dr1 (WC.onDriven runs at once, WC.hello is a no-op).
+WC.driven = true
 function WC.onDriven(fn)
     if type(fn) ~= "function" then return false end
     if WC.driven then pcall(fn, WC.drive.via); return true end

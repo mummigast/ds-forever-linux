@@ -6447,3 +6447,39 @@ do
         C_Timer.NewTicker(AC.TICK_S, function() pcall(AC.tick) end)
     end
 end
+
+-- TEMP PROBE (Linux edition 2026-12-18, stutter hunt; REMOVE BEFORE RELEASE): every 10 s one "xdbg" line with the whole Lua heap
+-- (collectgarbage count, KB), the frames over 50 / 100 ms in that window and the worst frame; every 120 s the add-ons' own KB
+do
+    local P = { acc = 0, h50 = 0, h100 = 0, worst = 0, n = 0, memAt = 0 }
+    local f = CreateFrame("Frame")
+    f:SetScript("OnUpdate", function(_, dt)
+        dt = dt or 0
+        P.n = P.n + 1
+        if dt > 0.05 then P.h50 = P.h50 + 1 end
+        if dt > 0.1 then P.h100 = P.h100 + 1 end
+        if dt > P.worst then P.worst = dt end
+        P.acc = P.acc + dt
+        if P.acc < 10 then return end
+        local doc = { type = "xdbg", probe = "stutter1", kb = math.floor(collectgarbage("count")), frames = P.n,
+                      h50 = P.h50, h100 = P.h100, worstMs = math.floor(P.worst * 1000), fight = InCombatLockdown() and 1 or 0 }
+        local now = GetTime()
+        if now - P.memAt >= 120 and type(UpdateAddOnMemoryUsage) == "function" and not InCombatLockdown() then
+            P.memAt = now
+            pcall(function()
+                UpdateAddOnMemoryUsage()
+                local per = {}
+                local get = (C_AddOns and C_AddOns.GetNumAddOns) or GetNumAddOns
+                local info = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
+                for i = 1, get() do
+                    local name = info(i)
+                    local kb = GetAddOnMemoryUsage(i)
+                    if name and kb and kb > 500 then per[name] = math.floor(kb) end
+                end
+                doc.addons = per
+            end)
+        end
+        P.acc, P.h50, P.h100, P.worst, P.n = 0, 0, 0, 0, 0
+        pcall(function() WC.send(WC.encode(doc)) end)
+    end)
+end
