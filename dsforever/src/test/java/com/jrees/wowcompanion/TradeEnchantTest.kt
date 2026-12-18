@@ -24,7 +24,7 @@ class TradeEnchantTest {
         val msg = JSONObject("""{"type":"cap","probe":"trade","v":"i209",
             "t":{"ev":"act","n":3,"c":"ench7","via":"a","ok":true,"who":"Somebody","name":"Their Sword","item":"Sword"}}""")
         val l = TradeDiag.line(msg)
-        assertEquals("trade act c=ench7 via=a ok=true n=3 v=i199", l)
+        assertEquals("trade act c=ench7 via=a ok=true n=3 v=i209", l)
         assertFalse(l!!.contains("Somebody")); assertFalse(l.contains("Sword"))
         assertNull("another probe is not a trade line", TradeDiag.line(JSONObject("""{"type":"cap","probe":"corpse","t":{"ev":"act"}}""")))
         assertNull("not a cap", TradeDiag.line(JSONObject("""{"type":"interact","probe":"trade","t":{"ev":"act"}}""")))

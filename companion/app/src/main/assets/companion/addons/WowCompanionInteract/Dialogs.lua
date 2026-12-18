@@ -1205,6 +1205,65 @@ D.DLG_PASS_ROLLS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD4" }
 D.REZ = { DEATH = true, RESURRECT = true, RESURRECT_NO_SICKNESS = true, RESURRECT_NO_TIMER = true, RECOVER_CORPSE = true,
           RECOVER_CORPSE_INSTANCE = true, AREA_SPIRIT_HEAL = true, SKINNED = true, SKINNED_REPOP = true, XP_LOSS = true,
           XP_LOSS_NO_SICKNESS_NO_DURABILITY = true }
+-- d44 THE DEATH AND RES POP-UPS ANSWERED BY THE GAME'S OWN CALLS (Linux Streaming Edition, 2026-12-18; the user's log: Release Spirit
+-- and the corpse's Accept, pressed through WowCompanionDlgA / the idlg cell = a secure click of the game's own StaticPopup button, failed
+-- GameDialog.lua's assertsafe; a minute later, in a fight, BuffFrame threw "secret number ... tainted by WowCompanion" and the game
+-- blocked the gamepad bars and SetPreferredGamepadInteractTarget: "WowCompanion has been blocked"). These pop-ups' answers are plain,
+-- unprotected API calls (as d36's corpse Accept already is): A and a finger on button 1 now run that call from OUR plain buttons
+-- (WowCompanionRezA / RezB), never a click of the game's button; B only where the game's button 2 is a plain call too (decline a res,
+-- cancel the spirit healer's wait). DEATH's button 2 (soulstone / reincarnation) is not ours to press: no B there. Once a second at most.
+D.REZAPI = { DEATH = { a = "RepopMe" }, SKINNED = { a = "RepopMe" }, SKINNED_REPOP = { a = "RepopMe" },
+             RECOVER_CORPSE = { a = "RetrieveCorpse" }, RECOVER_CORPSE_INSTANCE = { a = "RetrieveCorpse" },
+             RESURRECT = { a = "AcceptResurrect", b = "DeclineResurrect" },
+             RESURRECT_NO_SICKNESS = { a = "AcceptResurrect", b = "DeclineResurrect" },
+             RESURRECT_NO_TIMER = { a = "AcceptResurrect", b = "DeclineResurrect" },
+             AREA_SPIRIT_HEAL = { a = "AcceptAreaSpiritHeal", b = "CancelAreaSpiritHeal" } }
+D.REZBTN = { "WowCompanionRezA", "WowCompanionRezB" }
+D.rezAt = nil
+-- the shown pop-up this call answers: the first StaticPopup with a which of D.REZAPI that has a call for k
+function D.rezCall(k)
+    local t = now()
+    if D.rezAt and t - D.rezAt < 1 then return end
+    for i = 1, POOL do
+        local f = _G["StaticPopup" .. i]
+        if type(f) == "table" and TB(function() return f:IsShown() end) == true then
+            local which = TS(function() return f.which end)
+            local api = which and D.REZAPI[which]
+            local fn = api and api[k == 2 and "b" or "a"]
+            if fn and type(_G[fn]) == "function" then
+                D.rezAt = t
+                local ok = pcall(_G[fn])
+                WC.send(WC.encode({ type = "dialogack", dv = DV, which = which, i = i, k = k, via = "rez", ok = ok and true or false }))
+                WC.push()
+                if type(C_Timer) == "table" then C_Timer.After(0.3, function() if type(WC.dialogs) == "table" then WC.dialogs.look() end end) end
+                return
+            end
+        end
+    end
+end
+-- our two plain buttons (binding clicks from the dialogs' capture, and the idlg cells' secure click on OUR button); made once
+function D.rezButtons()
+    for k, name in ipairs(D.REZBTN) do
+        if not _G[name] then
+            pcall(function()
+                local b = CreateFrame("Button", name, UIParent)
+                pcall(function() b:SetSize(1, 1); b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -50, 50); b:EnableMouse(false) end)
+                pcall(b.RegisterForClicks, b, "AnyDown")
+                b:SetScript("OnClick", function() pcall(D.rezCall, k) end)
+            end)
+        end
+    end
+    return _G[D.REZBTN[1]] ~= nil and _G[D.REZBTN[2]] ~= nil
+end
+-- the button a pop-up's k-th answer clicks instead of the game's own (nil = the game's button as before; false = none)
+function D.rezTarget(which, k)
+    local api = which and D.REZAPI[which]
+    if not api then return nil end
+    if k == 1 or k == 2 then
+        if api[k == 2 and "b" or "a"] and D.rezButtons() then return _G[D.REZBTN[k]] end
+    end
+    return false
+end
 -- d39 / d40 THE ROLLS HOLD (the user, 2026-12-16: "Same cursor everywhere"; follow-up pick "Keep A/B/X while rolls wait"): out of a fight,
 -- with the companion in charge, the controller's A / B / X are the app's cursor's from the moment rolls are listed until the last one
 -- ends - no tap of the app's is needed first (d39 waited for `rollpad on`, and until it landed A / B reached the game's hidden roll frame:
@@ -1371,6 +1430,10 @@ function D.padSync(list, rolls)
         elseif D.queued ~= want then
             local qs = target.i == D.QS.i       -- d27: the quest starter's A / B are binding clicks of OUR two secure buttons themselves
             local corpse = target.i == D.CORPSE.i       -- d36: our corpse Accept: A = a binding click of our own button, no B
+            -- d44: a death / res pop-up: A / B = our plain buttons running the game's own call (D.REZAPI), never its button
+            local rez = not qs and not corpse and D.REZAPI[target.which] ~= nil
+            local rezA = rez and D.rezTarget(target.which, 1) or nil
+            local rezB = rez and D.rezTarget(target.which, 2) or nil
             if not qs and not corpse then
                 pcall(function()
                     DLG.a:SetAttribute("clickbutton", b1)
@@ -1380,9 +1443,12 @@ function D.padSync(list, rolls)
             -- d22: a guarded dialog (QUIT) binds A to nothing: its button 1 ("Exit now") is never pressed by the controller
             -- d33: a guarded dialog with a SAFE answer (our "has been blocked" pop-up): A is that answer too (Ignore), as B
             local spec = { press = function() end, lost = function() D.held, D.queued = nil, nil end,
-                           a = qs and D.QS.use or corpse and D.CORPSE.a or (target.safe == 2 and shown(b2) and "WowCompanionDlgB")
+                           a = qs and D.QS.use or corpse and D.CORPSE.a
+                               or (rez and (rezA and D.REZBTN[1] or nil))
+                               or (target.safe == 2 and shown(b2) and "WowCompanionDlgB")
                                or ((not target.guard) and "WowCompanionDlgA" or nil),
-                           back = qs and D.QS.no or (shown(b2) and "WowCompanionDlgB" or nil), noFight = true,
+                           back = qs and D.QS.no or (rez and (rezB and D.REZBTN[2] or nil))
+                               or (shown(b2) and "WowCompanionDlgB" or nil), noFight = true,
                            pass = dlgPass == "rolls" and D.DLG_PASS_ROLLS or DLG_PASS,
                            overlay = (D.REZ[target.which] and (cap.version or 0) >= 20) or nil }      -- d37: over a holding room
             local ok, got, why = pcall(cap.take, "dialogs", spec)
@@ -1401,6 +1467,7 @@ function D.padSync(list, rolls)
     target.focus, target.fkey, target.padAB = true, nil, true
     for _, b in ipairs(target.buttons) do
         if b.k == 1 and not target.guard then b.key = "PAD1" elseif b.k == 2 and shown(b2) then b.key = "PAD2" else b.key = nil end
+        if b.k == 2 and D.REZAPI[target.which] and not D.REZAPI[target.which].b then b.key = nil end     -- d44: no B there
         if target.safe == 2 and b.k == 2 and shown(b2) then b.key = "PAD1" end          -- d33: A's glyph on Ignore (B presses it too)
     end
 end
@@ -1541,6 +1608,11 @@ function D.aim()
         if f and shown(f) then
             for k = 1, CELLS do
                 local cb, t = D.cellBtn[(i - 1) * CELLS + (k - 1)], buttonOf(f, k)
+                local rz = D.rezTarget(TS(function() return f.which end), k)     -- d44: never the game's own death / res button
+                if rz ~= nil then t = rz or nil end
+                if cb and rz == false and S(function() return cb:GetAttribute("type") end) ~= nil then
+                    pcall(function() cb:SetAttribute("type", nil); cb:SetAttribute("clickbutton", nil) end)
+                end
                 if cb and t and S(function() return cb:GetAttribute("clickbutton") end) ~= t then
                     pcall(function() cb:SetAttribute("type", "click"); cb:SetAttribute("clickbutton", t) end)
                 end

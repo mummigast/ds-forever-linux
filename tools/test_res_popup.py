@@ -56,6 +56,8 @@ function UnitIsGhost() return GAME.ghost end
 function GetCorpseRecoveryDelay() return GAME.delay end
 function RetrieveCorpse() GAME.retrieved = GAME.retrieved + 1 end
 function RepopMe() GAME.repop = GAME.repop + 1 end
+function AcceptResurrect() GAME.rez = (GAME.rez or 0) + 1 end
+function DeclineResurrect() GAME.declined = (GAME.declined or 0) + 1 end
 DEFS = { DEATH = { b = { "Release Spirit", nil, nil, "Death Recap" }, accept = function() RepopMe() end },
          RECOVER_CORPSE = { b = { "Accept" }, accept = function() RetrieveCorpse() end } }
 POP = {}
@@ -128,6 +130,14 @@ function LOOK() WowCompanion.dialogs.look(); FLUSH() end
 TEST = r'''
 local out = {}
 local function chk(n, c) out[#out + 1] = (c and "PASS " or "FAIL ") .. n end
+-- d44: the game (UIParent) hides the death / res pop-ups itself: DEATH and the res offers at PLAYER_ALIVE, the corpse's and the
+-- res offers at PLAYER_UNGHOST (A now runs the plain call - RepopMe, RetrieveCorpse, AcceptResurrect - never the pop-up's button)
+local FIRE0 = FIRE
+function FIRE(ev, ...)
+    if ev == "PLAYER_ALIVE" then StaticPopup_Hide("DEATH"); StaticPopup_Hide("RESURRECT")
+    elseif ev == "PLAYER_UNGHOST" then StaticPopup_Hide("RECOVER_CORPSE"); StaticPopup_Hide("RESURRECT") end
+    return FIRE0(ev, ...)
+end
 FIRE("PLAYER_LOGIN"); FIRE("PLAYER_ENTERING_WORLD", true, false)
 _G.TradeFrameTradeButton = CreateFrame("Button", "TradeFrameTradeButton")
 FIRE("PLAYER_LOGIN")                                   -- tradeAim: the Trade cell aimed at the game's Trade button
@@ -140,10 +150,13 @@ StaticPopup_Show("DEATH"); FLUSH()
 WowCompanion.dialogs.alive(); FLUSH()
 local d = FIND(DOC(), "DEATH")
 chk("DEATH: mirrored and dimmed while the app shows it", d ~= nil and d.hid == true and POP[1].alpha == 0)
-chk("DEATH: the dialogs hold the controller (unfocused), A aimed at Release Spirit",
-    CAP.holder == "dialogs" and CAP.spec.a == "WowCompanionDlgA" and _G.WowCompanionDlgA.attr.clickbutton == POP[1].btns[1])
+chk("DEATH: the dialogs hold the controller (unfocused), A = OUR plain button (RepopMe), never the game's Release Spirit",
+    CAP.holder == "dialogs" and CAP.spec.a == "WowCompanionRezA" and _G.WowCompanionRezA.template == nil)
 TICK(2); WowCompanion.dialogs.alive(); FLUSH()
-PRESSA()
+chk("DEATH: its idlg cell clicks OUR plain button, never the game's Release Spirit (d44)",
+    ROW.cells[0].attr.type == "click" and ROW.cells[0].attr.clickbutton == _G.WowCompanionRezA)
+local rb = ROW.cells[0].attr.clickbutton; rb.scripts.OnClick(rb, "LeftButton", true); FLUSH()      -- the finger
+PRESSA()                                                -- A within a second: nothing more
 GAME.dead, GAME.ghost = false, true; FIRE("PLAYER_ALIVE")
 chk("released: RepopMe ran once, DEATH gone from the document, StaticPopup1 back at alpha 1",
     GAME.repop == 1 and FIND(DOC(), "DEATH") == nil and POP[1].shown == false and POP[1].alpha == 1)
@@ -154,8 +167,8 @@ TICK(90)                                               -- the corpse run (the ap
 StaticPopup_Show("RECOVER_CORPSE"); FIRE("CORPSE_IN_RANGE")      -- the game's frame hears the event first (its show), then ours
 local r = FIND(DOC(), "RECOVER_CORPSE", false)
 chk("A. the game's RECOVER_CORPSE (StaticPopup1, where DEATH was) is in the document at once", r ~= nil and r.i == 1)
-chk("A. the dialogs take the controller for it (unfocused), A aimed at the game's Accept",
-    CAP.holder == "dialogs" and CAP.spec.a == "WowCompanionDlgA" and _G.WowCompanionDlgA.attr.clickbutton == POP[1].btns[1])
+chk("A. the dialogs take the controller for it (unfocused), A = OUR plain button (RetrieveCorpse)",
+    CAP.holder == "dialogs" and CAP.spec.a == "WowCompanionRezA" and _G.WowCompanionRezA.template == nil)
 chk("A. dimmed only for its first GRACE (the app's word awaited)", r and r.hid == true and POP[1].alpha == 0)
 TICK(2)
 chk("A. NO word from the app: back on the top screen after GRACE, not dimmed", POP[1].alpha > 0 and not (FIND(DOC(), "RECOVER_CORPSE", false) or {}).hid)
@@ -166,8 +179,8 @@ TICK(10)
 chk("A. the app's word stops: back on top within LIFE", POP[1].alpha > 0)
 WowCompanion.dialogs.alive(); FLUSH()
 PRESSA()
-chk("A. A accepts it: the game's RetrieveCorpse once, the pop-up gone", GAME.retrieved == 1 and POP[1].shown == false and POP[1].alpha == 1)
 GAME.ghost = false; FIRE("PLAYER_UNGHOST")
+chk("A. A accepts it: the game's RetrieveCorpse once, the pop-up gone (the game's unghost hides it)", GAME.retrieved == 1 and POP[1].shown == false and POP[1].alpha == 1)
 chk("A. alive: the document is empty, the controller let go", #DOC().list == 0 and CAP.holder == nil)
 
 -- ======== B. dead again; the game shows NO pop-up when the corpse comes in range (that evening)
@@ -204,7 +217,7 @@ StaticPopup_Show("RECOVER_CORPSE"); FLUSH()
 chk("B. the game's pop-up shows: ours leaves in that look, the game's is listed",
     FIND(DOC(), "RECOVER_CORPSE", true) == nil and FIND(DOC(), "RECOVER_CORPSE", false) ~= nil)
 chk("B. the Trade cell is the trade's secure click again", ROW.cells[TRADE].attr.type == "click" and ROW.cells[TRADE].attr.clickbutton == TradeFrameTradeButton)
-chk("B. A is aimed at the game's Accept again", CAP.spec and CAP.spec.a == "WowCompanionDlgA")
+chk("B. A is the game's pop-up's again (OUR plain RetrieveCorpse button, not the corpse offer's)", CAP.spec and CAP.spec.a == "WowCompanionRezA")
 StaticPopup_Hide("RECOVER_CORPSE"); FLUSH(); TICK(0.5)
 chk("B. the game hides its own (its Accept, before the unghost): no flash of ours", FIND(DOC(), "RECOVER_CORPSE") == nil)
 TICK(0.75)
@@ -258,11 +271,11 @@ local rz = FIND(DOC(), "RESURRECT")
 chk("D. the res offer: taken over the room at once (an overlay), the room kept under it", CAP.holder == "dialogs" and CAP.under == "map"
     and CAP.spec and CAP.spec.overlay == true)
 chk("D. ... before the party invite listed first: A aimed at the res offer's Accept (its first button)", rz and
-    _G.WowCompanionDlgA.attr.clickbutton == POP[rz.i].btns[1] and CAP.spec.a == "WowCompanionDlgA" and CAP.spec.back == "WowCompanionDlgB")
+    CAP.spec.a == "WowCompanionRezA" and CAP.spec.back == "WowCompanionRezB")
 chk("D. its box: focused, A on Accept, B on Decline, no focus key", rz and rz.focus == true and rz.fkey == nil
     and rz.buttons[1].key == "PAD1" and rz.buttons[2].key == "PAD2")
 chk("D. nothing pressed by itself", (GAME.rez or 0) == 0 and GAME.joined ~= true)
-PRESSA()
+PRESSA(); FIRE("PLAYER_ALIVE"); FLUSH()      -- d44: AcceptResurrect; the game hides the offer when the res lands
 chk("D. one A: the res offer's Accept once, the pop-up gone", GAME.rez == 1 and FIND(DOC(), "RESURRECT") == nil)
 local pi2 = FIND(DOC(), "PARTY_INVITE")
 chk("D. the party invite left: the dialogs hold on for it (no overlay), A aimed at ITS Accept, the room still under", pi2
