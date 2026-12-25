@@ -3705,6 +3705,7 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
     // it"): while a room's tooltip is cut at the cap and its right stick scrolls it ([TipHold]), Book b107's fourth-page code 39 then 1 -
     // Interact i190's stick catch keeps the right stick from the camera (the left still walks) - renewed every TipHold.RENEW_MS (the
     // add-on's lease is 10 s); 0 the moment the last one lets go. In fights too (Show / Hide only there). Nothing when nothing was held
+    private val TH_GAP_MS = 40L
     private var thSentAt: Long? = null
     private var thHeld = false
     private val thAgain = Runnable { tipHoldSend("again") }
@@ -3716,9 +3717,12 @@ class CompanionHost(base: Context, private val shell: HostShell) : ContextWrappe
         if (!want && !thHeld) return
         val now = SystemClock.elapsedRealtime()
         if (page3Busy(now, "th") || !GameInput.live(System.currentTimeMillis())) { ui.postDelayed(thAgain, TipHold.RETRY_MS); return }
-        val sent = TapBridge.tapsSpaced(this, talentsPad ?: spellsPad, PadMapModel.tipHoldCells(want), SingleTop.GAP_MS)
+        // Linux Streaming Edition, 2026-12-25: a short gap (TapSpacing spaces padtab's repeated 39 itself): the renewal every 4 s took
+        // the one tap worker ~1.8 s at 400 ms a key, and a roll tapped then waited behind it
+        val cells = PadMapModel.tipHoldCells(want)
+        val sent = TapBridge.tapsSpaced(this, talentsPad ?: spellsPad, cells, TH_GAP_MS)
         Log.i(HomeView.TAG, "tooltip stick ${if (want) "held" else "let go"} ($why) ${if (sent) "sent" else "not sent"}")
-        if (sent) { thSentAt = now + 4 * SingleTop.GAP_MS; thHeld = want }
+        if (sent) { thSentAt = now + (TapSpacing.offsets(cells, TH_GAP_MS).lastOrNull() ?: 0L); thHeld = want }
         if (want) ui.postDelayed(thAgain, if (sent) TipHold.RENEW_MS else TipHold.RETRY_MS)
         else if (!sent) ui.postDelayed(thAgain, TipHold.RETRY_MS)
     }

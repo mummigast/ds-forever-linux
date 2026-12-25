@@ -111,9 +111,19 @@ object TapKeys {
             row = if (isSticky(op)) op else null
             if (cont) ck else "$rk $ck"
         }
-        synchronized(this) { stickyRow = row; stickyAt = now + gapMs.coerceAtLeast(0L) * (cells.size - 1) }
-        if (gapMs <= 0L) return "wckeys $MODS " + parts.joinToString(" ")
-        return parts.joinToString(gapLine(gapMs)) { "wckeys $MODS $it" }
+        // Linux Streaming Edition, 2026-12-25 (the user: "after loot rolls, character and clicks dont react for maybe 2 seconds"): the
+        // keys are spaced as the clicks are (TapSpacing.offsets: [gapMs], and a spaced row's REPEATED cell its MIN_MS), so a batch that
+        // only needs its repeat spaced (the tooltip's stick hold: padtab 39 38 0 39 1) asks a short gap and no longer holds the one
+        // worker - and every tap behind it, a roll's - for 4 x 400 ms
+        val at = TapSpacing.offsets(cells, gapMs.coerceAtLeast(0L))
+        synchronized(this) { stickyRow = row; stickyAt = now + (at.lastOrNull() ?: 0L) }
+        if ((at.lastOrNull() ?: 0L) <= 0L) return "wckeys $MODS " + parts.joinToString(" ")
+        val sb = StringBuilder("wckeys $MODS ").append(parts[0])
+        for (i in 1 until parts.size) {
+            val d = at[i] - at[i - 1]
+            sb.append(if (d > 0L) gapLine(d) else "\n").append("wckeys $MODS ").append(parts[i])
+        }
+        return sb.toString()
     }
 
     private const val STICKY_MS = 1200L
