@@ -2427,22 +2427,6 @@ end
 function KIT.guard(btn, col)
     if btn.wcKitGuard then return end
     btn.wcKitGuard = true
-    -- TEMP PROBE (Linux edition 2026-12-19, Disenchant by keys does nothing; REMOVE BEFORE beta): each click of a target cell, its
-    -- button / down, the cell's attributes and the game's pick state before and after (grep General.log '"probe":"kitclick"')
-    local function kp(stage, b, d)
-        pcall(function()
-            local st = KIT.cst[col]
-            WC.send(WC.encode({ type = "xdbg", probe = "kitclick", stage = stage, col = col, b = tostring(b), d = tostring(d),
-                sh = st and st.sh or "none", ty = tostring(btn:GetAttribute("type")), tb = tostring(btn:GetAttribute("target-bag")),
-                ts = tostring(btn:GetAttribute("target-slot")), sit = tostring(S(function() return SpellIsTargeting() end)),
-                sct = tostring(S(function() return SpellCanTargetItem() end)),
-                kd = tostring(S(function() return GetCVar("ActionButtonUseKeyDown") end)),
-                rc = tostring(S(function() return btn:GetAttribute("useOnKeyDown") end)) }))
-            WC.push()
-        end)
-    end
-    pcall(btn.HookScript, btn, "PreClick", function(_, b, d) kp("pre", b, d) end)
-    pcall(btn.HookScript, btn, "PostClick", function(_, b, d) kp("post", b, d) end)
     pcall(btn.HookScript, btn, "PreClick", function()
         if InCombatLockdown() then return end
         local st = KIT.cst[col]
