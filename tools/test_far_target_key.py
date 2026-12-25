@@ -31,5 +31,17 @@ chk("6. proxy PreClick runs the cell's own PreClick", 'p:HookScript("PreClick"' 
 chk("7. binv target cells keep their PreClick guard", 'pcall(btn.HookScript, btn, "PreClick", function()' in BAGS
     and 'why = "moved"' in BAGS)
 chk("8. PADV >= pad51", int(re.search(r'local PADV = "pad(\d+)"', TP).group(1)) >= 51)
-print(f"{8 - fails} passed, {fails} failed")
+PM = (ROOT / "companion/app/src/main/assets/companion/addons/WowCompanionSpells/PadMap.lua").read_text()
+far2 = re.search(r"local KEY_FAR2 = \{([^}]*)\}", TP).group(1)
+chk("9. pad52: party is a second-bank far row", '"party"' in far2)
+chk("10. router runs a cell's wc-keysnip before reading its type",
+    snip.index('control:RunFor(t, ks)') < snip.index('local ty = t:GetAttribute("type")'))
+chk("11. party pick cells hand their PARTYPICK as wc-keysnip", 'btn:SetAttribute("wc-keysnip", PM.PARTYPICK)' in PM)
+chk("12. party handler cells by keys (KEY_HND)", re.search(r"local KEY_HND = \{[^}]*party = true", TP) is not None)
+chk("13. party click cells mirrored for columns 0-35 only", "(KEY_CLK[name] and c < 36)" in TP)
+chk("14. party PostClick proof runs after a key press", "KEY_POST[rn]" in TP and 't:GetScript("PostClick")' in TP)
+chk("15. PARTYPICK reads no modifier (keys hold CTRL-SHIFT)", "[mod" not in PM[PM.index("PM.PARTYPICK = [=["):PM.index("]=]", PM.index("PM.PARTYPICK = [=["))])
+chk("16. PADV >= pad52", int(re.search(r'local PADV = "pad(\d+)"', TP).group(1)) >= 52)
+n = 16
+print(f"{n - fails} passed, {fails} failed")
 sys.exit(1 if fails else 0)
