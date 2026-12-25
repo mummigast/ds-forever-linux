@@ -26,6 +26,8 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
         object Send : Key() { override fun toString() = "Send" }
         /** "(X) Quick chat" (UI Art's SHEET_chat_input: the way back, a key on each board) */
         object Swap : Key() { override fun toString() = "Swap" }
+        /** "åäö": the Swedish letters on / off (a board that carries UTF-8 only; the choice is kept: [nordicOn]) */
+        object Nordic : Key() { override fun toString() = "Nordic" }
     }
 
     /** a key and its width in key units (a letter is 1) */
@@ -40,7 +42,7 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
 
     /** pages of rows; page 0 is shown first */
     /** [nordic]: the same board with the Swedish letters (shown while the owner carries UTF-8, [accents]) */
-    class Layout(val pages: List<List<Row>>, val nordic: Layout? = null) {
+    class Layout(val pages: List<List<Row>>, val nordic: Layout? = null, val accented: Layout? = null) {
         companion object {
             private fun chars(s: String) = s.map { Cell(Key.Ch(it)) }
             private fun row(cells: List<Cell>, lead: Float = 0f) = Row(cells, lead)
@@ -57,10 +59,14 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
             // UTF-8 ([accents]) shows [nordic] instead: its letters page the Swedish one - + after 0, å after p, ö ä after l - 11 keys
             // a row (the A-L row half a key in, the others a quarter: the page 11.5 keys wide; Shift / Backspace half a key wider, Space
             // one); its signs page the same as the plain board's. The held-letter accents (issue 606) stay
+            // the "åäö" key (the user, 2026-12-25: "ÅÄÖ should be toggable with the keyboard"): on both letters pages of a board that
+            // carries UTF-8, right of Space (Space a key shorter); it flips between the Swedish page ([nordic]) and the plain one with the
+            // key ([accented]); the board without UTF-8 never has it
             private fun build(swap: Boolean, pipe: Boolean = false, nordic: Boolean = false): Layout {
-                fun bottom(mid: List<Cell>, space: Float, lead: Float = 0f) =
+                fun bottom(mid: List<Cell>, space: Float, lead: Float = 0f, toggle: Boolean = false) =
                     row(listOf(Cell(Key.Page, 1.5f)) + (if (swap) listOf(Cell(Key.Swap, 2f)) else emptyList()) + mid.dropLast(1)
-                        + Cell(Key.Space, if (swap) space else space + 2f) + mid.last() + Cell(Key.Send, 1.5f), lead)
+                        + Cell(Key.Space, (if (swap) space else space + 2f) - (if (toggle) 1f else 0f))
+                        + (if (toggle) listOf(Cell(Key.Nordic)) else emptyList()) + mid.last() + Cell(Key.Send, 1.5f), lead)
                 val signs = listOf(
                     row(chars("1234567890")),
                     row(chars("!@#$%^&*()")),
@@ -75,22 +81,21 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
                         row(chars("qwertyuiopå"), 0.25f),
                         row(chars("asdfghjklöä"), 0.5f),
                         row(listOf(Cell(Key.Shift, 2f)) + chars("zxcvbnm") + listOf(Cell(Key.Back, 2f)), 0.25f),
-                        bottom(listOf(Cell(Key.Ch(',')), Cell(Key.Ch('.'))), 4f, 0.25f),
+                        bottom(listOf(Cell(Key.Ch(',')), Cell(Key.Ch('.'))), 4f, 0.25f, toggle = true),
                     ),
                     signs,
                 ))
-                return Layout(listOf(
-                    listOf(                                                     // letters
-                        row(chars("1234567890")),
-                        row(chars("qwertyuiop")),
-                        row(chars("asdfghjkl"), 0.5f),
-                        row(listOf(Cell(Key.Shift, 1.5f)) + chars("zxcvbnm") + listOf(Cell(Key.Back, 1.5f))),
-                        // the input screen (UI Art, SHEET_chat_input): "(X) Quick chat" between ?123 and Space; , and . stay (chat uses
-                        // them all the time), ' went to the signs page
-                        bottom(listOf(Cell(Key.Ch(',')), Cell(Key.Ch('.'))), 3f),
-                    ),
-                    signs,
-                ), sv)
+                fun letters(toggle: Boolean) = listOf(
+                    row(chars("1234567890")),
+                    row(chars("qwertyuiop")),
+                    row(chars("asdfghjkl"), 0.5f),
+                    row(listOf(Cell(Key.Shift, 1.5f)) + chars("zxcvbnm") + listOf(Cell(Key.Back, 1.5f))),
+                    // the input screen (UI Art, SHEET_chat_input): "(X) Quick chat" between ?123 and Space; , and . stay (chat uses
+                    // them all the time), ' went to the signs page
+                    bottom(listOf(Cell(Key.Ch(',')), Cell(Key.Ch('.'))), 3f, toggle = toggle),
+                )
+                val acc = if (!nordic) null else Layout(listOf(letters(true), signs))
+                return Layout(listOf(letters(false), signs), sv, acc)
             }
         }
     }
@@ -117,7 +122,7 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
     var shift = Shift.OFF; private set
 
     /** the board shown now: the Swedish one while [accents] (when this board has one) */
-    private val shown: Layout get() = (if (accents) layout.nordic else null) ?: layout
+    private val shown: Layout get() = if (!accents) layout else (if (nordicOn) layout.nordic else layout.accented) ?: layout
     private val rows get() = shown.pages[page]
 
     /** the rows of the page shown now */
@@ -151,6 +156,13 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
     // cells) offers a held letter's accented forms ([ACCENTS], capitals with Shift) in a small picker over the key: Left / Right move
     // over it, A types the one under the cursor, B / Up / Down close it; a finger lifts on the one it wants. The other boards (sign-in,
     // search boxes, macros...) are unchanged: printable ASCII only.
+
+    /** the Swedish letters shown (on a board that carries UTF-8): ONE choice for every board ([nordicPref]), the "åäö" key flips it */
+    var nordicOn: Boolean
+        get() = nordicPref
+        set(v) { nordicPref = v }
+    /** told when the "åäö" key flips it (the owner keeps it) */
+    var onNordic: ((Boolean) -> Unit)? = null
 
     /** this board offers accents (its owner's sink carries UTF-8); it also shows the Swedish letters ([Layout.nordic]) */
     var accents = false
@@ -235,6 +247,13 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
         Key.Shift -> { shift = when (shift) { Shift.OFF -> Shift.ONCE; Shift.ONCE -> Shift.LOCK; Shift.LOCK -> Shift.OFF }; Act.Glow }
         Key.Page -> { val x = centreOf(row, col); page = (page + 1) % shown.pages.size; row = row.coerceAtMost(rows.size - 1); col = nearest(row, x); Act.Glow }
         Key.Swap -> Act.Swap
+        Key.Nordic -> {
+            val x = centreOf(row, col)
+            nordicOn = !nordicOn
+            row = row.coerceIn(0, rows.size - 1); col = nearest(row, x)
+            onNordic?.invoke(nordicOn)
+            Act.Glow
+        }
     }
 
     /** a finger on a key: the cursor goes there too, then the key is pressed */
@@ -270,6 +289,9 @@ class ChatKeys(private val layout: Layout = Layout.DEFAULT, private val pipe: Bo
         rows[r].indices.minByOrNull { Math.abs(centreOf(r, it) - x) * 1000f + it * 0.001f } ?: 0
 
     companion object {
+        /** every board's "åäö" choice (ChatKeyboard loads it from the app's settings and keeps it) */
+        @Volatile var nordicPref: Boolean = true
+
         /** the game's own limit on one chat message */
         const val MAX = 255
 

@@ -27,6 +27,13 @@ class ChatKeyboard(c: Context, swap: Boolean = true, signIn: Boolean = false, vo
     /** [swap] false: no "(X) Quick chat" key (Space takes its width), for a box that only wants a line (Bags' search) */
     val keys = if (signIn) ChatKeys(ChatKeys.Layout.SIGN_IN, pipe = true) else ChatKeys(if (swap) ChatKeys.Layout.DEFAULT else ChatKeys.Layout.NO_SWAP)
 
+    // the "åäö" key's choice, kept for every board and across runs (the user, 2026-12-25: "ÅÄÖ should be toggable with the keyboard")
+    init {
+        val prefs = c.getSharedPreferences(NORDIC_PREFS, Context.MODE_PRIVATE)
+        ChatKeys.nordicPref = prefs.getBoolean(NORDIC_KEY, true)
+        keys.onNordic = { on -> prefs.edit().putBoolean(NORDIC_KEY, on).apply(); invalidate() }
+    }
+
     /**
      * VOICE TO TEXT ON THIS BOARD (the user's list, 2026-11-16: "X opens our own voice prompt", "intuitive and slick"; built as picked):
      * the voice page replaces the keys, with the board's own slide ([startVoice]). Only a box that takes words opts in ([voice]);
@@ -328,6 +335,7 @@ class ChatKeyboard(c: Context, swap: Boolean = true, signIn: Boolean = false, vo
             ChatKeys.Key.Space -> UiKit.keyCap(c, r, "Space", LOOK, glyph = "rev_y")
             ChatKeys.Key.Back -> UiKit.keyCap(c, r, "", LOOK, mod = true, glyph = "rev_ltrigger", icon = "backspace")
             ChatKeys.Key.Swap -> UiKit.keyCap(c, r, swapWord, LOOK, mod = true, glyph = "rev_x")
+            ChatKeys.Key.Nordic -> UiKit.keyCap(c, r, "åäö", LOOK, mod = true, on = keys.nordicOn)
             ChatKeys.Key.Send -> {
                 // the ONE send while the keyboard is up; faint while the game cannot take it or nothing is written
                 val can = sendEnabled && text().isNotBlank()
@@ -1459,6 +1467,9 @@ class ChatKeyboard(c: Context, swap: Boolean = true, signIn: Boolean = false, vo
             val keyH = ((h - inset * 2 - (rows - 1) * gap) / rows.coerceAtLeast(1)).coerceAtLeast(8f)
             return floatArrayOf(unit, keyH, inset, gap)
         }
+
+        const val NORDIC_PREFS = "chat_keys"
+        const val NORDIC_KEY = "nordic"
 
         /** feat/text-input: the suggestion strip's height over the keys (the keys take the rest of the board) */
         const val STRIP_H = 70f
