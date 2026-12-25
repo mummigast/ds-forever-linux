@@ -241,7 +241,7 @@ class ChatKeyboard(c: Context, swap: Boolean = true, signIn: Boolean = false, vo
         val rows = keys.layoutRows()
         // THE SUGGESTION STRIP (feat/text-input) along the board's top: the keys take the rest of its height
         val sh = if (stripShown()) STRIP_H * k else 0f
-        val g = keyMetrics(kb.width(), kb.height() - sh, rows.size, k)
+        val g = keyMetrics(kb.width(), kb.height() - sh, rows.size, k, unitsOf(rows))
         val unit = g[0]; val keyH = g[1]; val inset = g[2]; val gap = g[3]
         if (sh > 0f) drawStrip(c, RectF(kb.left + inset, kb.top + inset * 0.6f, kb.right - inset, kb.top + sh), k)
         var y = kb.top + inset + sh
@@ -1449,9 +1449,13 @@ class ChatKeyboard(c: Context, swap: Boolean = true, signIn: Boolean = false, vo
          * keys fill the board's height (the Chat room's input screen gives it the room: ~120 px keys on the Thor) - never taller than
          * the board (#557: the old floor of 92 px ran the Send row off a 768 px screen)
          */
-        fun keyMetrics(w: Float, h: Float, rows: Int, k: Float): FloatArray {
+        /** the page's width in key units: its widest row, lead included (10 on the plain board, 11.5 on the Swedish one) */
+        fun unitsOf(rows: List<ChatKeys.Row>): Float =
+            rows.maxOfOrNull { r -> r.lead + r.cells.sumOf { it.w.toDouble() }.toFloat() }?.coerceAtLeast(1f) ?: 10f
+
+        fun keyMetrics(w: Float, h: Float, rows: Int, k: Float, units: Float = 10f): FloatArray {
             val inset = INSET * k; val gap = GAP * k
-            val unit = (w - inset * 2 - 9 * gap) / 10f
+            val unit = (w - inset * 2 - (units - 1f) * gap) / units
             val keyH = ((h - inset * 2 - (rows - 1) * gap) / rows.coerceAtLeast(1)).coerceAtLeast(8f)
             return floatArrayOf(unit, keyH, inset, gap)
         }
